@@ -1,5 +1,5 @@
 export type SizeKey = 'phone' | 'tab7' | 'tab10' | 'feature';
-export type Provider = 'gemini' | 'openai' | 'none';
+export type Provider = 'gemini' | 'openai' | 'compatible' | 'none';
 export type PropsMode = 'local' | 'ai' | 'none';
 export type BgStatus = 'idle' | 'busy' | 'done' | 'error';
 export type Lang = 'ar' | 'en';
@@ -47,9 +47,15 @@ export interface Settings {
   geminiSize: string;
   openaiKey: string;
   openaiModel: string;
+  compatBaseUrl: string;
+  compatModel: string;
+  compatKey: string;
+  compatSize: string;
   proxyUrl: string;
   emptyBg: boolean;
   promptExtra: string;
+  appName: string;
+  textModel: string;
 }
 
 export interface Geometry {

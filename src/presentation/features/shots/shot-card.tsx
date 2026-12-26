@@ -6,13 +6,15 @@ interface Props {
   index: number;
   shot: Shot;
   active: boolean;
+  suggesting: boolean;
   onSelect: () => void;
   onPatch: (patch: Partial<Shot>) => void;
   onGenerate: () => void;
+  onSuggest: () => void;
   onRemove: () => void;
 }
 
-export function ShotCard({ index, shot, active, onSelect, onPatch, onGenerate, onRemove }: Props) {
+export function ShotCard({ index, shot, active, suggesting, onSelect, onPatch, onGenerate, onSuggest, onRemove }: Props) {
   const { t } = useI18n();
   const status = shot.bgStatus;
   return (
@@ -25,13 +27,18 @@ export function ShotCard({ index, shot, active, onSelect, onPatch, onGenerate, o
             {t(status === 'busy' ? 'generating' : status === 'done' ? 'done' : status === 'error' ? 'failed' : 'idle')}
           </span>
         </div>
-        <input
-          className="input"
-          value={shot.caption}
-          placeholder={t('captionHint')}
-          onFocus={onSelect}
-          onChange={(e) => onPatch({ caption: e.target.value })}
-        />
+        <div className="caption-row">
+          <input
+            className="input"
+            value={shot.caption}
+            placeholder={t('captionHint')}
+            onFocus={onSelect}
+            onChange={(e) => onPatch({ caption: e.target.value })}
+          />
+          <Button size="sm" variant="ghost" onClick={onSuggest} disabled={suggesting} title={t('suggest')}>
+            {suggesting ? '…' : '✨'}
+          </Button>
+        </div>
         <div className="row2">
           <input
             className="input"

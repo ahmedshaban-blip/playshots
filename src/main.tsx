@@ -5,8 +5,11 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/layout.css';
 import './styles/forms.css';
+import './styles/buttons.css';
 import './styles/panels.css';
+import './styles/shots.css';
 import './styles/canvas.css';
+import './styles/modal.css';
 
 const root = document.getElementById('root');
 if (root) {

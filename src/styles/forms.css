@@ -1,81 +1,4 @@
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 34px;
-  padding: 0 14px;
-  border-radius: var(--r-m);
-  background: var(--surface-elevated);
-  color: var(--text-primary);
-  border: 1px solid var(--border-subtle);
-  font-weight: 600;
-  font-size: 13px;
-  transition: background 140ms var(--ease), border-color 140ms var(--ease), transform 90ms var(--ease);
-  white-space: nowrap;
-}
-
-.btn:hover:not(:disabled) {
-  background: var(--surface-subtle);
-  border-color: color-mix(in oklab, var(--primary) 45%, var(--border-subtle));
-}
-
-.btn:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-.btn:disabled {
-  color: var(--disabled-text);
-  background: var(--disabled-bg);
-  cursor: not-allowed;
-}
-
-.btn-primary {
-  background: var(--primary);
-  color: var(--on-primary);
-  border-color: transparent;
-}
-
-.btn-primary:hover:not(:disabled) {
-  background: var(--primary-hover);
-}
-
-.btn-accent {
-  background: var(--accent);
-  color: var(--on-accent);
-  border-color: transparent;
-}
-
-.btn-accent:hover:not(:disabled) {
-  background: var(--accent-hover);
-}
-
-.btn-ghost {
-  background: transparent;
-  border-color: transparent;
-  color: var(--text-secondary);
-}
-
-.btn-ghost:hover:not(:disabled) {
-  color: var(--text-primary);
-  background: var(--surface-subtle);
-}
-
-.btn-icon {
-  width: 34px;
-  padding: 0;
-}
-
-.btn-wide {
-  width: 100%;
-}
-
-.btn-sm {
-  height: 28px;
-  padding: 0 10px;
-  font-size: 12px;
-  border-radius: var(--r-s);
-}
+/* inputs and controls */
 
 .field {
   display: grid;
@@ -163,29 +86,31 @@ input[type='range'] {
   height: 15px;
 }
 
-.seg {
-  display: inline-flex;
-  padding: 3px;
-  gap: 2px;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--r-m);
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.seg-btn {
-  padding: 5px 10px;
-  border-radius: 7px;
-  font-size: 12px;
+.chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-subtle);
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--text-secondary);
-  transition: background 140ms var(--ease), color 140ms var(--ease);
+  transition: border-color 140ms var(--ease), color 140ms var(--ease), background 140ms var(--ease);
 }
 
-.seg-btn:hover {
+.chip:hover {
   color: var(--text-primary);
+  border-color: color-mix(in oklab, var(--primary) 45%, var(--border-subtle));
 }
 
-.seg-btn.is-on {
-  background: var(--primary);
-  color: var(--on-primary);
+.chip.is-on {
+  background: color-mix(in oklab, var(--primary) 18%, var(--surface-subtle));
+  border-color: var(--primary);
+  color: var(--text-primary);
 }

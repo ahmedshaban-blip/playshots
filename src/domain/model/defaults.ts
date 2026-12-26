@@ -41,9 +41,15 @@ export const DEFAULT_SETTINGS: Settings = {
   geminiSize: '2K',
   openaiKey: '',
   openaiModel: 'gpt-image-1',
+  compatBaseUrl: '',
+  compatModel: '',
+  compatKey: '',
+  compatSize: '',
   proxyUrl: '',
   emptyBg: true,
   promptExtra: '',
+  appName: '',
+  textModel: 'gemini-2.5-flash',
 };
 
 export const SAMPLE_CAPTIONS_AR = [

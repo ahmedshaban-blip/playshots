@@ -38,6 +38,35 @@ and never sent to any server of ours.
   direct browser call can fail. `worker/` holds a 40-line Cloudflare Worker that forwards the request; the key is
   passed per request and never stored. Set its URL in Settings → *Proxy URL*.
 
+## OpenAI-compatible providers
+
+Provider → *OpenAI-compatible*, then fill Base URL, model id and key. The base URL is everything up to `/v1`;
+the app calls `<base>/images/generations`. **Test connection** lists models (`<base>/models`), which is free and
+generates nothing, and tells you whether your model id is offered.
+
+Checked against the live endpoints on 2026-12-26 with a throwaway key — a probe POST answers 401/400 when the
+image route exists and 404 when it does not:
+
+| Provider | Base URL | `/images/generations` | Browser call |
+| --- | --- | --- | --- |
+| OpenRouter | `https://openrouter.ai/api/v1` | exists | works directly |
+| Together | `https://api.together.xyz/v1` | exists | works directly |
+| DeepInfra | `https://api.deepinfra.com/v1/openai` | exists | works directly |
+| xAI | `https://api.x.ai/v1` | exists | works directly |
+| OpenAI | `https://api.openai.com/v1` | exists | blocked by CORS, needs the Worker |
+| Groq | `https://api.groq.com/openai/v1` | **404 — no image generation** | n/a |
+
+"OpenAI-compatible" usually means the chat API, so a provider can be compatible and still have no way to draw an
+image. The table is the honest answer for the ones worth trying; anything else is discovered with Test connection
+and then a real generation.
+
+## AI headlines
+
+The ✨ button next to a caption (and *Suggest missing headlines* above the list) sends the screenshot itself, the app
+name from the Generate tab, and any text already typed to the text model in Settings. The answer drops into the same
+editable field, so it is a suggestion, never a lock-in. The prompt asks for one concrete line about what the screen
+shows and bans the usual store-copy filler.
+
 ## Architecture
 
 ```

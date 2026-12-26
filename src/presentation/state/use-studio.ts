@@ -6,13 +6,13 @@ import { generateFor } from '../services/generate-service.ts';
 import { exportAll, exportOne } from '../services/export-service.ts';
 import { shotsFromFiles } from './shot-factory.ts';
 import { sampleShots } from './sample-shots.ts';
+import { useSuggest } from './use-suggest.ts';
 
 export interface LogLine {
   id: string;
   text: string;
   tone: 'ok' | 'err' | 'info';
 }
-
 export function useStudio() {
   const [shots, setShots] = useState<Shot[]>([]);
   const [activeId, setActiveId] = useState('');
@@ -74,6 +74,8 @@ export function useStudio() {
       return next;
     });
   }, []);
+
+  const suggest = useSuggest({ shots, settings, updateShot, pushLog, notify });
 
   const generateOne = useCallback(
     async (id: string) => {
@@ -140,6 +142,7 @@ export function useStudio() {
     generateAll,
     runExportAll,
     runExportOne,
+    suggest,
   };
 }
 

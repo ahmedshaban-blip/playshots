@@ -1,5 +1,6 @@
 import type { Settings } from '../../domain/model/types.ts';
 import { describeError } from './gemini.ts';
+import { callViaProxy, proxyIsSet } from './proxy.ts';
 
 const ENDPOINT = 'https://api.openai.com/v1/images/generations';
 
@@ -11,13 +12,8 @@ export async function generateOpenAI(prompt: string, settings: Settings, landsca
     size: landscape ? '1536x1024' : '1024x1536',
   };
 
-  const proxy = settings.proxyUrl.trim().replace(/\/+$/, '');
-  const res = proxy
-    ? await fetch(proxy, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ url: ENDPOINT, key: settings.openaiKey.trim(), body: payload }),
-      })
+  const res = proxyIsSet(settings.proxyUrl)
+    ? await callViaProxy(settings.proxyUrl, { url: ENDPOINT, key: settings.openaiKey.trim(), body: payload })
     : await fetch(ENDPOINT, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${settings.openaiKey.trim()}` },

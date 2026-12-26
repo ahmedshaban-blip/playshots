@@ -20,6 +20,25 @@ export function GeneratePane({ studio, onOpenSettings }: { studio: Studio; onOpe
         </div>
       ) : null}
 
+      <Field label={t('appName')}>
+        <input
+          className="input"
+          value={studio.settings.appName}
+          placeholder="Quvlox Reader"
+          onChange={(e) => studio.patchSettings({ appName: e.target.value })}
+        />
+      </Field>
+
+      <Field label={t('textModel')} value={t('textModelHint')}>
+        <input
+          className="input"
+          value={studio.settings.textModel}
+          placeholder="gemini-2.5-flash"
+          spellCheck={false}
+          onChange={(e) => studio.patchSettings({ textModel: e.target.value })}
+        />
+      </Field>
+
       <Field label={t('promptExtra')}>
         <textarea
           className="textarea"
