@@ -1,0 +1,66 @@
+import { useEffect, useState } from 'react';
+import { useI18n } from './i18n/use-i18n.ts';
+import { useStudio } from './presentation/state/use-studio.ts';
+import { useTheme } from './presentation/theme/use-theme.ts';
+import { TopBar } from './presentation/layout/top-bar.tsx';
+import { FootBar } from './presentation/layout/foot-bar.tsx';
+import { Tabs } from './presentation/ui/tabs.tsx';
+import { ShotsPane } from './presentation/features/shots/shots-pane.tsx';
+import { StylePane } from './presentation/features/style/style-pane.tsx';
+import { GeneratePane } from './presentation/features/generate/generate-pane.tsx';
+import { SettingsModal } from './presentation/features/settings/settings-modal.tsx';
+import { StagePanel } from './presentation/features/canvas/stage-panel.tsx';
+
+type TabKey = 'shots' | 'style' | 'gen';
+
+export function App() {
+  const studio = useStudio();
+  const { mode, toggle } = useTheme();
+  const { t } = useI18n();
+  const [tab, setTab] = useState<TabKey>('shots');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [safeZone, setSafeZone] = useState(false);
+
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const files = Array.from(event.clipboardData?.files ?? []);
+      if (files.length) void studio.addFiles(files);
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [studio]);
+
+  return (
+    <div className="shell">
+      <TopBar mode={mode} onTheme={toggle} settings={studio.settings} onSettings={() => setSettingsOpen(true)} />
+      <div className="workspace">
+        <div className="stage-col">
+          <StagePanel studio={studio} safeZone={safeZone} onSafeZone={setSafeZone} />
+        </div>
+        <aside className="rail">
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { value: 'shots', label: t('tabShots') },
+              { value: 'style', label: t('tabStyle') },
+              { value: 'gen', label: t('tabGen') },
+            ]}
+          />
+          <div>
+            {tab === 'shots' ? <ShotsPane studio={studio} /> : null}
+            {tab === 'style' ? <StylePane studio={studio} /> : null}
+            {tab === 'gen' ? <GeneratePane studio={studio} onOpenSettings={() => setSettingsOpen(true)} /> : null}
+          </div>
+        </aside>
+      </div>
+      <FootBar studio={studio} />
+      {settingsOpen ? <SettingsModal studio={studio} onClose={() => setSettingsOpen(false)} /> : null}
+      {studio.toast ? (
+        <div className="toast">
+          <span>{studio.toast.startsWith('export') || studio.toast === 'exportReady' ? t(studio.toast) : studio.toast}</span>
+        </div>
+      ) : null}
+    </div>
+  );
+}

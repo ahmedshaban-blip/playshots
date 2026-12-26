@@ -1,0 +1,65 @@
+export type SizeKey = 'phone' | 'tab7' | 'tab10' | 'feature';
+export type Provider = 'gemini' | 'openai' | 'none';
+export type PropsMode = 'local' | 'ai' | 'none';
+export type BgStatus = 'idle' | 'busy' | 'done' | 'error';
+export type Lang = 'ar' | 'en';
+
+export interface PlaySize {
+  key: SizeKey;
+  label: string;
+  w: number;
+  h: number;
+  landscape?: boolean;
+}
+
+export interface Shot {
+  id: string;
+  src: string;
+  caption: string;
+  accent: string;
+  badge: string;
+  bg: string | null;
+  bgStatus: BgStatus;
+  bgError?: string;
+  offsetX: number;
+  offsetY: number;
+  phoneScale: number;
+  tilt: number;
+}
+
+export interface StudioTheme {
+  bg1: string;
+  bg2: string;
+  accent: string;
+  textColor: string;
+  font: string;
+  headlineScale: number;
+  props: PropsMode;
+  showBadge: boolean;
+  showShadow: boolean;
+  preset: string;
+}
+
+export interface Settings {
+  provider: Provider;
+  geminiKey: string;
+  geminiModel: string;
+  geminiSize: string;
+  openaiKey: string;
+  openaiModel: string;
+  proxyUrl: string;
+  emptyBg: boolean;
+  promptExtra: string;
+}
+
+export interface Geometry {
+  w: number;
+  h: number;
+  padX: number;
+  textTop: number;
+  textWidth: number;
+  badgeY: number;
+  phone: { cx: number; cy: number; w: number; h: number };
+  radius: number;
+  headline: number;
+}

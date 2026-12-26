@@ -1,0 +1,119 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { compose, type ComposeArgs } from '../../../render/canvas/compose.ts';
+
+export interface StageView {
+  zoom: number;
+  panX: number;
+  panY: number;
+}
+
+export interface StageApi {
+  canvasRef: React.RefObject<HTMLCanvasElement | null>;
+  wrapRef: React.RefObject<HTMLDivElement | null>;
+  view: StageView;
+  setView: React.Dispatch<React.SetStateAction<StageView>>;
+  zoomPct: number;
+  scale: number;
+  invalidate: (quality?: number) => void;
+  reset: () => void;
+}
+
+const FULL = 1;
+export const REUSE = 0;
+
+/** Owns the composited design canvas and blits it to screen on a rAF budget. */
+export function useStageView(getArgs: () => ComposeArgs | null, deps: unknown[]): StageApi {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const designRef = useRef<HTMLCanvasElement | null>(null);
+  const argsRef = useRef<() => ComposeArgs | null>(getArgs);
+  const qualityRef = useRef(FULL);
+  const frameRef = useRef(0);
+  const [view, setView] = useState<StageView>({ zoom: 1, panX: 0, panY: 0 });
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  argsRef.current = getArgs;
+
+  const scaleRef = useRef(1);
+
+  const paint = useCallback(() => {
+    const canvas = canvasRef.current;
+    const wrap = wrapRef.current;
+    const current = argsRef.current();
+    if (!canvas || !wrap || !current) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = wrap.clientWidth;
+    const ch = wrap.clientHeight;
+    if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
+      canvas.width = Math.round(cw * dpr);
+      canvas.height = Math.round(ch * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const quality = qualityRef.current;
+    let design = designRef.current;
+    if (!design) {
+      design = document.createElement('canvas');
+      designRef.current = design;
+    }
+    if (quality > 0) {
+    const dw = Math.max(2, Math.round(current.size.w * quality));
+    const dh = Math.max(2, Math.round(current.size.h * quality));
+    if (design.width !== dw || design.height !== dh) {
+      design.width = dw;
+      design.height = dh;
+    }
+    const dctx = design.getContext('2d');
+    if (!dctx) return;
+    dctx.setTransform(quality, 0, 0, quality, 0, 0);
+    compose(dctx, current);
+    }
+
+    const pad = 28 * dpr;
+    const fit = Math.min((canvas.width - pad * 2) / current.size.w, (canvas.height - pad * 2) / current.size.h);
+    const scale = fit * viewRef.current.zoom;
+    scaleRef.current = scale / dpr;
+    const x = canvas.width / 2 - (current.size.w * scale) / 2 + viewRef.current.panX * dpr;
+    const y = canvas.height / 2 - (current.size.h * scale) / 2 + viewRef.current.panY * dpr;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(design, x, y, current.size.w * scale, current.size.h * scale);
+  }, []);
+
+  const schedule = useCallback(() => {
+    if (frameRef.current) return;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = 0;
+      paint();
+    });
+  }, [paint]);
+
+  const invalidate = useCallback(
+    (quality: number = FULL) => {
+      qualityRef.current = quality;
+      schedule();
+    },
+    [schedule],
+  );
+
+  const reset = useCallback(() => setView({ zoom: 1, panX: 0, panY: 0 }), []);
+
+  useEffect(() => {
+    invalidate(FULL);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const observer = new ResizeObserver(() => invalidate(FULL));
+    observer.observe(wrap);
+    return () => observer.disconnect();
+  }, [invalidate]);
+
+  return { canvasRef, wrapRef, view, setView, zoomPct: Math.round(view.zoom * 100), scale: scaleRef.current, invalidate, reset };
+}

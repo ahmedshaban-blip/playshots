@@ -1,0 +1,72 @@
+/* Quvlox Studio design tokens — same source as quvlox-splitter/src/styles/tokens.css */
+:root {
+  --r-s: 6px;
+  --r-m: 10px;
+  --r-l: 14px;
+  --grad: linear-gradient(135deg, #0f4c5c 0%, #16a37f 100%);
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --ui: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --display: 'Space Grotesk', system-ui, sans-serif;
+  --arabic: 'Cairo', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme='light'] {
+  --background: #f8fafc;
+  --surface: #e6f4f1;
+  --surface-subtle: #ffffff;
+  --surface-elevated: #ffffff;
+  --scrim: #08121766;
+  --primary: #0f4c5c;
+  --primary-hover: #0b3945;
+  --on-primary: #ffffff;
+  --accent: #e85d3f;
+  --accent-hover: #d1492b;
+  --on-accent: #ffffff;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --border-subtle: #d1e5e0;
+  --success: #15803d;
+  --warning: #b45309;
+  --error: #b91c1c;
+  --info: #0f4c5c;
+  --disabled-bg: #e2e8f0;
+  --disabled-text: #94a3b8;
+  --focus-ring: #16a37f;
+  --hero-ink: #ffffff;
+  --hero-ink-2: rgba(255, 255, 255, 0.72);
+  --hero-line: rgba(255, 255, 255, 0.34);
+  --hero-fill: rgba(255, 255, 255, 0.1);
+  --track: #ffffff;
+  --stage: #dbe9e5;
+}
+
+[data-theme='dark'] {
+  --background: #081217;
+  --surface: #0f1e26;
+  --surface-subtle: #142630;
+  --surface-elevated: #1a313d;
+  --scrim: #020608b3;
+  --primary: #16a37f;
+  --primary-hover: #1ed1a3;
+  --on-primary: #081217;
+  --accent: #f07156;
+  --accent-hover: #ff856b;
+  --on-accent: #081217;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --border-subtle: #1e3540;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --error: #ef4444;
+  --info: #38bdf8;
+  --disabled-bg: #16252d;
+  --disabled-text: #475569;
+  --focus-ring: #22d3ee;
+  --hero-ink: #f1f5f9;
+  --hero-ink-2: rgba(241, 245, 249, 0.7);
+  --hero-line: rgba(241, 245, 249, 0.28);
+  --hero-fill: rgba(241, 245, 249, 0.09);
+  --track: #142630;
+  --stage: #061016;
+}

@@ -1,0 +1,5 @@
+name = "playshots-proxy"
+main = "index.js"
+compatibility_date = "2026-01-01"
+
+# No bindings, no secrets: the API key arrives with each request and is never stored.
