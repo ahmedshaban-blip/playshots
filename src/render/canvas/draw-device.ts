@@ -3,6 +3,7 @@ import { deviceQuad } from './homography.ts';
 import { warpPlate } from './warp.ts';
 import { roundRect } from './draw-brand.ts';
 import { paintHomeBar, paintStatusBar } from './draw-status-bar.ts';
+import { navBarHeight, paintNavBar } from './draw-nav-bar.ts';
 import { fitScreen, type Chrome, chromeInk } from '../../domain/rules/screen-fit.ts';
 import { glassGeometry } from '../../domain/rules/screen-gap.ts';
 import { baseGradient, bounce, highlight, lightRig, occlusion, type Box } from './shading.ts';
@@ -38,38 +39,42 @@ export interface DeviceOpts {
   shadow: boolean;
 }
 
-/**
- * The frame asset's own body colour, sampled from its bezel just outside the
- * glass. The leftover band under a short capture is painted with it, so the
- * space reads as the phone's body continuing under the screen rather than as a
- * floating rectangle in an app colour. Sampled from the frame, never from the
- * capture, so no button or app colour can leak into it.
- */
-const bodyCache = new WeakMap<HTMLImageElement, string | null>();
+const NAV_BLACK = '#000000';
 
-function frameBodyColor(frame: HTMLImageElement, w: number, h: number, glassBottom: number, glassCx: number): string | null {
-  const cached = bodyCache.get(frame);
+/**
+ * True when the capture's own bottom edge already is a navigation bar: a uniform
+ * full-width dark band. Stacking our bar under one of those would show two.
+ */
+const ownBarCache = new WeakMap<HTMLImageElement, boolean>();
+
+function captureEndsInOwnBar(screen: HTMLImageElement): boolean {
+  const cached = ownBarCache.get(screen);
   if (cached !== undefined) return cached;
   const N = 96;
   const c = document.createElement('canvas');
   c.width = N;
   c.height = N;
   const cx = c.getContext('2d', { willReadFrequently: true });
-  if (!cx) return null;
-  cx.drawImage(frame, 0, 0, N, N);
-  let found: string | null = null;
-  // walk down from the glass edge through the bezel, take the first solid pixel
-  for (const d of [0.004, 0.008, 0.012, 0.016, 0.022, 0.03]) {
-    const x = Math.round((glassCx / w) * N);
-    const y = Math.round(((glassBottom + d * w) / h) * N);
-    if (y < 0 || y >= N) continue;
-    const px = cx.getImageData(x, y, 1, 1).data;
-    if (px[3] < 200) continue;
-    found = `#${[px[0], px[1], px[2]].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-    break;
+  if (!cx) return false;
+  cx.drawImage(screen, 0, 0, N, N);
+  const rows = Math.max(2, Math.round(N * 0.08));
+  const counts = new Map<string, number>();
+  for (let y = N - rows; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const p = cx.getImageData(x, y, 1, 1).data;
+      const k = `${p[0] >> 3},${p[1] >> 3},${p[2] >> 3}`;
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
   }
-  bodyCache.set(frame, found);
-  return found;
+  let best = '';
+  let n = 0;
+  for (const [k, v] of counts) if (v > n) { best = k; n = v; }
+  const [r, g, b] = best.split(',').map(Number).map((v) => v * 8);
+  const luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  const uniform = n / (rows * N) >= 0.9;
+  const dark = luma < 0.2;
+  ownBarCache.set(screen, uniform && dark);
+  return uniform && dark;
 }
 
 /** Screenshot + device frame composited into one plate, then warped in 3D. */
@@ -150,13 +155,11 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
       drawH,
     );
     if (fit.gutterBottom > 0) {
-      // The space under a short capture is leftover fit space. It is painted in
-      // the frame's own body colour, so it reads as the phone's body continuing
-      // under the screen and the boundary reads as the device's inner edge.
-      // Without a frame asset there is no body to continue, so it falls back to
-      // the capture's own bottom colour.
-      const body = o.frame ? frameBodyColor(o.frame, w, h, inner.y + inner.h, inner.x + inner.w / 2) : null;
-      pctx.fillStyle = body ?? o.profile.bottomColor;
+      // The space under a short capture is leftover fit space. It is painted the
+      // navigation bar's own black, never a colour sampled from the capture, so
+      // no app colour, button or card can leak into it. With no leftover band
+      // nothing is painted and nothing is added: the capture owns the screen.
+      pctx.fillStyle = NAV_BLACK;
       pctx.fillRect(inner.x, dy + drawH, inner.w, inner.y + inner.h - (dy + drawH));
     }
 
@@ -170,7 +173,17 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
         font: 'system-ui, -apple-system, sans-serif',
       });
     }
-    if (fit.drawHome) {
+    // A real nav bar needs room: only draw it when the leftover band is at least
+    // as tall as Android's 48 dp bar, and never on top of a capture that already
+    // ends in its own dark edge-to-edge bar (that would stack two of them).
+    const band = inner.y + inner.h - (dy + drawH);
+    const navH = navBarHeight(inner.w);
+    const showNav = band >= navH && !(o.screen && captureEndsInOwnBar(o.screen));
+    if (showNav) {
+      paintNavBar(pctx, { x: inner.x, y: inner.y + inner.h - navH, w: inner.w, h: navH, ink: '#f2f4f7' });
+    } else if (fit.drawHome) {
+      // The iOS home indicator and the Android three-button bar never appear
+      // together: the bar replaces it whenever the bar is drawn.
       paintHomeBar(pctx, inner.x, inner.y + inner.h - inner.h * o.homeBottom, inner.w, chromeInk(o.profile.bandLuma));
     }
     pctx.restore();
