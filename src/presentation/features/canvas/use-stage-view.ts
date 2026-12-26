@@ -17,6 +17,8 @@ export interface StageApi {
   scale: number;
   invalidate: (quality?: number, interactive?: boolean) => void;
   reset: () => void;
+  /** Bumped when a paint leaves the drawn headline somewhere new. */
+  drawnSeq: number;
 }
 
 const FULL = 1;
@@ -37,6 +39,12 @@ export function useStageView(getArgs: () => ComposeArgs | null, deps: unknown[])
   argsRef.current = getArgs;
 
   const scaleRef = useRef(1);
+  // The overlays read the composer's own record of what it drew (`__copy`), and
+  // that record is written during the paint. A press changes state first and the
+  // paint lands a frame later, so without this the bar would show the previous
+  // frame's number - which reads as "the button did nothing".
+  const drawnRef = useRef('');
+  const [drawnSeq, setDrawnSeq] = useState(0);
 
   const paint = useCallback(() => {
     const canvas = canvasRef.current;
@@ -107,6 +115,17 @@ export function useStageView(getArgs: () => ComposeArgs | null, deps: unknown[])
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(design, x, y, current.size.w * scale, current.size.h * scale);
+
+    const copy = (globalThis as unknown as { __copy?: { size?: number; headline?: { left: number; top: number; right: number; bottom: number } }[] }).__copy;
+    const last = copy?.length ? copy[copy.length - 1] : null;
+    const box = last?.headline;
+    const signature = last && box
+      ? `${last.size}|${Math.round(box.left)},${Math.round(box.top)},${Math.round(box.right)},${Math.round(box.bottom)}`
+      : '';
+    if (signature !== drawnRef.current) {
+      drawnRef.current = signature;
+      setDrawnSeq((n) => n + 1);
+    }
   }, []);
 
   const schedule = useCallback(() => {
@@ -141,5 +160,5 @@ export function useStageView(getArgs: () => ComposeArgs | null, deps: unknown[])
     return () => observer.disconnect();
   }, [invalidate]);
 
-  return { canvasRef, wrapRef, view, setView, zoomPct: Math.round(view.zoom * 100), scale: scaleRef.current, invalidate, reset };
+  return { canvasRef, wrapRef, view, setView, zoomPct: Math.round(view.zoom * 100), scale: scaleRef.current, invalidate, reset, drawnSeq };
 }

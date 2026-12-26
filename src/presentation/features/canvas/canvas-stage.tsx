@@ -5,6 +5,7 @@ import { useI18n } from '../../../i18n/use-i18n.ts';
 import { useStageGestures } from './use-stage-gestures.ts';
 import { emptyShot } from '../../state/shot-factory.ts';
 import type { StageApi } from './use-stage-view.ts';
+import { TextInput } from './text-input.tsx';
 import { TextOverlay } from './text-overlay.tsx';
 import { TextToolbar } from './text-toolbar.tsx';
 import { readHeadlineBox } from './text-selection.ts';
@@ -74,6 +75,7 @@ export function CanvasStage({ studio, stage }: { studio: Studio; stage: StageApi
         onPointerCancel={gestures.onPointerUp}
       />
       {active ? <TextOverlay studio={studio} stage={stage} size={size} /> : null}
+      {active ? <TextInput studio={studio} stage={stage} size={size} /> : null}
       {active ? <TextToolbar studio={studio} stage={stage} size={size} /> : null}
       {active ? (
         <div className="stage-hint">
