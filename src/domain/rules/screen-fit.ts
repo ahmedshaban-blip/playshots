@@ -13,6 +13,8 @@ export interface ScreenFit {
   bandTop: number;
   bandBottom: number;
   drawBar: boolean;
+  /** fraction of the capture's own top rows replaced by our bar */
+  cropTop: number;
   drawHome: boolean;
   mode: 'fit' | 'trim-bottom' | 'contain';
   /** capture px per screen px, 1 = width-fit */
@@ -41,11 +43,18 @@ export function fitScreen(
     : Math.max(0, frame.cutoutBottom + MARGIN - profile.contentTopInCutout);
   const barFree = !profile.ownBar && !profile.photographic && profile.contentTop >= BAR_BOTTOM + 0.002;
 
+  // The band and the bar are one decision. Whatever state is chosen, the space
+  // reserved is exactly the space the bar occupies, so On never eats content that
+  // Off shows. On always draws our bar; when the capture carries its own, the rows
+  // it occupied are replaced by our band rather than shown twice.
+  const barBand = Math.max(bandHardware, BAR_BOTTOM + MARGIN);
   let bandTop: number;
   let drawBar: boolean;
+  let cropTop = 0;
   if (chrome === 'on') {
-    bandTop = profile.ownBar ? bandHardware : Math.max(bandHardware, BAR_BOTTOM + MARGIN);
-    drawBar = !profile.ownBar;
+    bandTop = barBand;
+    drawBar = true;
+    cropTop = profile.ownBar ? barBand : 0;
   } else if (chrome === 'off') {
     bandTop = bandHardware;
     drawBar = false;
@@ -57,7 +66,8 @@ export function fitScreen(
   const drawHome = chrome !== 'off' && profile.contentBottom <= 1 - (frame.homeBottom + MARGIN);
 
   const avail = Math.max(0.1, 1 - bandTop);
-  const need = profile.aspect / (avail * frame.screenAspect);
+  const visible = profile.aspect * (1 - cropTop);
+  const need = visible / (avail * frame.screenAspect);
   let mode: ScreenFit['mode'] = 'fit';
   let scale = 1;
   let gutter = 0;
@@ -78,5 +88,5 @@ export function fitScreen(
     }
   }
 
-  return { bandTop, bandBottom: 0, drawBar, drawHome, mode, scale, gutter, gutterBottom };
+  return { bandTop, bandBottom: 0, drawBar, cropTop, drawHome, mode, scale, gutter, gutterBottom };
 }

@@ -88,9 +88,10 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
 
   if (o.screen && o.screen.naturalWidth) {
     const drawW = inner.w * fit.scale;
-    const drawH = inner.w * o.profile.aspect * fit.scale;
+    const drawH = inner.w * o.profile.aspect * (1 - fit.cropTop) * fit.scale;
     const dx = inner.x + inner.w * fit.gutter;
     const dy = inner.y + bandH;
+    const sy = Math.round(o.screen.naturalHeight * fit.cropTop);
 
     pctx.save();
     glassPath(pctx, inner);
@@ -103,7 +104,17 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
       fillFromStrip(pctx, o.screen, dx + drawW, dy, inner.w * fit.gutter, drawH, 'right');
     }
 
-    pctx.drawImage(o.screen, dx, dy, drawW, drawH);
+    pctx.drawImage(
+      o.screen,
+      0,
+      sy,
+      o.screen.naturalWidth,
+      o.screen.naturalHeight - sy,
+      dx,
+      dy,
+      drawW,
+      drawH,
+    );
     if (fit.gutterBottom > 0) {
       fillFromStrip(pctx, o.screen, inner.x, dy + drawH, inner.w, inner.y + inner.h - (dy + drawH), 'bottom');
     }

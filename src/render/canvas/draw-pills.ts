@@ -33,14 +33,26 @@ export function paintFeaturePills(ctx: CanvasRenderingContext2D, o: PillsOpts): 
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
     roundRect(ctx, 0, y, o.width, cardH, cardH * 0.28);
     ctx.fill();
+    // The pill's shadow ends here. Leaving shadowOffsetY set while the chip is
+    // filled paints a second, offset copy of the chip - the dark smudge under it.
     ctx.shadowBlur = 0;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.shadowColor = 'transparent';
 
     const dotR = cardH * 0.2;
     const dotX = o.rtl ? o.width - cardH * 0.34 : cardH * 0.34;
+    // One soft shadow on the chip, cast the same way the key light falls.
+    ctx.save();
+    ctx.shadowColor = 'rgba(15,23,42,0.22)';
+    ctx.shadowBlur = cardH * 0.14;
+    ctx.shadowOffsetX = dotR * 0.1;
+    ctx.shadowOffsetY = dotR * 0.26;
     ctx.fillStyle = o.palette.primary;
     ctx.beginPath();
     ctx.arc(dotX, y + cardH / 2, dotR, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
     paintGlyph(ctx, o.icons?.[index] ?? 'app', dotX, y + cardH / 2, dotR * 1.25, '#ffffff', o.appIcon ?? null);
 
     ctx.save();
