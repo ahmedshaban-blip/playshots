@@ -40,6 +40,7 @@ export interface StudioTheme {
   screenInset: number;
   props: PropsMode;
   showBadge: boolean;
+  showStatusBar: boolean;
   showShadow: boolean;
   preset: string;
   paletteSource: PaletteSource;

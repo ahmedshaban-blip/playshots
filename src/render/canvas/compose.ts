@@ -68,6 +68,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     tiltZ: shot.tilt,
     tiltY: -6,
     screenInset: theme.screenInset ?? 0.02,
+    statusBar: theme.showStatusBar !== false,
     palette,
     podium: true,
     shadow: theme.showShadow,

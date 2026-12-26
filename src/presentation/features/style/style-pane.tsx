@@ -112,6 +112,7 @@ export function StylePane({ studio }: { studio: Studio }) {
         onChange={(v) => active && updateShot(active.id, { phoneScale: v / 100 })}
       />
 
+      <Toggle checked={theme.showStatusBar !== false} onChange={(v) => patchTheme({ showStatusBar: v })} label={t('showStatusBar')} />
       <Toggle checked={theme.showBadge} onChange={(v) => patchTheme({ showBadge: v })} label={t('showBadge')} />
       <Toggle checked={theme.showShadow} onChange={(v) => patchTheme({ showShadow: v })} label={t('showShadow')} />
     </div>

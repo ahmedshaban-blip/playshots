@@ -31,6 +31,7 @@ export const DEFAULT_THEME: StudioTheme = {
   screenInset: 0.02,
   props: 'local',
   showBadge: true,
+  showStatusBar: true,
   showShadow: true,
   preset: 'quvlox',
   paletteSource: 'icon',

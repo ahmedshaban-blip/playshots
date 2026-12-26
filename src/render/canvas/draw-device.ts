@@ -1,6 +1,7 @@
 import type { Palette } from '../palette.ts';
 import { drawWarped, tiltedQuad } from './homography.ts';
 import { roundRect } from './draw-brand.ts';
+import { inkForPixels, paintHomeBar, paintStatusBar } from './draw-status-bar.ts';
 
 export interface DeviceOpts {
   cx: number;
@@ -11,6 +12,7 @@ export interface DeviceOpts {
   tiltZ: number;
   tiltY: number;
   screenInset: number;
+  statusBar: boolean;
   palette: Palette;
   podium: boolean;
   shadow: boolean;
@@ -63,6 +65,16 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
     pctx.lineWidth = Math.max(1, w * 0.0022);
     roundRect(pctx, inset + margin, inset + margin, gw, gh, inner);
     pctx.stroke();
+
+    // status bar + home indicator ride on the screenshot, coloured from the pixels under them
+    const gx = inset + margin;
+    const gy = inset + margin;
+    const strip = pctx.getImageData(gx * 1.6, gy * 1.6, gw * 1.6, Math.min(gh, w * 0.14) * 1.6);
+    const ink = inkForPixels(strip.data);
+    if (o.statusBar) {
+      paintStatusBar(pctx, { x: gx, y: gy, w: gw, ink, font: 'system-ui, -apple-system, sans-serif' });
+      paintHomeBar(pctx, gx, gy + gh - w * 0.055, gw, ink);
+    }
   }
   pctx.restore();
 

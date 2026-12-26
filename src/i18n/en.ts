@@ -44,6 +44,7 @@ export const EN: Record<string, string> = {
     propsLocal: 'Drawn (no key)',
     propsAi: 'From the image model',
     propsNone: 'None',
+    showStatusBar: 'Status bar + home bar',
     showBadge: 'Show badge',
     showShadow: 'Phone shadow',
     noKeyTitle: 'No API key yet',

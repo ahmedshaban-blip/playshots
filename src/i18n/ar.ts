@@ -44,6 +44,7 @@ export const AR: Record<string, string> = {
     propsLocal: 'مرسومة (بدون مفتاح)',
     propsAi: 'من موديل الصور',
     propsNone: 'بدون',
+    showStatusBar: 'شريط الحالة والهوم بار',
     showBadge: 'إظهار البادج',
     showShadow: 'ظل الموبايل',
     noKeyTitle: 'مفيش مفتاح API',
