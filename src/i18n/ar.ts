@@ -157,4 +157,5 @@ export const AR: Record<string, string> = {
     tbBold: "عريض",
     tbDone: "تم",
     textSelected: "النص محدد",
+    swDeep: "الغامق",
 };

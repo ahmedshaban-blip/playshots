@@ -157,4 +157,5 @@ export const EN: Record<string, string> = {
     tbBold: "Bold",
     tbDone: "Done",
     textSelected: "Text selected",
+    swDeep: "deep",
 };

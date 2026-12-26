@@ -38,6 +38,8 @@ export interface Palette {
   muted: string;
   /** the icon's second colour family, when it has one */
   accent?: string;
+  /** the icon's dark field, kept as a deep tone rather than the primary */
+  deep?: string;
 }
 
 interface Family {
@@ -78,25 +80,35 @@ function families(data: Uint8ClampedArray): Family[] {
 
 export function paletteFromPixels(data: Uint8ClampedArray): Palette {
   const fams = families(data);
-  const first = fams[0];
-  if (!first || first.share < 0.02) {
+  if (!fams.length) {
     return { primary: '#0f4c5c', primarySoft: hsl(0.52, 0.55, 0.42), pastel: hsl(0.52, 0.6, 0.9), ink: INK, muted: MUTED };
   }
-  // the icon's own lightness, only pulled in far enough to stay readable
-  const l = Math.min(0.46, Math.max(0.18, first.l));
-  const s = Math.min(0.88, Math.max(0.34, first.s));
-  const h = first.h;
-  const second = fams.find((f) => f.share >= 0.06 && Math.abs(f.h - first.h) > 0.03);
-  const accent = second
-    ? hsl(second.h, Math.min(0.85, Math.max(0.35, second.s)), Math.min(0.5, Math.max(0.22, second.l)))
-    : hsl(h, s * 0.9, Math.min(0.58, l + 0.14));
+  // What a person calls "the icon's colour" is its vivid colour, not the field
+  // behind it: his icon is 19% dark teal and 7% green, and leading with the
+  // largest area gave a murky #10404c. The primary is now the most saturated
+  // representative family, and the biggest dark family is kept as the deep tone.
+  // A brand colour is vivid and mid-toned: a dark field and a white glyph are
+  // both far from what the eye calls the icon's colour, so lightness weights the
+  // score towards the gradient's own tones while area keeps it representative.
+  const weight = (f: { l: number }) => Math.max(0.15, 1 - Math.abs(f.l - 0.4) / 0.4);
+  const vivid = [...fams]
+    .filter((f) => f.share >= 0.03)
+    .sort((a, b) => b.s * weight(b) * (0.55 + Math.min(1, b.share * 5)) - a.s * weight(a) * (0.55 + Math.min(1, a.share * 5)))[0] ?? fams[0];
+  const biggest = [...fams].sort((a, b) => b.share - a.share)[0];
+  const h = vivid.h;
+  const s = Math.min(0.9, Math.max(0.45, vivid.s));
+  const l = Math.min(0.52, Math.max(0.3, vivid.l));
+  const other = fams.find((f) => f !== vivid && f.share >= 0.05 && Math.abs(f.h - h) > 0.03);
+  const deepFam = biggest.l < vivid.l - 0.02 ? biggest : fams.filter((f) => f.l < vivid.l - 0.02).sort((a, b) => b.share - a.share)[0];
   return {
     primary: hsl(h, s, l),
-    primarySoft: hsl(h, s * 0.92, Math.min(0.62, l + 0.17)),
-    pastel: hsl(h, Math.min(0.34, s * 0.5), 0.92),
+    primarySoft: hsl(h, s * 0.95, Math.min(0.66, l + 0.16)),
+    // the background carries the icon's hue instead of sitting near white
+    pastel: hsl(h, Math.min(0.42, s * 0.62), 0.9),
     ink: INK,
     muted: MUTED,
-    accent,
+    accent: other ? hsl(other.h, Math.min(0.85, Math.max(0.35, other.s)), Math.min(0.52, Math.max(0.26, other.l))) : undefined,
+    deep: deepFam ? hsl(deepFam.h, Math.min(0.6, Math.max(0.22, deepFam.s)), Math.min(0.3, Math.max(0.12, deepFam.l))) : undefined,
   };
 }
 

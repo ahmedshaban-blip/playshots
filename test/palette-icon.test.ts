@@ -28,20 +28,26 @@ const icon = pixels([
 
 test('the primary keeps the icon hue, not a neighbouring one', () => {
   const [h] = hslOf(paletteFromPixels(icon).primary);
-  assert.ok(h >= 180 && h <= 200, `hue ${h} left the teal range`);
+  assert.ok(h >= 160 && h <= 200, `hue ${h} left the teal-green range`);
 });
 
-test('the primary keeps the icon lightness instead of brightening it', () => {
-  const [, , l] = hslOf(paletteFromPixels(icon).primary);
-  assert.ok(l <= 28, `lightness ${l}% is brighter than the icon's own 19%`);
-  assert.ok(l >= 16);
+test('the primary is the gradient tone, not the dark field behind it', () => {
+  const p = paletteFromPixels(icon);
+  const [, , l] = hslOf(p.primary);
+  assert.ok(l >= 22, `lightness ${l}% is the dark field, not the gradient`);
+  assert.ok(l <= 55);
+  // the dark field survives as the deep tone, and is darker than the primary
+  assert.ok(p.deep, 'no deep tone');
+  const [, , ld] = hslOf(p.deep!);
+  assert.ok(ld < l);
 });
 
 test('the second colour family survives as the accent', () => {
-  const accent = paletteFromPixels(icon).accent;
-  assert.ok(accent, 'no accent');
-  const [h] = hslOf(accent!);
-  assert.ok(h >= 165 && h <= 185, `accent hue ${h} is not the icon's green half`);
+  const p = paletteFromPixels(icon);
+  assert.ok(p.accent, 'no accent');
+  const [hp] = hslOf(p.primary);
+  const [ha] = hslOf(p.accent!);
+  assert.ok(Math.abs(hp - ha) > 4, `accent hue ${ha} is the same family as ${hp}`);
 });
 
 test('the pastel is a light tint of the same hue', () => {

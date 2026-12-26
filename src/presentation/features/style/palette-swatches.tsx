@@ -10,6 +10,7 @@ export function PaletteSwatches({ palette }: { palette: Palette }) {
     { key: 'pastel', label: t('swPastel'), color: palette.pastel },
   ];
   if (palette.accent) rows.push({ key: 'accent', label: t('swAccent'), color: palette.accent });
+  if (palette.deep) rows.push({ key: 'deep', label: t('swDeep'), color: palette.deep });
   return (
     <div className="swatches">
       {rows.map((row) => (
