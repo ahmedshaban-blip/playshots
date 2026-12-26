@@ -100,7 +100,10 @@ export function paintStatusBar(ctx: CanvasRenderingContext2D, o: StatusBarOpts):
   // icon gap of ~5 pt from the wifi arcs instead of a full icon width away.
   const padLeft = o.w * 0.095;
   const padRight = o.w * 0.1;
-  const size = o.h ? Math.min(o.w * 0.0436, o.h * 0.46) : o.w * 0.0436;
+  // 17 pt is the iOS spec, but he judged it a touch large and a touch bold at
+  // export size, so the time is 6% smaller at the same weight (his pick of three
+  // rendered variants). The meridiem stays at 0.62 of the time size.
+  const size = (o.h ? Math.min(o.w * 0.0436, o.h * 0.46) : o.w * 0.0436) * 0.94;
   const midY = o.y + (o.h ? o.h * 0.5 : o.w * 0.052);
   ctx.save();
   ctx.fillStyle = o.ink;
