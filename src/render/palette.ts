@@ -154,6 +154,16 @@ export const INK_DARK = '#0f172a';
 export const INK_LIGHT = '#f8fafc';
 
 /** Ink that actually reads on the colour behind it, instead of a preset's guess. */
+/** Bright brand colours are fills, not text: darken until the ink reads. */
+export function accentInk(color: string): string {
+  const [r, g, b] = resolveRgb(color);
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  if (lum <= 0.42) return color;
+  const k = 0.42 / Math.max(0.05, lum);
+  const c = [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v * k))));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+
 export function readableInk(background: string): string {
   return contrastRatio(INK_DARK, background) >= contrastRatio(INK_LIGHT, background) ? INK_DARK : INK_LIGHT;
 }

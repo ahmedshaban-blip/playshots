@@ -24,14 +24,16 @@ export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): void {
   const ink = '#0F172A';
 
   ctx.save();
-  ctx.shadowColor = 'rgba(15,23,42,0.14)';
-  ctx.shadowBlur = side * 0.22;
-  ctx.shadowOffsetY = side * 0.06;
+  // soft, blurred drop shadow drawn on its own so the tile never sits on a hard shape
+  ctx.save();
+  ctx.filter = `blur(${Math.round(side * 0.09)}px)`;
+  ctx.fillStyle = 'rgba(15,23,42,0.18)';
+  roundRect(ctx, x + side * 0.02, y + side * 0.08, side, side, side * 0.22);
+  ctx.fill();
+  ctx.restore();
   ctx.fillStyle = '#ffffff';
   roundRect(ctx, x, y, side, side, side * 0.22);
   ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.shadowOffsetY = 0;
   if (o.icon) {
     ctx.save();
     roundRect(ctx, x, y, side, side, side * 0.22);

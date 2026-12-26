@@ -33,12 +33,12 @@ export const DEFAULT_THEME: StudioTheme = {
   screenInset: 0,
   props: 'local',
   showBadge: true,
-  safeAreaBand: false,
+  chrome: 'auto',
   showShadow: true,
   preset: 'quvlox',
   paletteSource: 'icon',
   appName: 'Quvlox Reader',
-  tagline: 'أخبارك في مكان واحد',
+  tagline: 'قراءة أسرع، إشعارات أقل',
 };
 
 export const DEFAULT_SETTINGS: Settings = {

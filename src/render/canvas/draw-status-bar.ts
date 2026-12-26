@@ -4,6 +4,8 @@ export interface StatusBarOpts {
   x: number;
   y: number;
   w: number;
+  /** reserved band height; the ink is centred inside it */
+  h?: number;
   ink: string;
   font: string;
 }
@@ -91,8 +93,8 @@ function paintBattery(ctx: CanvasRenderingContext2D, right: number, midY: number
 
 export function paintStatusBar(ctx: CanvasRenderingContext2D, o: StatusBarOpts): void {
   const pad = o.w * 0.045;
-  const size = o.w * 0.042;
-  const midY = o.y + o.w * 0.052;
+  const size = o.h ? Math.min(o.w * 0.042, o.h * 0.42) : o.w * 0.042;
+  const midY = o.y + (o.h ? o.h * 0.54 : o.w * 0.052);
   ctx.save();
   ctx.fillStyle = o.ink;
   ctx.strokeStyle = o.ink;

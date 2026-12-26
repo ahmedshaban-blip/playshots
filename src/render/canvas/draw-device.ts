@@ -3,6 +3,8 @@ import { tiltedQuad } from './homography.ts';
 import { warpPlate } from './warp.ts';
 import { roundRect } from './draw-brand.ts';
 import { paintHomeBar, paintStatusBar } from './draw-status-bar.ts';
+import { fitScreen, type Chrome } from '../../domain/rules/screen-fit.ts';
+import type { CaptureProfile } from './capture-profile.ts';
 
 export interface DeviceOpts {
   cx: number;
@@ -19,10 +21,13 @@ export interface DeviceOpts {
   tiltZ: number;
   tiltY: number;
   screenInset: number;
-  statusBar: boolean;
-  /** Paints the cutout's safe-area band and moves the content below it. */
-  safeAreaBand: boolean;
   cutout: 'island' | 'hole' | 'none';
+  screenAspect: number;
+  cutoutSpan: [number, number];
+  cutoutBottom: number;
+  homeBottom: number;
+  profile: CaptureProfile;
+  chrome: Chrome;
   palette: Palette;
   podium: boolean;
   shadow: boolean;
@@ -53,52 +58,62 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
   pctx.fillStyle = '#04060a';
   pctx.fillRect(0, 0, w, h);
 
-  // A real capture never has app content under the island: the app respects the
-  // safe area. With the band on, the content starts below the cutout instead.
-  const bandH =
-    o.safeAreaBand && o.cutout !== 'none' ? ih * (o.cutout === 'hole' ? 0.059 : 0.062) : 0;
-
-  // The screenshot sits inside the glass by a margin. The status bar and home
-  // indicator are overlays on top of it, the way a real phone shows them: the
-  // app's own content runs underneath, it is not carved out of the layout.
+  // Compose the screen as [band][capture][band]: the capture is translated and
+  // uniformly scaled, never cropped except through rows it leaves empty.
+  const fit = fitScreen(o.profile, {
+    screenAspect: o.screenAspect,
+    cutoutBottom: o.cutoutBottom,
+    homeBottom: o.homeBottom,
+  }, o.chrome);
+  const bandH = ih * fit.bandTop;
   const margin = iw * Math.min(0.04, Math.max(0, o.screenInset));
-  if (o.screen && o.screen.naturalWidth && iw - margin * 2 > 8 && ih - margin * 2 > 8) {
-    const sw = o.screen.naturalWidth;
-    const sh = o.screen.naturalHeight;
-    const gw = iw - margin * 2;
-    const gh = ih - margin * 2 - bandH;
-    const gx = inset + margin;
-    const gy = inset + margin + bandH;
-    const inner = Math.max(4, radius - margin * 0.6);
+
+  pctx.save();
+  roundRect(pctx, inset, inset, iw, ih, radius);
+  pctx.clip();
+  pctx.fillStyle = '#04060a';
+  pctx.fillRect(0, 0, w, h);
+
+  const gw = iw - margin * 2;
+  const gh = ih - margin * 2;
+  const gx = inset + margin;
+  const gy = inset + margin;
+
+  if (o.screen && o.screen.naturalWidth) {
+    const drawW = gw * fit.scale;
+    const drawH = gw * o.profile.aspect * fit.scale;
+    const dx = gx + gw * fit.gutter;
+    const dy = gy + bandH;
 
     pctx.save();
-    roundRect(pctx, gx, gy, gw, gh, inner);
+    roundRect(pctx, inset, inset, iw, ih, radius);
     pctx.clip();
-    const scale = Math.max(gw / sw, gh / sh);
-    pctx.drawImage(o.screen, gx + (gw - sw * scale) / 2, gy + (gh - sh * scale) / 2, sw * scale, sh * scale);
-    pctx.restore();
 
-    if (bandH > 0) {
-      const tone = edgeColour(pctx, gx, gy + gh * 0.01, gw);
-      pctx.save();
-      roundRect(pctx, inset, inset, iw, bandH + inset * 0.5, radius);
-      pctx.clip();
-      pctx.fillStyle = tone.css;
-      pctx.fillRect(inset, inset, iw, bandH + inset * 0.5);
-      pctx.restore();
+    // band and gutters come from the capture's own edge strip, never a colour
+    if (bandH > 0) fillFromStrip(pctx, o.screen, gx, gy, gw, bandH, 'top');
+    if (fit.gutter > 0) {
+      fillFromStrip(pctx, o.screen, gx, dy, gw * fit.gutter, drawH, 'left');
+      fillFromStrip(pctx, o.screen, dx + drawW, dy, gw * fit.gutter, drawH, 'right');
     }
 
-    if (o.statusBar) {
-      const top = edgeColour(pctx, gx, gy + gh * 0.02, gw);
-      const bottom = edgeColour(pctx, gx, gy + gh * 0.975, gw);
+    pctx.drawImage(o.screen, dx, dy, drawW, drawH);
+    if (fit.gutterBottom > 0) {
+      fillFromStrip(pctx, o.screen, gx, dy + drawH, gw, ih * fit.gutterBottom + inset, 'bottom');
+    }
+    pctx.restore();
+
+    if (fit.drawBar) {
       paintStatusBar(pctx, {
         x: gx,
         y: gy,
         w: gw,
-        ink: top.dark ? '#ffffff' : '#0b1220',
+        h: bandH,
+        ink: '#ffffff',
         font: 'system-ui, -apple-system, sans-serif',
       });
-      paintHomeBar(pctx, gx, gy + gh - gh * 0.0195, gw, bottom.dark ? '#ffffff' : '#0b1220');
+    }
+    if (fit.drawHome) {
+      paintHomeBar(pctx, gx, gy + gh - gh * o.homeBottom, gw, '#ffffff');
     }
   }
   pctx.restore();
@@ -129,6 +144,36 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
   if (o.podium) paintPodiumFront(ctx, o, w, h);
 }
 
+/** Fills a reserved rect from the capture's own edge strip: same pixels, stretched. */
+function fillFromStrip(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  edge: 'top' | 'bottom' | 'left' | 'right',
+): void {
+  if (w <= 0 || h <= 0) return;
+  const sw = img.naturalWidth;
+  const sh = img.naturalHeight;
+  const band = Math.max(3, Math.min(40, Math.round(0.015 * sh)));
+  ctx.save();
+  if (edge === 'top' || edge === 'bottom') {
+    const sy = edge === 'top' ? 0 : sh - band;
+    ctx.drawImage(img, 0, sy, sw, band, x, y, w, h);
+    ctx.filter = `blur(${Math.max(1, Math.round(h * 0.08))}px)`;
+    ctx.drawImage(img, 0, sy, sw, band, x, y, w, h);
+  } else {
+    const column = Math.max(3, Math.min(40, Math.round(0.015 * sw)));
+    const sx = edge === 'left' ? 0 : sw - column;
+    ctx.drawImage(img, sx, 0, column, sh, x, y, w, h);
+    ctx.filter = `blur(${Math.max(1, Math.round(w * 0.08))}px)`;
+    ctx.drawImage(img, sx, 0, column, sh, x, y, w, h);
+  }
+  ctx.restore();
+}
+
 function podiumGeometry(o: DeviceOpts, w: number, h: number) {
   const rx = w * 0.68;
   const ry = w * 0.105;
@@ -136,8 +181,8 @@ function podiumGeometry(o: DeviceOpts, w: number, h: number) {
   // The phone's base sits slightly above the cap centre, so the cap's front rim
   // crosses it a little and the device reads as standing on the podium.
   const capY = o.cy + h * 0.5 + ry * 0.34;
-  const base = mix(o.palette.primarySoft, '#ffffff', 0.3);
-  const lip = mix(o.palette.primarySoft, '#ffffff', 0.12);
+  const base = mix(o.palette.primary, '#ffffff', 0.66);
+  const lip = mix(o.palette.primary, '#ffffff', 0.5);
   return { rx, ry, depth, capY, base, lip };
 }
 
@@ -178,11 +223,11 @@ function paintPodiumBack(ctx: CanvasRenderingContext2D, o: DeviceOpts, w: number
   ctx.lineWidth = Math.max(1, w * 0.0022);
   ctx.stroke();
 
-  // Contact shadow where the phone meets the cap.
-  ctx.filter = `blur(${Math.round(w * 0.018)}px)`;
-  ctx.fillStyle = 'rgba(15,23,42,0.34)';
+  // Contact shadow where the phone meets the cap: wide, soft, and under the base.
+  ctx.filter = `blur(${Math.round(w * 0.035)}px)`;
+  ctx.fillStyle = 'rgba(23,58,54,0.6)';
   ctx.beginPath();
-  ctx.ellipse(o.cx, capY - ry * 0.1, w * 0.36, ry * 0.62, 0, 0, Math.PI * 2);
+  ctx.ellipse(o.cx, capY - ry * 0.04, w * 0.52, ry * 0.8, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -205,34 +250,6 @@ function paintPodiumFront(ctx: CanvasRenderingContext2D, o: DeviceOpts, w: numbe
   ctx.ellipse(o.cx, capY, rx, ry, 0, 0, Math.PI);
   ctx.stroke();
   ctx.restore();
-}
-
-/** Average colour of one row of the composited screen, for the safe-area bands. */
-function edgeColour(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-): { css: string; dark: boolean } {
-  try {
-    const data = ctx.getImageData(Math.round(x * 1.6), Math.round(y * 1.6), Math.max(1, Math.round(w * 1.6)), 2).data;
-    let r = 0;
-    let g = 0;
-    let b = 0;
-    let n = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      r += data[i];
-      g += data[i + 1];
-      b += data[i + 2];
-      n++;
-    }
-    if (!n) return { css: '#04060a', dark: true };
-    const avg = [r / n, g / n, b / n].map((v) => Math.round(v));
-    const lum = (0.2126 * avg[0] + 0.7152 * avg[1] + 0.0722 * avg[2]) / 255;
-    return { css: `rgb(${avg[0]},${avg[1]},${avg[2]})`, dark: lum < 0.5 };
-  } catch {
-    return { css: '#04060a', dark: true };
-  }
 }
 
 /** Blends two CSS colours through a throwaway context so hsl() and hex both work. */

@@ -1,5 +1,5 @@
 import type { PlaySize, Shot, StudioTheme } from '../../domain/model/types.ts';
-import { readableInk, type Palette } from '../palette.ts';
+import { accentInk, readableInk, type Palette } from '../palette.ts';
 import { geometry } from '../../domain/rules/layout.ts';
 import { isArabic } from '../../domain/rules/caption.ts';
 import { paintWaves } from './draw-waves.ts';
@@ -7,7 +7,7 @@ import { paintBrand } from './draw-brand.ts';
 import { paintShowcaseHeadline } from './draw-showcase-headline.ts';
 import { paintFeaturePills } from './draw-pills.ts';
 import { paintDevice } from './draw-device.ts';
-import { detectStatusBar } from './status-detect.ts';
+import { analyzeCapture } from './capture-profile.ts';
 
 export interface ComposeArgs {
   size: PlaySize;
@@ -17,7 +17,7 @@ export interface ComposeArgs {
   background: HTMLImageElement | null;
   icon: HTMLImageElement | null;
   frame: HTMLImageElement | null;
-  device?: { aspect: number; inset: number; radius: number; cutout: 'island' | 'hole' | 'none' };
+  device?: { aspect: number; inset: number; radius: number; cutout: 'island' | 'hole' | 'none'; screenAspect: number; cutoutBottom: number; homeBottom: number; cutoutSpan: [number, number] };
   palette: Palette;
   safeZone?: boolean;
   /** Layout direction follows the copy-language setting, not the detected script. */
@@ -56,7 +56,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     top: Math.round(geo.h * 0.052),
     maxWidth: Math.round(geo.w * 0.56),
     caption: shot.caption,
-    accent: shot.accent,
+    accent: shot.accent ? accentInk(shot.accent) : shot.accent,
     badge: theme.showBadge ? shot.badge : '',
     palette,
     font: theme.arabicFont ?? theme.font,
@@ -64,11 +64,9 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     size: Math.round(geo.w * 0.073 * theme.headlineScale),
   });
 
-  // A capture with its own bar keeps it; a cutout frame needs a band either way
-  // so the hardware never sits on app content.
-  const hasOwnBar = detectStatusBar(a.screen);
-  const cutout = (a.device?.cutout ?? 'island') !== 'none';
-  const statusBar = theme.showStatusBar === true || (theme.showStatusBar !== false && cutout && !hasOwnBar);
+  // One measurement pass decides the reserved band, the chrome and the fit.
+  const cutoutSpan = a.device?.cutoutSpan ?? ([0.344, 0.656] as [number, number]);
+  const profile = analyzeCapture(a.screen, cutoutSpan);
 
   paintDevice(ctx, {
     cx: geo.phone.cx,
@@ -82,9 +80,13 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     tiltZ: shot.tilt,
     tiltY: -6,
     screenInset: theme.screenInset ?? 0,
-    statusBar,
-    safeAreaBand: cutout && theme.safeAreaBand !== false,
+    chrome: theme.chrome ?? 'auto',
+    profile,
     cutout: a.device?.cutout ?? 'island',
+    screenAspect: a.device?.screenAspect ?? 2.1741,
+    cutoutBottom: a.device?.cutoutBottom ?? 0.058,
+    homeBottom: a.device?.homeBottom ?? 0.0195,
+    cutoutSpan,
     palette,
     podium: true,
     shadow: theme.showShadow,

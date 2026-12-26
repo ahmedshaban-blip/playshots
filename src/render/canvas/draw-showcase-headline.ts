@@ -95,8 +95,8 @@ function burst(ctx: CanvasRenderingContext2D, o: HeadlineOpts, size: number): vo
     const offset = i * size * 0.22;
     ctx.globalAlpha = 0.9 - i * 0.22;
     ctx.beginPath();
-    ctx.moveTo(x - offset, o.top - size * 0.62 + offset);
-    ctx.lineTo(x - offset - size * 0.3, o.top - size * 0.9 + offset);
+    ctx.moveTo(x - offset, o.top - size * 1.02 + offset);
+    ctx.lineTo(x - offset - size * 0.3, o.top - size * 1.32 + offset);
     ctx.stroke();
   }
   ctx.restore();

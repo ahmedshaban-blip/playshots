@@ -1,0 +1,180 @@
+/**
+ * One measurement pass over the uploaded capture, so the screen can be composed
+ * as [band][capture][band] without guessing. Pure: pixels in, numbers out.
+ */
+export const INK_DEVIATION = 26;
+export const ROW_INK = 0.015;
+export const PHOTO_INK = 0.25;
+export const PHOTO_MODAL = 0.45;
+export const BAR_EDGE_INK = 0.02;
+export const BAR_CENTRE_INK = 0.006;
+export const BAR_EXTENT = 0.018;
+const EDGE_EXCLUDE = 0.04;
+
+export interface CaptureProfile {
+  /** capture height / capture width */
+  aspect: number;
+  /** first row with ink, as a fraction of the capture height */
+  contentTop: number;
+  /** first row with ink inside the cutout's x-span only */
+  contentTopInCutout: number;
+  /** last row with ink */
+  contentBottom: number;
+  bottomFree: number;
+  /** the top band is texture, not UI */
+  photographic: boolean;
+  /** the capture already carries a device status bar */
+  ownBar: boolean;
+}
+
+const EMPTY: CaptureProfile = {
+  aspect: 1 / 0.4615,
+  contentTop: 1,
+  contentTopInCutout: 1,
+  contentBottom: 0,
+  bottomFree: 1,
+  photographic: false,
+  ownBar: false,
+};
+
+/** Works on any grayscale grid: the browser path only supplies the pixels. */
+export function profileFromLuma(
+  lum: Float32Array,
+  w: number,
+  h: number,
+  cutoutSpan: [number, number],
+): CaptureProfile {
+  if (!w || !h) return EMPTY;
+  const x0 = Math.round(w * EDGE_EXCLUDE);
+  const x1 = Math.round(w * (1 - EDGE_EXCLUDE));
+  const rows = new Float32Array(h);
+  const modals: number[] = [];
+
+  for (let y = 0; y < h; y++) {
+    let medianSum = 0;
+    for (let x = x0; x < x1; x++) medianSum += lum[y * w + x];
+    const mean = medianSum / Math.max(1, x1 - x0);
+    let ink = 0;
+    for (let x = x0; x < x1; x++) if (Math.abs(lum[y * w + x] - mean) > INK_DEVIATION) ink++;
+    rows[y] = ink / Math.max(1, x1 - x0);
+    modals.push(mean);
+  }
+
+  const firstRow = (from: number, to: number, span?: [number, number]): number => {
+    const sx0 = span ? Math.round(w * span[0]) : x0;
+    const sx1 = span ? Math.round(w * span[1]) : x1;
+    for (let y = from; y < to - 1; y++) {
+      const a = rowInk(lum, w, y, sx0, sx1);
+      const b = rowInk(lum, w, y + 1, sx0, sx1);
+      if (a > ROW_INK && b > ROW_INK) return y / h;
+    }
+    return 1;
+  };
+
+  const contentTop = firstRow(0, h);
+  let contentBottom = 0;
+  for (let y = h - 1; y > 0; y--) {
+    if (rows[y] > ROW_INK) {
+      contentBottom = (y + 1) / h;
+      break;
+    }
+  }
+
+  const bandRows = Math.max(2, Math.round(h * 0.078));
+  let bandInk = 0;
+  let bandPixels = 0;
+  for (let y = 0; y < bandRows; y++) {
+    for (let x = x0; x < x1; x++) {
+      if (Math.abs(lum[y * w + x] - modals[y]) > INK_DEVIATION) bandInk++;
+      bandPixels++;
+    }
+  }
+  const bandCoverage = bandInk / Math.max(1, bandPixels);
+  const bandMean = modals.slice(0, bandRows).reduce((s, v) => s + v, 0) / Math.max(1, bandRows);
+  let modalShare = 0;
+  for (let y = 0; y < bandRows; y++) {
+    let near = 0;
+    for (let x = x0; x < x1; x++) if (Math.abs(lum[y * w + x] - bandMean) < 18) near++;
+    modalShare += near / Math.max(1, x1 - x0);
+  }
+  modalShare /= Math.max(1, bandRows);
+
+  const photographic = bandCoverage > PHOTO_INK && modalShare < PHOTO_MODAL;
+
+  // A status bar leaves the middle empty and keeps its ink inside 1.8% of rows.
+  const edgeRows = (from: number, to: number): number => {
+    let count = 0;
+    for (let y = 0; y < bandRows; y++) {
+      if (rowInk(lum, w, y, Math.round(w * from), Math.round(w * to)) > BAR_EDGE_INK) count++;
+    }
+    return count;
+  };
+  const leftRows = edgeRows(0.04, 0.32);
+  const rightRows = edgeRows(0.68, 0.96);
+  let centreMax = 0;
+  for (let y = 0; y < bandRows; y++) {
+    centreMax = Math.max(centreMax, rowInk(lum, w, y, Math.round(w * 0.32), Math.round(w * 0.68)));
+  }
+  let inkTop = -1;
+  let inkBottom = -1;
+  for (let y = 0; y < bandRows; y++) {
+    if (rows[y] > BAR_EDGE_INK) {
+      if (inkTop < 0) inkTop = y;
+      inkBottom = y;
+    }
+  }
+  const extent = inkTop < 0 ? 0 : (inkBottom - inkTop + 1) / h;
+  const ownBar =
+    leftRows >= 2 &&
+    rightRows >= 2 &&
+    centreMax <= BAR_CENTRE_INK &&
+    extent > 0 &&
+    extent <= BAR_EXTENT &&
+    bandMean / 255 >= 0.5;
+
+  return {
+    aspect: h / w,
+    contentTop,
+    contentTopInCutout: firstRow(0, h, cutoutSpan),
+    contentBottom,
+    bottomFree: Math.max(0, 1 - contentBottom),
+    photographic,
+    ownBar,
+  };
+}
+
+function rowInk(lum: Float32Array, w: number, y: number, x0: number, x1: number): number {
+  let sum = 0;
+  for (let x = x0; x < x1; x++) sum += lum[y * w + x];
+  const mean = sum / Math.max(1, x1 - x0);
+  let ink = 0;
+  for (let x = x0; x < x1; x++) if (Math.abs(lum[y * w + x] - mean) > INK_DEVIATION) ink++;
+  return ink / Math.max(1, x1 - x0);
+}
+
+/** Downsample the capture to 320 px wide and profile it. */
+export function analyzeCapture(
+  img: HTMLImageElement | null,
+  cutoutSpan: [number, number],
+): CaptureProfile {
+  if (!img?.naturalWidth || !img.naturalHeight) return EMPTY;
+  const w = 320;
+  const h = Math.max(8, Math.round((img.naturalHeight / img.naturalWidth) * w));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return EMPTY;
+  ctx.drawImage(img, 0, 0, w, h);
+  let data: Uint8ClampedArray;
+  try {
+    data = ctx.getImageData(0, 0, w, h).data;
+  } catch {
+    return EMPTY;
+  }
+  const lum = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    lum[i] = 0.2126 * data[i * 4] + 0.7152 * data[i * 4 + 1] + 0.0722 * data[i * 4 + 2];
+  }
+  return profileFromLuma(lum, w, h, cutoutSpan);
+}

@@ -45,10 +45,8 @@ export interface StudioTheme {
   screenInset: number;
   props: PropsMode;
   showBadge: boolean;
-  /** undefined = auto: on for a cutout frame whose screenshot has no bar. */
-  showStatusBar?: boolean;
-  /** Cutout safe-area band: content starts below the island, nothing under it. */
-  safeAreaBand: boolean;
+  /** Auto reserves only what the hardware needs; on/off are explicit choices. */
+  chrome: 'auto' | 'on' | 'off';
   showShadow: boolean;
   preset: string;
   paletteSource: PaletteSource;

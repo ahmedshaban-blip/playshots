@@ -125,8 +125,17 @@ export function StylePane({ studio }: { studio: Studio }) {
         onChange={(v) => active && updateShot(active.id, { phoneScale: v / 100 })}
       />
 
-      <Toggle checked={theme.showStatusBar !== false} onChange={(v) => patchTheme({ showStatusBar: v })} label={t('showStatusBar')} />
-      <Toggle checked={theme.safeAreaBand === true} onChange={(v) => patchTheme({ safeAreaBand: v })} label={t('safeAreaBand')} />
+      <Field label={t('deviceChrome')}>
+        <select
+          className="select"
+          value={theme.chrome ?? 'auto'}
+          onChange={(e) => patchTheme({ chrome: e.target.value as 'auto' | 'on' | 'off' })}
+        >
+          <option value="auto">{t('chromeAuto')}</option>
+          <option value="on">{t('chromeOn')}</option>
+          <option value="off">{t('chromeOff')}</option>
+        </select>
+      </Field>
       <Toggle checked={theme.showBadge} onChange={(v) => patchTheme({ showBadge: v })} label={t('showBadge')} />
       <Toggle checked={theme.showShadow} onChange={(v) => patchTheme({ showShadow: v })} label={t('showShadow')} />
     </div>

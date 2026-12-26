@@ -40,6 +40,7 @@ function ribbon(
   g.addColorStop(0, mix(color, '#ffffff', 0.55));
   g.addColorStop(1, color);
   ctx.fillStyle = g;
+  ctx.filter = `blur(${Math.round(w * 0.03)}px)`;
   ctx.beginPath();
   ctx.moveTo(-w * 0.1, h);
   ctx.bezierCurveTo(w * 0.12, h * (yTop - 0.06), w * 0.62, h * (yTop + 0.12), w * 1.1, h * (yBottom - 0.1));
@@ -47,13 +48,14 @@ function ribbon(
   ctx.lineTo(-w * 0.1, h * 1.05);
   ctx.closePath();
   ctx.fill();
+  ctx.filter = 'none';
   ctx.restore();
   void p;
 }
 
 function sphere(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, color: string): void {
-  const g = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r);
-  g.addColorStop(0, 'rgba(255,255,255,0.95)');
+  const g = ctx.createRadialGradient(cx - r * 0.42, cy - r * 0.46, r * 0.06, cx, cy, r * 1.02);
+  g.addColorStop(0, 'rgba(255,255,255,0.85)');
   g.addColorStop(0.45, mix(color, '#ffffff', 0.25));
   g.addColorStop(1, color);
   ctx.fillStyle = g;
