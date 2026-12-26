@@ -80,7 +80,10 @@ export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): BrandBo
     trackedWidth(size, name),
   );
   const nameText = ellipsize(name, o.maxWidth, (text) => trackedWidth(nameSize, text));
-  const baseline = y + side + Math.round(o.canvasW * 0.0472);
+  // The baseline has to clear the name's own cap height, or the wordmark sits on
+  // the icon's bottom edge. The gap is a fraction of the canvas, so it holds at any
+  // icon size, and it is vertical, so LTR and RTL share it.
+  const baseline = y + side + Math.round(o.canvasW * 0.030) + Math.round(nameSize * 0.72);
   ctx.fillStyle = ink;
   ctx.font = nameFont(nameSize);
   ctx.textAlign = o.rtl ? 'right' : 'left';

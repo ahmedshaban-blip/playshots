@@ -26,6 +26,11 @@ export interface ScreenFit {
 }
 
 const MARGIN = 0.01;
+
+/** A status bar is only chrome if you can see it: ink has to contrast with the band. */
+export function chromeInk(bandLuma: number): string {
+  return bandLuma > 0.55 ? '#0b1220' : '#ffffff';
+}
 /** our status bar's ink occupies rows 0..3.4% of the screen height */
 const BAR_BOTTOM = 0.034;
 

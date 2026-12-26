@@ -25,6 +25,8 @@ export interface CaptureProfile {
   photographic: boolean;
   /** the capture already carries a device status bar */
   ownBar: boolean;
+  /** mean luma of the capture's top band, 0..1: the bar ink has to contrast with it */
+  bandLuma: number;
 }
 
 const EMPTY: CaptureProfile = {
@@ -35,6 +37,7 @@ const EMPTY: CaptureProfile = {
   bottomFree: 1,
   photographic: false,
   ownBar: false,
+  bandLuma: 0.5,
 };
 
 /** Works on any grayscale grid: the browser path only supplies the pixels. */
@@ -140,6 +143,7 @@ export function profileFromLuma(
     bottomFree: Math.max(0, 1 - contentBottom),
     photographic,
     ownBar,
+    bandLuma: bandMean / 255,
   };
 }
 

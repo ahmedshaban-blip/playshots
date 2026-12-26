@@ -3,7 +3,7 @@ import { deviceQuad } from './homography.ts';
 import { warpPlate } from './warp.ts';
 import { roundRect } from './draw-brand.ts';
 import { paintHomeBar, paintStatusBar } from './draw-status-bar.ts';
-import { fitScreen, type Chrome } from '../../domain/rules/screen-fit.ts';
+import { fitScreen, type Chrome, chromeInk } from '../../domain/rules/screen-fit.ts';
 import { glassGeometry } from '../../domain/rules/screen-gap.ts';
 import { baseGradient, bounce, highlight, lightRig, occlusion, type Box } from './shading.ts';
 import type { CaptureProfile } from './capture-profile.ts';
@@ -125,12 +125,12 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
         y: inner.y,
         w: inner.w,
         h: bandH,
-        ink: '#ffffff',
+        ink: chromeInk(o.profile.bandLuma),
         font: 'system-ui, -apple-system, sans-serif',
       });
     }
     if (fit.drawHome) {
-      paintHomeBar(pctx, inner.x, inner.y + inner.h - inner.h * o.homeBottom, inner.w, '#ffffff');
+      paintHomeBar(pctx, inner.x, inner.y + inner.h - inner.h * o.homeBottom, inner.w, chromeInk(o.profile.bandLuma));
     }
     pctx.restore();
   }
