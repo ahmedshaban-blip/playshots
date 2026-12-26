@@ -290,7 +290,6 @@ function paintPlate(
   pctx.fillRect(0, 0, w, h);
   pctx.restore();
 
-  let bandRowSy = -1;
   if (o.screen && o.screen.naturalWidth) {
     const drawW = inner.w * fit.scale;
     const drawH = inner.w * o.profile.aspect * (1 - fit.cropTop) * fit.scale;
@@ -299,7 +298,6 @@ function paintPlate(
     // position below it. What changes is the fill (below).
     const dy = inner.y + bandH;
     const sy = Math.round(o.screen.naturalHeight * fit.cropTop);
-    bandRowSy = sy;
 
     pctx.save();
     glassPath(pctx, inner);
@@ -310,8 +308,13 @@ function paintPlate(
     // pixels, no blur and no averaging. A blurred strip or a sampled colour can
     // never equal that row, and on a gradient capture nothing else can either, so
     // the boundary showed as a hairline at the sides of the notch.
+    const srcRows = Math.max(1, o.screen.naturalHeight - sy);
+    const destPerRow = drawH / srcRows;
+    const bandRows = Math.min(srcRows - 1, Math.max(1, Math.round(bandH / Math.max(0.0001, destPerRow))));
     if (bandH > 0) {
-      pctx.drawImage(o.screen, 0, sy, o.screen.naturalWidth, 1, inner.x, inner.y, inner.w, bandH);
+      // the band is the capture's own first rows, stretched to its height: a
+      // gradient continues through the strip instead of stopping at a flat block
+      pctx.drawImage(o.screen, 0, sy, o.screen.naturalWidth, bandRows, inner.x, inner.y, inner.w, bandH);
     }
 
     // gutters come from the capture's own edge strip, never a colour
@@ -320,12 +323,13 @@ function paintPlate(
       fillFromStrip(pctx, o.screen, dx + drawW, dy, inner.w * fit.gutter, drawH, 'right');
     }
 
+    const sy2 = sy + (bandH > 0 ? bandRows : 0);
     pctx.drawImage(
       o.screen,
       0,
-      sy,
+      sy2,
       o.screen.naturalWidth,
-      o.screen.naturalHeight - sy,
+      o.screen.naturalHeight - sy2,
       dx,
       dy,
       drawW,
@@ -391,27 +395,6 @@ function paintPlate(
   // reads as a black rectangle with the capture's own corners.
   if (o.frame && o.frame.naturalWidth) {
     pctx.drawImage(o.frame, 0, 0, w, h);
-    // The frame asset carries a soft inner shadow inside its screen opening, which
-    // fades the top of the screen and reads as a separator under the status bar.
-    // The band is repainted with the capture's own row over it, and the island is
-    // excluded by its measured column span rather than by a guessed rect, so the
-    // notch keeps exactly the pixels the asset drew.
-    if (bandH > 0 && o.screen && bandRowSy >= 0) {
-      const span = notchSpan(o.frame, w, h);
-      pctx.save();
-      glassPath(pctx, inner);
-      pctx.clip();
-      pctx.beginPath();
-      pctx.rect(inner.x, inner.y, inner.w, bandH);
-      if (span) {
-        const nx = inner.x + inner.w * span[0];
-        const nw = inner.w * (span[1] - span[0]);
-        pctx.rect(nx, inner.y, nw, inner.h * o.cutoutBottom + 2);
-      }
-      pctx.clip('evenodd');
-      pctx.drawImage(o.screen, 0, bandRowSy, o.screen.naturalWidth, 1, inner.x, inner.y, inner.w, bandH);
-      pctx.restore();
-    }
   } else {
     pctx.strokeStyle = 'rgba(255,255,255,0.18)';
     pctx.lineWidth = Math.max(2, w * 0.006);
@@ -437,47 +420,6 @@ function paintPlate(
   }
 }
 
-/**
- * Where the frame asset draws its dark island, as fractions of the screen width,
- * measured from the asset's own pixels: the band repaint has to leave exactly that
- * area alone, and a rect derived from the profile does not line up with it.
- */
-const notchCache = new WeakMap<HTMLImageElement, [number, number] | null>();
-
-function notchSpan(frame: HTMLImageElement, w: number, h: number): [number, number] | null {
-  const known = notchCache.get(frame);
-  if (known !== undefined) return known;
-  const iw = frame.naturalWidth;
-  const ih = frame.naturalHeight;
-  if (!iw || !ih) return null;
-  const c = document.createElement('canvas');
-  c.width = iw;
-  c.height = ih;
-  const cctx = c.getContext('2d', { willReadFrequently: true });
-  if (!cctx) return null;
-  cctx.drawImage(frame, 0, 0);
-  // the island sits in the top few percent of the body: find its columns there
-  const rows = Math.max(1, Math.round(ih * 0.03));
-  const data = cctx.getImageData(0, Math.round(ih * 0.01), iw, rows).data;
-  let first = -1;
-  let last = -1;
-  for (let x = 0; x < iw; x++) {
-    let dark = 0;
-    for (let y = 0; y < rows; y++) {
-      const i = (y * iw + x) * 4;
-      if (data[i] < 45 && data[i + 1] < 45 && data[i + 2] < 55) dark++;
-    }
-    if (dark > rows * 0.5) {
-      if (first < 0) first = x;
-      last = x;
-    }
-  }
-  const span: [number, number] | null = first >= 0 && last > first ? [first / iw, (last + 1) / iw] : null;
-  notchCache.set(frame, span);
-  void w;
-  void h;
-  return span;
-}
 
 /**
  * Circular corner arcs, not the quadratic ones in draw-brand: the gap only stays
