@@ -4,7 +4,7 @@ import type { PlaySize } from '../../../domain/model/types.ts';
 import { boxToStage, stageTransform } from '../../../domain/rules/stage-transform.ts';
 import { toHex } from '../../../render/palette.ts';
 import { STORE_MIN_PT, storeReadability } from '../../../domain/rules/store-preview.ts';
-import { atLimit, stepScale } from '../../../domain/rules/text-scale.ts';
+import { scaleForTarget, stepped } from '../../../domain/rules/text-scale.ts';
 import { measureInkHeight } from '../../../render/text-metrics.ts';
 import type { Studio } from '../../state/use-studio.ts';
 import { usePalette } from '../../state/use-palette.ts';
@@ -44,9 +44,13 @@ export function TextToolbar({ studio, stage, size }: { studio: Studio; stage: St
   const px = layout.size;
   const ink = measureInkHeight(studio.active?.caption ?? '', studio.theme.arabicFont, studio.theme.headlineWeight || 700, px);
   const read = storeReadability(size, studio.theme, ink);
-  // The fit had to shrink the copy, so the column is full and a bigger size would
-  // only be undone by the fit. Say so instead of moving a number nothing follows.
-  const capped = layout.base - layout.size > 0.5;
+  // The column is full when the glyphs already sit at its ceiling - a property of
+  // the copy, not of what was requested. Only then does + have nowhere to go.
+  const capped = layout.size >= layout.maxFit - 0.5;
+  const atFloor = layout.size <= layout.floor + 0.5;
+  // Both buttons work through the drawn size, so a press moves the glyphs even
+  // when the request had drifted above the ceiling.
+  const ask = (target: number) => scaleForTarget(studio.theme.headlineScale, layout.base, target);
   const bold = (studio.theme.headlineWeight ?? 0) >= 900;
   const colors = [
     { key: 'ink', value: palette.ink, label: t('swPrimary') },
@@ -90,9 +94,9 @@ export function TextToolbar({ studio, stage, size }: { studio: Studio; stage: St
       <button
         type="button"
         className="tb-btn"
-        disabled={atLimit(studio.theme.headlineScale, -1)}
+        disabled={atFloor}
         title={t('tbSmaller')}
-        onClick={() => studio.patchTheme({ headlineScale: stepScale(studio.theme.headlineScale, -1) })}
+        onClick={() => studio.patchTheme({ headlineScale: ask(stepped(layout.size, -1)) })}
       >
         −
       </button>
@@ -107,9 +111,8 @@ export function TextToolbar({ studio, stage, size }: { studio: Studio; stage: St
         <button
           type="button"
           className="tb-btn"
-          disabled={atLimit(studio.theme.headlineScale, 1)}
           title={t('tbBigger')}
-          onClick={() => studio.patchTheme({ headlineScale: stepScale(studio.theme.headlineScale, 1) })}
+          onClick={() => studio.patchTheme({ headlineScale: ask(stepped(layout.size, 1)) })}
         >
           +
         </button>

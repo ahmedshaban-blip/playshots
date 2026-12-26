@@ -2,6 +2,7 @@ import type { PlaySize, Shot, StudioTheme } from '../../domain/model/types.ts';
 import { accentInk, readableInk, type Palette } from '../palette.ts';
 import { geometry } from '../../domain/rules/layout.ts';
 import { isArabic } from '../../domain/rules/caption.ts';
+import { largestFitting } from '../../domain/rules/fit-size.ts';
 import { paintWaves } from './draw-waves.ts';
 import { paintBrand } from './draw-brand.ts';
 import { headlineRuns, paintShowcaseHeadline } from './draw-showcase-headline.ts';
@@ -31,6 +32,11 @@ export interface ComposeArgs {
    */
   interactive?: boolean;
 }
+
+/** The column's ceiling depends on the copy and the column, not on the request, so
+ * one search serves every paint at the same copy - and the stage paints on every
+ * keystroke. */
+let fitCache: { key: string; value: number } = { key: '', value: 0 };
 
 export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   const { size, shot, theme } = a;
@@ -104,12 +110,18 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   const badgeH = (size: number) => (badge.trim() ? size * 0.76 : 0);
   const lineBudget = (size: number) =>
     Math.max(1, Math.floor((ceiling - headTop - badgeH(size)) / (size * 1.12)));
-  let headSize = baseSize;
-  let runs = runsFor(headSize);
-  while (headSize > minSize && runs.length > lineBudget(headSize)) {
-    headSize = Math.max(minSize, Math.floor(headSize * 0.94));
-    runs = runsFor(headSize);
+  // The ceiling is a property of the copy and the column alone - the search starts
+  // well above any request the control can make, so the answer never depends on
+  // what was asked for. The drawn size is then min(request, ceiling): a press can
+  // only move it the way it was meant.
+  const searchTop = Math.round(geo.w * 0.16);
+  const fitKey = [shot.caption, shot.accent, column.width, headTop, ceiling, badge, theme.arabicFont, theme.font, rtl, geo.w].join('\u0001');
+  if (fitCache.key !== fitKey) {
+    fitCache = { key: fitKey, value: largestFitting(searchTop, minSize, (size) => runsFor(size).length <= lineBudget(size)) };
   }
+  const maxFit = fitCache.value;
+  const headSize = Math.min(baseSize, maxFit);
+  let runs = runsFor(headSize);
   // Last resort only: a caption that will not fit even at the floor keeps its
   // first lines and ends with an ellipsis, so nothing is lost silently.
   const budget = lineBudget(headSize);
@@ -134,7 +146,17 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     color: theme.headlineColor || undefined,
   });
   const dbg = (globalThis as never as { __copy?: unknown[] }).__copy ?? [];
-  dbg.push({ brand: brandBox, headline: headlineBox, size: headSize, base: baseSize, runs: runs.map((r) => r.text), ceiling, budget: lineBudget(headSize) });
+  dbg.push({
+    brand: brandBox,
+    headline: headlineBox,
+    size: headSize,
+    base: baseSize,
+    maxFit,
+    floor: minSize,
+    runs: runs.map((r) => r.text),
+    ceiling,
+    budget: lineBudget(headSize),
+  });
   (globalThis as never as { __copy?: unknown[] }).__copy = dbg;
 
   // One measurement pass decides the reserved band, the chrome and the fit.
