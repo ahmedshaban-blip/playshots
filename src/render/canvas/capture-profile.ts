@@ -1,3 +1,4 @@
+import { bandColor } from './band-color.ts';
 /**
  * One measurement pass over the uploaded capture, so the screen can be composed
  * as [band][capture][band] without guessing. Pure: pixels in, numbers out.
@@ -49,28 +50,11 @@ const EMPTY: CaptureProfile = {
 };
 
 /**
- * The capture's own background at its bottom edge: the most common colour in its
- * bottom rows, so a dark system bar or a transparent edge row cannot decide what
- * the leftover band looks like. Pure: pixels in, colour out.
+ * The colour the leftover band continues: the capture's own chrome when its
+ * bottom edge is edge-to-edge, otherwise its page background. See band-color.ts.
  */
-export function bottomBandColor(data: Uint8ClampedArray, w: number, h: number, rows = 0.08): string {
-  if (!w || !h) return '#04060a';
-  const from = Math.max(0, h - Math.max(2, Math.round(h * rows)));
-  const counts = new Map<number, number>();
-  for (let y = from; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4;
-      if (data[i + 3] < 8) continue; // a transparent row carries no colour
-      const key = ((data[i] >> 2) << 12) | ((data[i + 1] >> 2) << 6) | (data[i + 2] >> 2);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-  }
-  let best = -1;
-  let bestCount = 0;
-  for (const [key, n] of counts) if (n > bestCount) { best = key; bestCount = n; }
-  if (best < 0) return '#04060a';
-  const hex = (v: number) => v.toString(16).padStart(2, '0');
-  return `#${hex(((best >> 12) & 63) << 2)}${hex(((best >> 6) & 63) << 2)}${hex((best & 63) << 2)}`;
+export function bottomBandColor(data: Uint8ClampedArray, w: number, h: number): string {
+  return bandColor(data, w, h);
 }
 
 /** Works on any grayscale grid: the browser path only supplies the pixels. */

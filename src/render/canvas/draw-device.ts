@@ -38,6 +38,40 @@ export interface DeviceOpts {
   shadow: boolean;
 }
 
+/**
+ * The frame asset's own body colour, sampled from its bezel just outside the
+ * glass. The leftover band under a short capture is painted with it, so the
+ * space reads as the phone's body continuing under the screen rather than as a
+ * floating rectangle in an app colour. Sampled from the frame, never from the
+ * capture, so no button or app colour can leak into it.
+ */
+const bodyCache = new WeakMap<HTMLImageElement, string | null>();
+
+function frameBodyColor(frame: HTMLImageElement, w: number, h: number, glassBottom: number, glassCx: number): string | null {
+  const cached = bodyCache.get(frame);
+  if (cached !== undefined) return cached;
+  const N = 96;
+  const c = document.createElement('canvas');
+  c.width = N;
+  c.height = N;
+  const cx = c.getContext('2d', { willReadFrequently: true });
+  if (!cx) return null;
+  cx.drawImage(frame, 0, 0, N, N);
+  let found: string | null = null;
+  // walk down from the glass edge through the bezel, take the first solid pixel
+  for (const d of [0.004, 0.008, 0.012, 0.016, 0.022, 0.03]) {
+    const x = Math.round((glassCx / w) * N);
+    const y = Math.round(((glassBottom + d * w) / h) * N);
+    if (y < 0 || y >= N) continue;
+    const px = cx.getImageData(x, y, 1, 1).data;
+    if (px[3] < 200) continue;
+    found = `#${[px[0], px[1], px[2]].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+    break;
+  }
+  bodyCache.set(frame, found);
+  return found;
+}
+
 /** Screenshot + device frame composited into one plate, then warped in 3D. */
 export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void {
   const w = o.width;
@@ -116,11 +150,13 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
       drawH,
     );
     if (fit.gutterBottom > 0) {
-      // The space under a short capture is leftover fit space, not a device
-      // feature, so it continues the capture's own background colour. Stretching
-      // the capture's last row here (what this used to do) turned a dark or
-      // transparent edge row into a solid black bar the full height of the band.
-      pctx.fillStyle = o.profile.bottomColor;
+      // The space under a short capture is leftover fit space. It is painted in
+      // the frame's own body colour, so it reads as the phone's body continuing
+      // under the screen and the boundary reads as the device's inner edge.
+      // Without a frame asset there is no body to continue, so it falls back to
+      // the capture's own bottom colour.
+      const body = o.frame ? frameBodyColor(o.frame, w, h, inner.y + inner.h, inner.x + inner.w / 2) : null;
+      pctx.fillStyle = body ?? o.profile.bottomColor;
       pctx.fillRect(inner.x, dy + drawH, inner.w, inner.y + inner.h - (dy + drawH));
     }
 
