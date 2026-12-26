@@ -1,22 +1,31 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/use-i18n.ts';
 import type { PlaySize } from '../../../domain/model/types.ts';
 import { boxToStage, stageTransform } from '../../../domain/rules/stage-transform.ts';
-import { headlineSize } from '../../../domain/rules/layout.ts';
 import { toHex } from '../../../render/palette.ts';
 import { STORE_MIN_PT, storeReadability } from '../../../domain/rules/store-preview.ts';
+import { atLimit, stepScale } from '../../../domain/rules/text-scale.ts';
 import { measureInkHeight } from '../../../render/text-metrics.ts';
 import type { Studio } from '../../state/use-studio.ts';
 import { usePalette } from '../../state/use-palette.ts';
 import type { StageApi } from './use-stage-view.ts';
-import { readHeadlineBox } from './text-selection.ts';
+import { readHeadlineLayout } from './text-selection.ts';
 
 /** The floating bar over a selected headline: weight, size and colour. */
 export function TextToolbar({ studio, stage, size }: { studio: Studio; stage: StageApi; size: PlaySize }) {
   const { t } = useI18n();
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const [barW, setBarW] = useState(366);
   const palette = usePalette(studio.settings.icon, studio.theme);
-  const box = readHeadlineBox();
+  // The bar is wider than the copy it floats over on a phone, so its own measured
+  // width sets how far left it may sit; otherwise its right end runs off the stage.
+  useLayoutEffect(() => {
+    const w = barRef.current?.offsetWidth;
+    if (w && Math.abs(w - barW) > 1) setBarW(w);
+  });
+  const layout = readHeadlineLayout();
   const wrap = stage.wrapRef.current;
-  if (!box || !wrap || studio.selected !== 'headline') return null;
+  if (!layout || !wrap || studio.selected !== 'headline') return null;
 
   const tr = stageTransform({
     cw: wrap.clientWidth,
@@ -26,14 +35,18 @@ export function TextToolbar({ studio, stage, size }: { studio: Studio; stage: St
     panX: stage.view.panX,
     panY: stage.view.panY,
   });
-  const b = boxToStage(box, tr);
+  const b = boxToStage(layout.box, tr);
   const above = b.top - 52;
-  const style = { top: above > 6 ? above : b.bottom + 10, left: Math.max(6, Math.min(b.left, wrap.clientWidth - 320)) };
+  const style = { top: above > 6 ? above : b.bottom + 10, left: Math.max(6, Math.min(b.left, wrap.clientWidth - barW)) };
 
-  const px = headlineSize(size, studio.theme);
-  // the number the whole text editor exists for: what the eye reads in the store row
+  // The drawn size, not the requested one: the composer shrinks the copy until it
+  // fits its column, so the number on the bar is the size the eye can see.
+  const px = layout.size;
   const ink = measureInkHeight(studio.active?.caption ?? '', studio.theme.arabicFont, studio.theme.headlineWeight || 700, px);
   const read = storeReadability(size, studio.theme, ink);
+  // The fit had to shrink the copy, so the column is full and a bigger size would
+  // only be undone by the fit. Say so instead of moving a number nothing follows.
+  const capped = layout.base - layout.size > 0.5;
   const bold = (studio.theme.headlineWeight ?? 0) >= 900;
   const colors = [
     { key: 'ink', value: palette.ink, label: t('swPrimary') },
@@ -44,7 +57,16 @@ export function TextToolbar({ studio, stage, size }: { studio: Studio; stage: St
   const current = (studio.theme.headlineColor || palette.ink).toLowerCase();
 
   return (
-    <div className="text-bar" style={style} onPointerDown={(e) => e.stopPropagation()}>
+    <div
+      ref={barRef}
+      className="text-bar"
+      style={style}
+      // stopPropagation: a press here is not a press on the canvas behind it.
+      // preventDefault on mousedown: the tap must not take the focus off the
+      // inline editor, or the phone's keyboard closes on every press.
+      onPointerDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.preventDefault()}
+    >
       <button
         type="button"
         className={bold ? 'tb-btn on' : 'tb-btn'}
@@ -68,18 +90,30 @@ export function TextToolbar({ studio, stage, size }: { studio: Studio; stage: St
       <button
         type="button"
         className="tb-btn"
-        onClick={() => studio.patchTheme({ headlineScale: Math.max(0.7, Math.round((studio.theme.headlineScale - 0.05) * 100) / 100) })}
+        disabled={atLimit(studio.theme.headlineScale, -1)}
+        title={t('tbSmaller')}
+        onClick={() => studio.patchTheme({ headlineScale: stepScale(studio.theme.headlineScale, -1) })}
       >
         −
       </button>
       <span className="tb-size" dir="ltr">{px}</span>
-      <button
-        type="button"
-        className="tb-btn"
-        onClick={() => studio.patchTheme({ headlineScale: Math.min(1.3, Math.round((studio.theme.headlineScale + 0.05) * 100) / 100) })}
-      >
-        +
-      </button>
+      {capped ? (
+        // The column is full, so a bigger size would be undone by the fit. The
+        // button says so instead of moving a number nothing follows.
+        <button type="button" className="tb-btn tb-max" disabled title={t('tbMaxWhy')}>
+          MAX
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="tb-btn"
+          disabled={atLimit(studio.theme.headlineScale, 1)}
+          title={t('tbBigger')}
+          onClick={() => studio.patchTheme({ headlineScale: stepScale(studio.theme.headlineScale, 1) })}
+        >
+          +
+        </button>
+      )}
       <span className={read.pt < STORE_MIN_PT ? 'tb-pt under' : 'tb-pt'} dir="ltr" title={t('previewReadCard')}>
         {read.pt.toFixed(1)}pt
       </span>

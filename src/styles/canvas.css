@@ -156,6 +156,24 @@
 /* the selection frame lives on its own canvas so it never reaches an export */
 .stage-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
+/* the inline editor: a real field over the drawn headline, invisible but for the caret */
+.text-input {
+  position: absolute;
+  z-index: 3;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--primary);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  touch-action: manipulation;
+}
+
 /* the floating bar over a selected headline */
 .text-bar {
   position: absolute;
@@ -176,5 +194,7 @@
 .tb-dot.on { border-color: var(--focus-ring); box-shadow: 0 0 0 2px #0004 inset; }
 .tb-size { font: 600 12px var(--mono); min-width: 26px; text-align: center; }
 .tb-done { margin-inline-start: 4px; padding: 0 10px; height: 28px; border-radius: 8px; border: 0; background: var(--primary); color: var(--on-primary); font: 600 12px var(--ui); cursor: pointer; }
+.tb-max { width: 38px; font: 700 9px var(--mono); letter-spacing: 0.02em; }
+.tb-btn:disabled { opacity: 0.4; cursor: default; }
 .tb-pt { font: 700 11px var(--mono); padding: 4px 7px; border-radius: 7px; background: #f5a52422; color: var(--warning); border: 1px solid #f5a52455; }
 .tb-pt.under { background: #e85d3f22; color: var(--error); border-color: #e85d3f55; }
