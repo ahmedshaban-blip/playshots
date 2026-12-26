@@ -180,10 +180,17 @@ function fillFromStrip(
   const band = Math.max(3, Math.min(40, Math.round(0.015 * sh)));
   ctx.save();
   if (edge === 'top' || edge === 'bottom') {
-    const sy = edge === 'top' ? 0 : sh - band;
-    ctx.drawImage(img, 0, sy, sw, band, x, y, w, h);
-    ctx.filter = `blur(${Math.max(1, Math.round(h * 0.08))}px)`;
-    ctx.drawImage(img, 0, sy, sw, band, x, y, w, h);
+    // The top band is reserved hardware space, so it continues the capture's own
+    // top softly. The bottom band is only leftover fit space, so it extends the
+    // last single row: that keeps the colour and cannot smear a line of the
+    // capture's own text into the band.
+    const rows = edge === 'top' ? band : 1;
+    const sy = edge === 'top' ? 0 : sh - 1;
+    ctx.drawImage(img, 0, sy, sw, rows, x, y, w, h);
+    if (edge === 'top') {
+      ctx.filter = `blur(${Math.max(1, Math.round(h * 0.08))}px)`;
+      ctx.drawImage(img, 0, sy, sw, rows, x, y, w, h);
+    }
   } else {
     const column = Math.max(3, Math.min(40, Math.round(0.015 * sw)));
     const sx = edge === 'left' ? 0 : sw - column;
