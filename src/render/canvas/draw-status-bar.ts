@@ -8,6 +8,11 @@ export interface StatusBarOpts {
   h?: number;
   ink: string;
   font: string;
+  /** test seam: the clock's weight and its scale of the iOS 17 pt spec */
+  weight?: number;
+  sizeScale?: number;
+  /** the clock text alone, as a share of the icon size it sits beside */
+  clockScale?: number;
 }
 
 function luminance(color: string): number {
@@ -104,11 +109,18 @@ export function paintStatusBar(ctx: CanvasRenderingContext2D, o: StatusBarOpts):
   // export size. Two nudges on top of his pick of the three variants: 0.94 for
   // the variant he chose, then 0.94 again for the second, smaller nudge - 0.8836
   // of the spec in total (about 15 pt). The meridiem stays at 0.62 of the time.
-  const size = (o.h ? Math.min(o.w * 0.0436, o.h * 0.46) : o.w * 0.0436) * 0.8836;
+  const size = (o.h ? Math.min(o.w * 0.0436, o.h * 0.46) : o.w * 0.0436) * (o.sizeScale ?? 0.8836);
   // The whole row sits 6% of the band height lower than centred (about 2.8 pt on
   // a 47 pt bar): he asked for the clock to come down a little. The clock and the
   // icon cluster move together, so the row stays on one baseline.
   const midY = o.y + (o.h ? o.h * 0.6 : o.w * 0.052);
+  // He wants the bold clock back, smaller so its mass sits right beside the
+  // cluster: the icons keep their size and the text alone comes down. 0.82 is
+  // measured, not guessed - at 1.0 the digits stand 28 px tall against a 20 px
+  // battery (1.4x); at 0.82 they stand 22 px (1.1x), which is iOS's own
+  // proportion (12.2 pt cap to an 11.5 pt battery = 1.06x).
+  const weight = o.weight ?? 600;
+  const textSize = size * (o.clockScale ?? 0.82);
   ctx.save();
   ctx.fillStyle = o.ink;
   ctx.strokeStyle = o.ink;
@@ -116,13 +128,13 @@ export function paintStatusBar(ctx: CanvasRenderingContext2D, o: StatusBarOpts):
 
   // Clock: 12-hour with AM/PM, per his own rule for his apps, not the bare 9:41
   // an iPhone shows. The letters are sized to stay legible at the narrowest export.
-  const merSize = Math.max(7, size * 0.62);
-  ctx.font = `500 ${size}px ${o.font}`;
+  const merSize = Math.max(7, textSize * 0.62);
+  ctx.font = `${weight} ${textSize}px ${o.font}`;
   ctx.textAlign = 'left';
   ctx.fillText('9:41', o.x + padLeft, midY);
   const clockW = ctx.measureText('9:41').width;
-  ctx.font = `500 ${merSize}px ${o.font}`;
-  ctx.fillText('AM', o.x + padLeft + clockW + size * 0.13, midY + size * 0.02);
+  ctx.font = `${weight} ${merSize}px ${o.font}`;
+  ctx.fillText('AM', o.x + padLeft + clockW + textSize * 0.13, midY + textSize * 0.02);
 
   // Cluster widths are the drawn widths, not nominal ones: the battery body plus
   // its nub is 0.935 of the icon size, and the wifi arcs span 0.76 of it.
