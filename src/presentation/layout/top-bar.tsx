@@ -6,17 +6,21 @@ import type { Settings } from '../../domain/model/types.ts';
 
 interface Props {
   mode: ThemeMode;
+  onMenu: () => void;
   onTheme: () => void;
   settings: Settings;
   onSettings: () => void;
 }
 
-export function TopBar({ mode, onTheme, settings, onSettings }: Props) {
+export function TopBar({ mode, onMenu, onTheme, settings, onSettings }: Props) {
   const { t, lang, toggle } = useI18n();
   const keyed = hasKey(settings);
   return (
     <header className="topbar">
       <div className="brand">
+        <Button size="sm" variant="ghost" onClick={onMenu} aria-label="projects">
+          ☰
+        </Button>
         <div className="brand-mark" aria-hidden="true">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <rect x="7" y="2" width="10" height="20" rx="3" />

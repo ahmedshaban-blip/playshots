@@ -1,5 +1,5 @@
 import type { Project } from '../../domain/model/project.ts';
-import { allRecords, deleteRecord, putRecord } from './db.ts';
+import { allRecords, deleteRecord, getRecord, putRecord } from './db.ts';
 
 const FILE_KIND = 'playshots.project';
 const FILE_VERSION = 1;
@@ -10,6 +10,14 @@ export async function listProjects(): Promise<Project[]> {
     return rows.sort((a, b) => b.updatedAt - a.updatedAt);
   } catch {
     return [];
+  }
+}
+
+export async function loadProject(id: string): Promise<Project | null> {
+  try {
+    return (await getRecord<Project>(id)) ?? null;
+  } catch {
+    return null;
   }
 }
 

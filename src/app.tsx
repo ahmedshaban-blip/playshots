@@ -9,6 +9,7 @@ import { ShotsPane } from './presentation/features/shots/shots-pane.tsx';
 import { StylePane } from './presentation/features/style/style-pane.tsx';
 import { GeneratePane } from './presentation/features/generate/generate-pane.tsx';
 import { SettingsModal } from './presentation/features/settings/settings-modal.tsx';
+import { Sidebar } from './presentation/layout/sidebar.tsx';
 import { StagePanel } from './presentation/features/canvas/stage-panel.tsx';
 
 type TabKey = 'shots' | 'style' | 'gen';
@@ -20,6 +21,7 @@ export function App() {
   const [tab, setTab] = useState<TabKey>('shots');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [safeZone, setSafeZone] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
@@ -32,7 +34,7 @@ export function App() {
 
   return (
     <div className="shell">
-      <TopBar mode={mode} onTheme={toggle} settings={studio.settings} onSettings={() => setSettingsOpen(true)} />
+      <TopBar mode={mode} onMenu={() => setSidebarOpen((v) => !v)} onTheme={toggle} settings={studio.settings} onSettings={() => setSettingsOpen(true)} />
       <div className="workspace">
         <div className="stage-col">
           <StagePanel studio={studio} safeZone={safeZone} onSafeZone={setSafeZone} />
@@ -57,6 +59,12 @@ export function App() {
         </aside>
       </div>
       <FootBar studio={studio} />
+      {sidebarOpen ? (
+        <>
+          <div className="scrim" onClick={() => setSidebarOpen(false)} />
+          <Sidebar studio={studio} onClose={() => setSidebarOpen(false)} />
+        </>
+      ) : null}
       {settingsOpen ? <SettingsModal studio={studio} onClose={() => setSettingsOpen(false)} /> : null}
       {studio.toast ? (
         <div className="toast">

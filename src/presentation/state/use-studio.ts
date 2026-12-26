@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_THEME } from '../../domain/model/defaults.ts';
-import { newProjectId } from '../../domain/model/project.ts';
 import { brandTheme } from '../../domain/rules/brand.ts';
-import { listProjects, saveProject } from '../../data/storage/project-store.ts';
+import { exportProjectFile, parseProjectFile, saveProject } from '../../data/storage/project-store.ts';
+import type { Project } from '../../domain/model/project.ts';
+import { useProjects } from './use-projects.ts';
 import type { Settings, Shot, SizeKey, StudioTheme } from '../../domain/model/types.ts';
 import { loadSettings, loadTheme, saveSettings, saveTheme, hasKey } from '../../data/storage/settings.ts';
 import { generateFor } from '../services/generate-service.ts';
@@ -26,39 +27,78 @@ export function useStudio() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
   const [block, setBlock] = useState('');
-  const [projectId, setProjectId] = useState(() => newProjectId());
+  const [projectId, setProjectId] = useState('');
   const [projectName, setProjectName] = useState('');
   const [hydrated, setHydrated] = useState(false);
   const createdRef = useRef(Date.now());
 
-  useEffect(() => {
-    let alive = true;
-    void listProjects().then((rows) => {
-      if (!alive) return;
-      const newest = rows[0];
-      if (newest) {
-        setProjectId(newest.id);
-        setProjectName(newest.name ?? '');
-        createdRef.current = newest.createdAt ?? Date.now();
-        setShots((newest.shots ?? []).map((s) => ({ ...s, bgStatus: s.bg ? 'done' : 'idle' })));
-        setTheme({ ...DEFAULT_THEME, ...newest.theme });
-        setActiveId(newest.shots?.[0]?.id ?? '');
-        setSettings((prev) => {
-          const next = { ...prev, icon: newest.icon ?? '', appName: newest.appName ?? '', tagline: newest.tagline ?? '' };
-          saveSettings(next);
-          return next;
-        });
-      }
-      setHydrated(true);
-    });
-    return () => {
-      alive = false;
-    };
+  const notify = useCallback((text: string) => {
+    setToast(text);
+    setTimeout(() => setToast(''), 2400);
   }, []);
+
+  const snapshot = useCallback(
+    (): Project => ({
+      id: projectId,
+      name: projectName,
+      icon: settings.icon,
+      appName: theme.appName,
+      tagline: theme.tagline,
+      theme,
+      shots,
+      createdAt: createdRef.current,
+      updatedAt: Date.now(),
+    }),
+    [projectId, projectName, settings.icon, theme, shots],
+  );
+
+  const loadIntoState = useCallback((p: Project) => {
+    setProjectId(p.id);
+    setProjectName(p.name ?? '');
+    createdRef.current = p.createdAt ?? Date.now();
+    setShots((p.shots ?? []).map((s) => ({ ...s, bgStatus: s.bg ? 'done' : 'idle' })));
+    setTheme({ ...DEFAULT_THEME, ...p.theme });
+    setActiveId(p.shots?.[0]?.id ?? '');
+    setSettings((prev) => {
+      const next = { ...prev, icon: p.icon ?? '', appName: p.appName ?? '', tagline: p.tagline ?? '' };
+      saveSettings(next);
+      return next;
+    });
+    setHydrated(true);
+  }, []);
+
+  const projects = useProjects(snapshot, loadIntoState);
+
+  const exportProject = useCallback(async () => {
+    const text = exportProjectFile(snapshot());
+    const blob = new Blob([text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${(projectName || theme.appName || 'project').replace(/[^\w\u0600-\u06FF -]+/g, '')}.playshots.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+    notify('exportReady');
+  }, [snapshot, projectName, theme.appName, notify]);
+
+  const importProject = useCallback(
+    async (file: File) => {
+      try {
+        const project = parseProjectFile(await file.text());
+        await saveProject(project);
+        await projects.refresh();
+        await projects.open(project.id);
+        notify('importReady');
+      } catch (error) {
+        notify(error instanceof Error ? error.message : 'import failed');
+      }
+    },
+    [projects, notify],
+  );
 
   /** Autosave: one debounced write per edit burst, images included. */
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || !projectId) return;
     const timer = setTimeout(() => {
       void saveProject({
         id: projectId,
@@ -76,11 +116,6 @@ export function useStudio() {
   }, [hydrated, projectId, projectName, settings.icon, settings.appName, settings.tagline, theme, shots]);
 
   const active = useMemo(() => shots.find((s) => s.id === activeId) ?? shots[0] ?? null, [shots, activeId]);
-
-  const notify = useCallback((text: string) => {
-    setToast(text);
-    setTimeout(() => setToast(''), 2400);
-  }, []);
 
   const pushLog = useCallback((text: string, tone: LogLine['tone'] = 'info') => {
     setLog((prev) => {
@@ -197,6 +232,9 @@ export function useStudio() {
     projectId,
     projectName,
     setProjectName,
+    projects,
+    exportProject,
+    importProject,
     setBlock,
     setActiveId,
     setSizeKey,
