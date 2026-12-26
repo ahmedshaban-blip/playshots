@@ -19,8 +19,15 @@ export interface Readability {
   pt: number;
 }
 
-export function storeReadability(size: PlaySize, theme: StudioTheme): Readability {
-  const pct = headlineSize(size, theme) / size.w;
+/**
+ * @param inkPx the drawn height of the headline's glyphs, from the canvas. When
+ *   omitted the nominal size is used, which is what a test process without a
+ *   canvas can do; every UI call passes the measured value so the number reacts
+ *   to the font family and the weight.
+ */
+export function storeReadability(size: PlaySize, theme: StudioTheme, inkPx?: number): Readability {
+  const height = inkPx && inkPx > 0 ? inkPx : headlineSize(size, theme);
+  const pct = height / size.w;
   return { pct, pt: Math.round(pct * STORE_TILE_PT * 10) / 10 };
 }
 
@@ -39,10 +46,10 @@ export function featureAvailable(shots: Shot[]): boolean {
   return shots.length > 0;
 }
 
-export function storeIssues(shots: Shot[], theme: StudioTheme): PreviewIssue[] {
+export function storeIssues(shots: Shot[], theme: StudioTheme, inkPx?: number): PreviewIssue[] {
   const issues: PreviewIssue[] = [];
   if (shots.length) {
-    const { pt } = storeReadability(SIZES[0], theme);
+    const { pt } = storeReadability(SIZES[0], theme, inkPx);
     if (pt < STORE_MIN_PT) issues.push({ kind: 'headline', shotIds: shots.map((s) => s.id), pt });
   }
   if (!featureAvailable(shots)) issues.push({ kind: 'feature', shotIds: [], pt: 0 });

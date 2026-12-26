@@ -4,6 +4,7 @@ import { boxToStage, stageTransform } from '../../../domain/rules/stage-transfor
 import { headlineSize } from '../../../domain/rules/layout.ts';
 import { toHex } from '../../../render/palette.ts';
 import { STORE_MIN_PT, storeReadability } from '../../../domain/rules/store-preview.ts';
+import { measureInkHeight } from '../../../render/text-metrics.ts';
 import type { Studio } from '../../state/use-studio.ts';
 import { usePalette } from '../../state/use-palette.ts';
 import type { StageApi } from './use-stage-view.ts';
@@ -31,7 +32,8 @@ export function TextToolbar({ studio, stage, size }: { studio: Studio; stage: St
 
   const px = headlineSize(size, studio.theme);
   // the number the whole text editor exists for: what the eye reads in the store row
-  const read = storeReadability(size, studio.theme);
+  const ink = measureInkHeight(studio.active?.caption ?? '', studio.theme.arabicFont, studio.theme.headlineWeight || 700, px);
+  const read = storeReadability(size, studio.theme, ink);
   const bold = (studio.theme.headlineWeight ?? 0) >= 900;
   const colors = [
     { key: 'ink', value: palette.ink, label: t('swPrimary') },

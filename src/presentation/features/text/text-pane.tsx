@@ -1,6 +1,7 @@
 import { useI18n } from '../../../i18n/use-i18n.ts';
 import { headlineSize } from '../../../domain/rules/layout.ts';
 import { storeReadability } from '../../../domain/rules/store-preview.ts';
+import { measureInkHeight } from '../../../render/text-metrics.ts';
 import { toHex } from '../../../render/palette.ts';
 import { sizeByKey } from '../../../domain/model/sizes.ts';
 import type { Studio } from '../../state/use-studio.ts';
@@ -8,7 +9,7 @@ import { usePalette } from '../../state/use-palette.ts';
 import { Field, Slider } from '../../ui/field.tsx';
 import { Segmented } from '../../ui/segmented.tsx';
 
-const FONTS = ['Cairo', 'Tajawal', 'Almarai', 'Rubik', 'IBM Plex Sans Arabic'];
+const FONTS = ['Cairo', 'Tajawal'];
 const WEIGHTS = [400, 600, 700, 900];
 
 /** The text pane: everything about the headline, in one place. */
@@ -20,7 +21,8 @@ export function TextPane({ studio }: { studio: Studio }) {
 
   const size = sizeByKey('phone');
   const px = Math.round(headlineSize(size, theme));
-  const read = storeReadability(size, theme);
+  const ink = measureInkHeight(active.caption, theme.arabicFont, theme.headlineWeight || 700, px);
+  const read = storeReadability(size, theme, ink);
   const weight = theme.headlineWeight ?? 0;
 
   return (

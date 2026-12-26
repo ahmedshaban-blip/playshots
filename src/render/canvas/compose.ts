@@ -68,6 +68,8 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     maxWidth: geo.brand.width,
     name: theme.appName,
     tagline: theme.tagline,
+    taglineWeight: theme.taglineWeight,
+    taglineColor: theme.taglineColor,
     icon: a.icon,
     palette,
     latinFont: theme.latinFont ?? 'Plus Jakarta Sans',
