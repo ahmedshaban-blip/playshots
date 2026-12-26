@@ -82,11 +82,28 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   // size is the largest that still fits its column in at most three runs.
   // Landscape: the column is fixed, and its floor is the canvas, not the phone's top.
   const deviceAspect = a.device?.aspect ?? 2.086;
+  // The frame is placed from the app name's measured bottom, not from two independent
+  // percentages of the canvas: at the tablet aspect ratios those crossed and the
+  // frame sat on top of the name. One gap, in design px, at every size.
+  // 8.9% of the width is the gap the 1080x1920 layout already had; the tablet sizes
+  // keep the same measured gap instead of the negative one the two percentages gave.
+  const frameGap = Math.round(geo.w * 0.089);
+  // the podium under the frame needs its own room, or the frame sits on it
+  const bottomMargin = Math.max(Math.round(geo.h * 0.06), Math.round(geo.w * 0.18));
+  const roomForFrame = geo.landscape ? geo.phone.h : Math.max(1, geo.h - brandBox.bottom - frameGap - bottomMargin);
+  // the frame keeps the size it always had; it only shrinks when the room left
+  // between the name and the bottom margin cannot hold it
+  const naturalH = geo.landscape ? geo.phone.h : Math.round(geo.phone.w * deviceAspect);
+  const frameH = geo.landscape ? geo.phone.h : Math.min(naturalH, roomForFrame);
+  const frameW = geo.landscape ? geo.phone.w : Math.round(frameH / deviceAspect);
+  const frameTop = geo.landscape ? Math.round(geo.h * 0.5 - frameH / 2) : Math.round(brandBox.bottom + frameGap);
+  const frameCx = geo.phone.cx;
+  const frameCy = geo.landscape ? geo.phone.cy : Math.round(frameTop + frameH / 2);
   const column = geo.copy ?? {
     left: brandBox.right + gutter,
     width: Math.max(1, geo.w - geo.padX - (brandBox.right + gutter)),
     top: Math.round(geo.h * 0.052),
-    bottom: Math.round(geo.phone.cy - (geo.phone.w * deviceAspect) / 2 - geo.w * 0.012),
+    bottom: Math.round(frameTop - geo.w * 0.012),
   };
   const ceiling = column.bottom;
   const baseSize = Math.round(geo.w * (geo.landscape ? 0.062 : 0.073) * theme.headlineScale);
@@ -155,6 +172,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     needsWider: layout.needsWider,
     widenTo: layout.widenTo,
     column: { left: columnLeft, width: columnWidth, share, baseWidth: column.width, maxShare, safeRight: geo.w - geo.padX },
+    frame: { top: frameTop, height: frameH, width: frameW, gap: frameGap, brandBottom: Math.round(brandBox.bottom) },
     runs: runs.map((r) => r.text),
     ceiling,
     budget,
@@ -166,9 +184,9 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   const profile = analyzeCapture(a.screen, cutoutSpan);
 
   paintDevice(ctx, {
-    cx: geo.phone.cx,
-    cy: geo.phone.cy,
-    width: geo.phone.w,
+    cx: frameCx,
+    cy: frameCy,
+    width: frameW,
     aspect: a.device?.aspect ?? 2.086,
     insetRatio: a.device?.inset ?? 0.03687,
     radiusRatio: a.device?.radius ?? 0.14286,
