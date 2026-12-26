@@ -3,6 +3,7 @@ import { sizeByKey } from '../../../domain/model/sizes.ts';
 import { ensureImage, getImage } from '../../../render/image-cache.ts';
 import { useStageView } from './use-stage-view.ts';
 import { FRAME_SRC, usePalette } from '../../state/use-palette.ts';
+import { brandTheme } from '../../../domain/rules/brand.ts';
 import { CanvasStage } from './canvas-stage.tsx';
 import { StageToolbar } from './stage-toolbar.tsx';
 import type { SizeKey } from '../../../domain/model/types.ts';
@@ -18,7 +19,7 @@ export function StagePanel({
 }) {
   const size = sizeByKey(studio.sizeKey);
   const active = studio.active;
-  const theme = studio.theme;
+  const theme = brandTheme(studio.theme, studio.settings);
   const palette = usePalette(studio.settings.icon);
   const buildArgs = () =>
     active

@@ -1,5 +1,8 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_THEME } from '../../domain/model/defaults.ts';
+import { newProjectId } from '../../domain/model/project.ts';
+import { brandTheme } from '../../domain/rules/brand.ts';
+import { listProjects, saveProject } from '../../data/storage/project-store.ts';
 import type { Settings, Shot, SizeKey, StudioTheme } from '../../domain/model/types.ts';
 import { loadSettings, loadTheme, saveSettings, saveTheme, hasKey } from '../../data/storage/settings.ts';
 import { generateFor } from '../services/generate-service.ts';
@@ -23,6 +26,54 @@ export function useStudio() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
   const [block, setBlock] = useState('');
+  const [projectId, setProjectId] = useState(() => newProjectId());
+  const [projectName, setProjectName] = useState('');
+  const [hydrated, setHydrated] = useState(false);
+  const createdRef = useRef(Date.now());
+
+  useEffect(() => {
+    let alive = true;
+    void listProjects().then((rows) => {
+      if (!alive) return;
+      const newest = rows[0];
+      if (newest) {
+        setProjectId(newest.id);
+        setProjectName(newest.name ?? '');
+        createdRef.current = newest.createdAt ?? Date.now();
+        setShots((newest.shots ?? []).map((s) => ({ ...s, bgStatus: s.bg ? 'done' : 'idle' })));
+        setTheme({ ...DEFAULT_THEME, ...newest.theme });
+        setActiveId(newest.shots?.[0]?.id ?? '');
+        setSettings((prev) => {
+          const next = { ...prev, icon: newest.icon ?? '', appName: newest.appName ?? '', tagline: newest.tagline ?? '' };
+          saveSettings(next);
+          return next;
+        });
+      }
+      setHydrated(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  /** Autosave: one debounced write per edit burst, images included. */
+  useEffect(() => {
+    if (!hydrated) return;
+    const timer = setTimeout(() => {
+      void saveProject({
+        id: projectId,
+        name: projectName || theme.appName,
+        icon: settings.icon,
+        appName: theme.appName,
+        tagline: theme.tagline,
+        theme,
+        shots,
+        createdAt: createdRef.current,
+        updatedAt: Date.now(),
+      });
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [hydrated, projectId, projectName, settings.icon, settings.appName, settings.tagline, theme, shots]);
 
   const active = useMemo(() => shots.find((s) => s.id === activeId) ?? shots[0] ?? null, [shots, activeId]);
 
@@ -91,7 +142,7 @@ export function useStudio() {
         return 'stop';
       }
       updateShot(id, { bgStatus: 'busy', bgError: undefined });
-      const result = await generateFor(theme, settings);
+      const result = await generateFor(brandTheme(theme, settings), settings);
       updateShot(id, result.bg ? { bg: result.bg, bgStatus: 'done' } : { bgStatus: 'error', bgError: result.error });
       pushLog(result.bg ? `✓ ${shot.caption.slice(0, 22)}` : `✕ ${result.error}`, result.bg ? 'ok' : 'err');
       if (result.fatal && result.advice) {
@@ -119,7 +170,7 @@ export function useStudio() {
     if (!shots.length) return notify('exportEmpty');
     setBusy(true);
     try {
-      await exportAll(shots, theme, active?.id ?? '', settings.icon);
+      await exportAll(shots, brandTheme(theme, settings), active?.id ?? '', settings.icon);
       notify('exportReady');
     } finally {
       setBusy(false);
@@ -128,7 +179,7 @@ export function useStudio() {
 
   const runExportOne = useCallback(async () => {
     if (!active) return notify('exportEmpty');
-    await exportOne(active, theme, sizeKey, settings.icon);
+    await exportOne(active, brandTheme(theme, settings), sizeKey, settings.icon);
     notify('exportReady');
   }, [active, theme, sizeKey, notify]);
 
@@ -143,6 +194,9 @@ export function useStudio() {
     busy,
     toast,
     block,
+    projectId,
+    projectName,
+    setProjectName,
     setBlock,
     setActiveId,
     setSizeKey,
