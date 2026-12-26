@@ -14,8 +14,6 @@ export const EN: Record<string, string> = {
     dropTitle: 'Drop app screenshots here',
     dropBody: 'or click to pick — 2 to 8 images',
     loadSample: 'Load a sample',
-    cropTopLabel: 'Crop from the top (px)',
-    cropTopAuto: 'auto',
     captionHint: 'Read your feeds | faster',
     accent: 'Accent word',
     badge: 'Badge',

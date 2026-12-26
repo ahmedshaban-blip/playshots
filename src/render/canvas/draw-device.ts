@@ -47,8 +47,6 @@ export interface DeviceOpts {
    * whole-pixel move. Off for every still render, including export.
    */
   interactive?: boolean;
-  /** pixels to crop from the top of the capture; unset means the detector decides */
-  cropTopPx?: number;
 }
 
 const NAV_BLACK = '#000000';
@@ -173,7 +171,6 @@ function plateKeyFor(
     p.photographic ? 1 : 0,
     p.ownBar ? 1 : 0,
     p.bandLuma,
-    o.cropTopPx ?? -1,
     p.bottomColor,
     o.chrome,
     o.cutout,
@@ -300,7 +297,7 @@ function paintPlate(
     // Nothing moves: the band keeps its reserved height and the capture keeps its
     // position below it. What changes is the fill (below).
     const dy = inner.y + bandH;
-    const sy = Math.max(0, Math.min(o.screen.naturalHeight - 2, Math.round(o.cropTopPx ?? o.screen.naturalHeight * fit.cropTop)));
+    const sy = Math.round(o.screen.naturalHeight * fit.cropTop);
 
     pctx.save();
     glassPath(pctx, inner);
@@ -311,13 +308,8 @@ function paintPlate(
     // pixels, no blur and no averaging. A blurred strip or a sampled colour can
     // never equal that row, and on a gradient capture nothing else can either, so
     // the boundary showed as a hairline at the sides of the notch.
-    const srcRows = Math.max(1, o.screen.naturalHeight - sy);
-    const destPerRow = drawH / srcRows;
-    const bandRows = Math.min(srcRows - 1, Math.max(1, Math.round(bandH / Math.max(0.0001, destPerRow))));
     if (bandH > 0) {
-      // the band is the capture's own first rows, stretched to its height: a
-      // gradient continues through the strip instead of stopping at a flat block
-      pctx.drawImage(o.screen, 0, sy, o.screen.naturalWidth, bandRows, inner.x, inner.y, inner.w, bandH);
+      pctx.drawImage(o.screen, 0, sy, o.screen.naturalWidth, 1, inner.x, inner.y, inner.w, bandH);
     }
 
     // gutters come from the capture's own edge strip, never a colour
@@ -326,13 +318,12 @@ function paintPlate(
       fillFromStrip(pctx, o.screen, dx + drawW, dy, inner.w * fit.gutter, drawH, 'right');
     }
 
-    const sy2 = sy + (bandH > 0 ? bandRows : 0);
     pctx.drawImage(
       o.screen,
       0,
-      sy2,
+      sy,
       o.screen.naturalWidth,
-      o.screen.naturalHeight - sy2,
+      o.screen.naturalHeight - sy,
       dx,
       dy,
       drawW,
@@ -366,6 +357,16 @@ function paintPlate(
       pctx.fillRect(inner.x, dy + drawH, inner.w, inner.y + inner.h - (dy + drawH));
     }
 
+    if (fit.drawBar) {
+      paintStatusBar(pctx, {
+        x: inner.x,
+        y: inner.y,
+        w: inner.w,
+        h: bandH,
+        ink: chromeInk(o.profile.bandLuma),
+        font: 'system-ui, -apple-system, sans-serif',
+      });
+    }
     // The nav bar sits inside the leftover band at whatever height the band has,
     // scaled rather than squashed or pushed over the capture: at gap 0 his
     // captures leave 52 px against a 70 px bar, so it draws at 74%. Below 45% of
@@ -404,25 +405,7 @@ function paintPlate(
     roundRect(pctx, 1, 1, w - 2, h - 2, glass.r);
     pctx.stroke();
   }
-
-  // The chrome goes on last: the frame and the band repaint both pass over the top
-  // of the screen, and a clock drawn before them is a clock that can be covered.
-  if (fit.drawBar) {
-    pctx.save();
-    glassPath(pctx, inner);
-    pctx.clip();
-    paintStatusBar(pctx, {
-      x: inner.x,
-      y: inner.y,
-      w: inner.w,
-      h: bandH,
-      ink: chromeInk(o.profile.bandLuma),
-      font: 'system-ui, -apple-system, sans-serif',
-    });
-    pctx.restore();
-  }
 }
-
 
 /**
  * Circular corner arcs, not the quadratic ones in draw-brand: the gap only stays

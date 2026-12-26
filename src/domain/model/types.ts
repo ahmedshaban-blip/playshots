@@ -25,8 +25,6 @@ export interface Shot {
   pills: string[];
   /** Icon per pill, in pill order; 'app' draws the app icon. */
   pillIcons?: string[];
-  /** pixels to crop from the top of the capture; unset means use the detector */
-  cropTopPx?: number;
   offsetX: number;
   offsetY: number;
   phoneScale: number;
