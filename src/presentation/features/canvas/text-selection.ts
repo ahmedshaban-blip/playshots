@@ -5,6 +5,8 @@ interface CopyLayout {
   brand?: Box;
   size?: number;
   base?: number;
+  maxFit?: number;
+  floor?: number;
   runs?: string[];
 }
 
@@ -31,6 +33,10 @@ export interface HeadlineLayout {
   size: number;
   /** the size asked for before the fit shrank it to fit the column */
   base: number;
+  /** the largest size the copy's column allows, whatever was asked for */
+  maxFit: number;
+  /** the smallest size the fit will go to before it starts cutting the copy */
+  floor: number;
   runs: string[];
 }
 
@@ -43,10 +49,13 @@ export function readHeadlineLayout(): HeadlineLayout | null {
   const box = readHeadlineBox();
   const last = lastLayout();
   if (!box || !last || !Number.isFinite(last.size) || !last.size) return null;
+  const base = Number.isFinite(last.base) ? (last.base as number) : last.size;
   return {
     box,
     size: last.size,
-    base: Number.isFinite(last.base) ? (last.base as number) : last.size,
+    base,
+    maxFit: Number.isFinite(last.maxFit) ? (last.maxFit as number) : base,
+    floor: Number.isFinite(last.floor) ? (last.floor as number) : last.size,
     runs: Array.isArray(last.runs) ? last.runs : [],
   };
 }
