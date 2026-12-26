@@ -11,12 +11,8 @@ import type { SizeKey } from '../../../domain/model/types.ts';
 
 export function StagePanel({
   studio,
-  safeZone,
-  onSafeZone,
 }: {
   studio: Studio;
-  safeZone: boolean;
-  onSafeZone: (next: boolean) => void;
 }) {
   const size = sizeByKey(studio.sizeKey);
   const active = studio.active;
@@ -36,8 +32,7 @@ export function StagePanel({
           frame: getImage(device.src),
           device,
           palette,
-          safeZone,
-          rtl: studio.settings.copyLang !== 'en',
+                  rtl: studio.settings.copyLang !== 'en',
         }
       : null;
 
@@ -53,8 +48,7 @@ export function StagePanel({
     active?.phoneScale,
     theme,
     studio.sizeKey,
-    safeZone,
-    palette,
+      palette,
     studio.settings.icon,
   ]);
 
@@ -71,8 +65,6 @@ export function StagePanel({
       <StageToolbar
         sizeKey={studio.sizeKey}
         onSize={(key: SizeKey) => studio.setSizeKey(key)}
-        safeZone={safeZone}
-        onSafeZone={onSafeZone}
         zoomPct={stage.zoomPct}
         onReset={stage.reset}
       />
