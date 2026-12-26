@@ -19,11 +19,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unpack the source archive once
+      - name: Unpack any uploaded source archive
         run: |
-          if [ -f source.zip ]; then
-            unzip -oq source.zip -d .
-            rm -f source.zip
+          found=0
+          for f in source*.zip; do
+            [ -e "$f" ] || continue
+            unzip -oq "$f" -d .
+            rm -f "$f"
+            found=1
+          done
+          if [ "$found" = "1" ]; then
             git config user.name "playshots-bot"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add -A
@@ -37,8 +42,6 @@ jobs:
       - run: npm test
       - run: npm run build
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
