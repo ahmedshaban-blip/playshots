@@ -46,6 +46,21 @@ export function ShotCard({ index, shot, active, suggesting, onSelect, onPatch, o
             ))}
           </div>
         )}
+        <div className="crop-row">
+          <span className="muted small">{t('cropTopLabel')}</span>
+          <input
+            className="input mono"
+            type="number"
+            min={0}
+            step={1}
+            placeholder={t('cropTopAuto')}
+            value={shot.cropTopPx ?? ''}
+            onChange={(e) => {
+              const v = e.target.value.trim();
+              onPatch({ cropTopPx: v === '' ? undefined : Math.max(0, Math.round(Number(v))) });
+            }}
+          />
+        </div>
         <div className="shot-head">
           <span className="mono">#{index + 1}</span>
           <span className="status-pill" data-s={status} title={shot.bgError ?? ''}>

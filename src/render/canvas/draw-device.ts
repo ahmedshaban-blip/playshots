@@ -47,6 +47,8 @@ export interface DeviceOpts {
    * whole-pixel move. Off for every still render, including export.
    */
   interactive?: boolean;
+  /** pixels to crop from the top of the capture; unset means the detector decides */
+  cropTopPx?: number;
 }
 
 const NAV_BLACK = '#000000';
@@ -297,7 +299,7 @@ function paintPlate(
     // Nothing moves: the band keeps its reserved height and the capture keeps its
     // position below it. What changes is the fill (below).
     const dy = inner.y + bandH;
-    const sy = Math.round(o.screen.naturalHeight * fit.cropTop);
+    const sy = Math.max(0, Math.min(o.screen.naturalHeight - 2, Math.round(o.cropTopPx ?? o.screen.naturalHeight * fit.cropTop)));
 
     pctx.save();
     glassPath(pctx, inner);

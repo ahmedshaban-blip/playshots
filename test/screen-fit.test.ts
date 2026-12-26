@@ -16,6 +16,7 @@ function profile(over: Partial<CaptureProfile>): CaptureProfile {
     photographic: false,
     ownBar: false,
     bandLuma: 0.5,
+    barPx: 0,
     ...over,
     bottomColor: over.bottomColor ?? '#ffffff',
   };

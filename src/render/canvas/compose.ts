@@ -156,6 +156,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     chrome: theme.chrome ?? 'auto',
     yaw: shot.tilt,
     showcase,
+    cropTopPx: shot.cropTopPx,
     profile,
     cutout: a.device?.cutout ?? 'island',
     screenAspect: a.device?.screenAspect ?? 2.1741,
