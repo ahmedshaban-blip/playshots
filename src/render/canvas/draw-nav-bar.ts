@@ -28,7 +28,9 @@ export interface NavBarOpts {
 
 export function paintNavBar(ctx: CanvasRenderingContext2D, o: NavBarOpts): void {
   const g = o.w * (22 / NAV_SCREEN_DP) * (o.scale ?? 1);
-  const cy = o.y + o.h / 2;
+  // The row sits a little above the band's centre, the way a real nav bar does:
+  // 40% of the band height instead of 50%, so the glyphs clear the bezel below.
+  const cy = o.y + o.h * 0.4;
   ctx.save();
   ctx.fillStyle = o.ink;
   ctx.strokeStyle = o.ink;

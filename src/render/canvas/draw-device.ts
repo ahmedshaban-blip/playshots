@@ -241,9 +241,14 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
   }
 
   const quad = deviceQuad(o.cx, o.cy, w, h, o.yaw, o.tiltZ);
+  // Turning the phone moves its base across the podium's cap. With the podium's
+  // front rim painted after the phone, a turned phone's lower corner disappears
+  // behind it and reads as cut or sunk in. So at any angle the phone is painted
+  // over the rim; straight on, the rim still crosses the base as it always has.
+  const turned = Math.abs(o.yaw) > 0.01;
+  if (turned && o.podium && !o.showcase) paintPodiumFront(ctx, o, w, h);
   warpPlate(ctx, plate, quad);
-
-  if (o.podium && !o.showcase) paintPodiumFront(ctx, o, w, h);
+  if (!turned && o.podium && !o.showcase) paintPodiumFront(ctx, o, w, h);
   if (o.podium && o.showcase) paintCylinder(ctx, cylinderFor(o, w, h, baseCx, baseCy), 'front');
 }
 
