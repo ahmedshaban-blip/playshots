@@ -168,7 +168,10 @@ export function layoutHeadline(o: LayoutInput): HeadlineLayout {
   // The floor is a goal the bar reports, never a reason to cut the copy: the glyphs
   // are drawn at the largest size that fits, and when that reads under the floor
   // the column is what has to change.
-  const size = Math.max(1, Math.min(o.base, maxFit));
+  // the floor is enforced as a minimum whenever the column can hold it, so a size
+  // request left over from another caption cannot drag the copy below readable
+  const floorApplies = fits(floor, o.width);
+  const size = Math.max(floorApplies ? floor : 1, Math.min(o.base, maxFit));
   const runs = withCellsAt(size, o.width);
   const needsWider = maxFit < floor;
 
