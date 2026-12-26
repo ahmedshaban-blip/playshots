@@ -6,8 +6,8 @@
  * At 1080 design pixels shown on a phone at a third of that, a 1px step moves the
  * glyphs by a third of a screen pixel and reads as "nothing happened".
  */
-export const SCALE_MIN = 0.6;
-export const SCALE_MAX = 1.6;
+export const SCALE_MIN = 0.2;
+export const SCALE_MAX = 4;
 export const SCALE_STEP = 0.1;
 
 /** The drawn size a press in this direction asks for. */

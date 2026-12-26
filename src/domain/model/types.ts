@@ -27,6 +27,8 @@ export interface Shot {
   pillIcons?: string[];
   /** pixels to crop from the top of the capture; unset means none */
   cropTopPx?: number;
+  /** share of the copy column the headline may use, 0.35-1; unset means all of it */
+  columnWidth?: number;
   offsetX: number;
   offsetY: number;
   phoneScale: number;

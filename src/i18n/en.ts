@@ -168,6 +168,8 @@ export const EN: Record<string, string> = {
     tbBigger: "Bigger",
     tbType: "Type on the text",
     tbMax: "Max size",
+    tbWiden: "Widen column",
+    tbWidenWhy: "The column is too narrow for a readable size - widen it",
     tbMaxWhy: "The size is capped: the copy already fills its column",
     tbDone: "Done",
     textSelected: "Text selected",

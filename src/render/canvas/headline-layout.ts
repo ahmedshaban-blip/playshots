@@ -1,0 +1,261 @@
+import { largestFitting } from '../../domain/rules/fit-size.ts';
+import { STORE_MIN_PT, STORE_TILE_PT } from '../../domain/rules/store-preview.ts';
+import { measureInkHeight } from '../text-metrics.ts';
+
+/**
+ * One measurement of the headline, used by everything that has to agree with it:
+ * the pixels the composer draws, the box the selection frame outlines, the field
+ * that takes the typing, and the caret and selection. When those are computed
+ * separately they drift - that is how a tap on the last line used to land on the
+ * line above it.
+ */
+
+export interface LayoutRun {
+  text: string;
+  /** true = ink first line, false = primary second line */
+  ink: boolean;
+  /** first character index in the caption */
+  from: number;
+  /** one past the last character index in the caption */
+  to: number;
+  /** drawn width in design px */
+  width: number;
+  /** design y of the line's top */
+  y: number;
+  /** cumulative widths: cells[k] is the width of the run's first k characters */
+  cells: number[];
+}
+
+export interface HeadlineLayout {
+  size: number;
+  /** what was asked for before the column capped it */
+  base: number;
+  /** the largest size the column allows for this copy */
+  maxFit: number;
+  /** the smallest size that still reads at the store floor */
+  floor: number;
+  /** the column cannot hold the copy at the floor: it has to get wider */
+  needsWider: boolean;
+  /** the column width (design px) at which the floor does fit */
+  widenTo: number;
+  /** the narrowest column that still holds this copy at the floor, in design px */
+  minWidth: number;
+  runs: LayoutRun[];
+  lineHeight: number;
+  box: { left: number; top: number; right: number; bottom: number };
+  rtl: boolean;
+}
+
+export interface LayoutInput {
+  ctx: CanvasRenderingContext2D;
+  caption: string;
+  accent: string;
+  badge: string;
+  /** the column the copy may use, in design px */
+  left: number;
+  width: number;
+  /** the widest the column may become, in design px */
+  maxWidth: number;
+  top: number;
+  ceiling: number;
+  /** canvas width, for the unit sizes */
+  canvasW: number;
+  font: string;
+  rtl: boolean;
+  weight?: number;
+  /** the size the request asks for */
+  base: number;
+}
+
+function splitHeadline(caption: string, accent: string): [string, string] {
+  const lines = caption.split(/\n|\|/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length > 1) return [lines[0], lines.slice(1).join(' ')];
+  const text = caption.trim();
+  const needle = accent.trim();
+  if (needle) {
+    const at = text.toLowerCase().indexOf(needle.toLowerCase());
+    if (at > 0) return [text.slice(0, at).trim(), text.slice(at).trim()];
+  }
+  return [text, ''];
+}
+
+interface Word {
+  text: string;
+  from: number;
+  to: number;
+}
+
+function wordsOf(caption: string): Word[] {
+  return [...caption.matchAll(/\S+/g)].map((m) => ({ text: m[0], from: m.index ?? 0, to: (m.index ?? 0) + m[0].length }));
+}
+
+/** Wraps one group of words into lines, keeping every line's caption range. */
+function wrapGroup(ctx: CanvasRenderingContext2D, words: Word[], maxWidth: number, ink: boolean): BareRun[] {
+  const out: BareRun[] = [];
+  let line: Word[] = [];
+  const flush = () => {
+    if (!line.length) return;
+    const text = line.map((w) => w.text).join(' ');
+    out.push({ text, ink, from: line[0].from, to: line[line.length - 1].to, width: ctx.measureText(text).width });
+    line = [];
+  };
+  for (const word of words) {
+    const probe = line.length ? `${line.map((w) => w.text).join(' ')} ${word.text}` : word.text;
+    if (ctx.measureText(probe).width > maxWidth && line.length) {
+      flush();
+      line = [word];
+    } else {
+      line.push(word);
+    }
+  }
+  flush();
+  return out;
+}
+
+type BareRun = Omit<LayoutRun, 'y' | 'cells'>;
+
+export function layoutHeadline(o: LayoutInput): HeadlineLayout {
+  const { ctx, caption, font, rtl } = o;
+  const weight = o.weight || (rtl ? 900 : 800);
+  const lineHeight = (size: number) => size * 1.12;
+  const badgeH = (size: number) => (o.badge.trim() ? size * 0.76 : 0);
+  const budgetFor = (size: number) => Math.max(1, Math.floor((o.ceiling - o.top - badgeH(size)) / lineHeight(size)));
+
+  const [, line2] = splitHeadline(caption, o.accent);
+  const splitAt = line2 ? Math.max(0, caption.indexOf(line2)) : caption.length;
+  const words = wordsOf(caption);
+  const group1 = words.filter((w) => w.from < splitAt);
+  const group2 = words.filter((w) => w.from >= splitAt);
+
+  const runsAt = (size: number, width: number): BareRun[] => {
+    ctx.save();
+    ctx.font = `${weight} ${size}px "${font}", system-ui, sans-serif`;
+    const out = [...wrapGroup(ctx, group1, width, true), ...wrapGroup(ctx, group2, width, false)];
+    ctx.restore();
+    return out;
+  };
+
+  // Prefix widths have to be measured in the headline's own face: measured after
+  // the font is restored they are widths of some other font, and every caret lands
+  // in the wrong place.
+  const withCellsAt = (size: number, width: number): (BareRun & { cells: number[] })[] => {
+    ctx.save();
+    ctx.font = `${weight} ${size}px "${font}", system-ui, sans-serif`;
+    const out = runsAt(size, width).map((run) => {
+      const cells = [0];
+      for (let i = 1; i <= run.text.length; i++) cells.push(ctx.measureText(run.text.slice(0, i)).width);
+      return { ...run, cells };
+    });
+    ctx.restore();
+    return out;
+  };
+
+  // The floor is the size whose drawn glyphs read at the store floor - measured
+  // from the face itself, not assumed from the nominal size.
+  const inkAt100 = measureInkHeight(caption.trim() || 'أب', font, weight, 100);
+  const needInk = (STORE_MIN_PT / STORE_TILE_PT) * o.canvasW;
+  const floor = Math.max(Math.round(o.canvasW * 0.046), Math.round((needInk / Math.max(1, inkAt100)) * 100));
+
+  const fits = (size: number, width: number) => runsAt(size, width).length <= budgetFor(size);
+  const searchTop = Math.round(o.canvasW * 0.18);
+  // the search's own floor is the smallest size the composer will ever draw - not
+  // the readability floor, or the ceiling could never report itself as too small
+  const absMin = Math.round(o.canvasW * 0.04);
+  const maxFit = largestFitting(searchTop, absMin, (size) => fits(size, o.width));
+
+  // The floor is a goal the bar reports, never a reason to cut the copy: the glyphs
+  // are drawn at the largest size that fits, and when that reads under the floor
+  // the column is what has to change.
+  const size = Math.max(1, Math.min(o.base, maxFit));
+  const runs = withCellsAt(size, o.width);
+  const needsWider = maxFit < floor;
+
+  let widenTo = o.width;
+  if (needsWider) {
+    let lo = o.width;
+    let hi = Math.max(o.width, o.maxWidth);
+    if (fits(floor, hi)) {
+      while (hi - lo > 1) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (fits(floor, mid)) hi = mid;
+        else lo = mid;
+      }
+      widenTo = hi;
+    } else {
+      widenTo = hi;
+    }
+  }
+
+  // the narrowest column that still reads: the handle stops there instead of
+  // sliding the copy under the floor without saying anything
+  let minWidth = widenTo;
+  if (!needsWider) {
+    let lo = 80;
+    let hi = o.width;
+    if (!fits(floor, lo)) {
+      minWidth = o.width;
+    } else {
+      while (hi - lo > 1) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (fits(floor, mid)) hi = mid;
+        else lo = mid;
+      }
+      minWidth = hi;
+    }
+  }
+
+  const placed: LayoutRun[] = runs.map((run, i) => ({ ...run, y: o.top + i * lineHeight(size) }));
+  const bottom = o.top + placed.length * lineHeight(size) + badgeH(size);
+  // the box is the column the copy owns, whichever way it reads
+  const column = { left: o.left, right: o.left + o.width, top: o.top, bottom };
+
+  return { size, base: o.base, maxFit, floor, needsWider, widenTo, minWidth, runs: placed, lineHeight: lineHeight(size), box: column, rtl };
+}
+
+/** Where the caret sits for a caption index, in design px. */
+export function caretAt(layout: HeadlineLayout, index: number): { x: number; y: number; height: number } {
+  const run = layout.runs.find((r) => index >= r.from && index <= r.to) ?? layout.runs[layout.runs.length - 1];
+  if (!run) return { x: layout.box.left, y: layout.box.top, height: layout.lineHeight };
+  const k = Math.max(0, Math.min(run.text.length, index - run.from));
+  const offset = run.cells[k] ?? 0;
+  const x = layout.rtl ? layout.box.right - offset : layout.box.left + offset;
+  return { x, y: run.y, height: layout.lineHeight };
+}
+
+/** The caption index nearest a point in design px - the tap-to-caret map. */
+export function indexAt(layout: HeadlineLayout, x: number, y: number): number {
+  if (!layout.runs.length) return 0;
+  let run = layout.runs[0];
+  for (const r of layout.runs) if (y >= r.y - layout.lineHeight * 0.25) run = r;
+  const local = layout.rtl ? layout.box.right - x : x - layout.box.left;
+  let best = 0;
+  let bestD = Infinity;
+  for (let k = 0; k < run.cells.length; k++) {
+    const d = Math.abs(run.cells[k] - local);
+    if (d < bestD) {
+      bestD = d;
+      best = k;
+    }
+  }
+  return run.from + best;
+}
+
+/** The rectangles a selection covers, in design px. */
+export function selectionRects(layout: HeadlineLayout, from: number, to: number): { left: number; top: number; width: number; height: number }[] {
+  const a = Math.min(from, to);
+  const b = Math.max(from, to);
+  if (a === b) return [];
+  const out: { left: number; top: number; width: number; height: number }[] = [];
+  for (const run of layout.runs) {
+    const s = Math.max(a, run.from);
+    const e = Math.min(b, run.to);
+    if (e <= s) continue;
+    const k0 = s - run.from;
+    const k1 = e - run.from;
+    const w0 = run.cells[k0] ?? 0;
+    const w1 = run.cells[k1] ?? run.width;
+    const left = layout.rtl ? layout.box.right - w1 : layout.box.left + w0;
+    out.push({ left, top: run.y, width: Math.max(1, w1 - w0), height: layout.lineHeight });
+  }
+  return out;
+}

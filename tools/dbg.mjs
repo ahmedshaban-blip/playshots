@@ -1,0 +1,40 @@
+import puppeteer from 'puppeteer-core';
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+const page = await browser.newPage();
+await page.setViewport({ width: 412, height: 915, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true });
+page.on('pageerror', (e) => console.log('pageerror', e.message));
+await page.goto('http://localhost:5174/', { waitUntil: 'networkidle2' });
+await page.evaluate(() => document.fonts.ready);
+await page.evaluate(() => { const s = [...document.querySelectorAll('button')].find((b) => b.textContent.includes('جرّب بمثال جاهز')); if (s) s.click(); });
+await new Promise((r) => setTimeout(r, 7000));
+const info = await page.evaluate(async () => {
+  const l = (window.__copy || []).slice(-1)[0];
+  const wrap = document.querySelector('.stage');
+  const canvas = document.querySelector('.stage-canvas');
+  const mod = await import('/src/domain/rules/stage-transform.ts');
+  const size = { key: 'phone', label: 'Phone', w: 1080, h: 1920 };
+  const tr = mod.stageTransform({ cw: wrap.clientWidth, ch: wrap.clientHeight, size, zoom: 1, panX: 0, panY: 0 });
+  const r = canvas.getBoundingClientRect();
+  return { layout: { box: l.layout.box, size: l.size, runs: l.layout.runs.map((x) => ({ text: x.text, from: x.from, to: x.to, y: x.y })) }, tr, cw: wrap.clientWidth, ch: wrap.clientHeight, rect: { w: r.width, h: r.height, l: r.left, t: r.top } };
+});
+console.log(JSON.stringify(info, null, 1).slice(0, 1500));
+// tap at the middle of line 1 using the app's own transform
+const p = await page.evaluate(async () => {
+  const l = (window.__copy || []).slice(-1)[0];
+  const wrap = document.querySelector('.stage');
+  const canvas = document.querySelector('.stage-canvas');
+  const mod = await import('/src/domain/rules/stage-transform.ts');
+  const size = { key: 'phone', label: 'Phone', w: 1080, h: 1920 };
+  const tr = mod.stageTransform({ cw: wrap.clientWidth, ch: wrap.clientHeight, size, zoom: 1, panX: 0, panY: 0 });
+  const run = l.layout.runs[0];
+  const k = Math.floor((run.to - run.from) / 2);
+  const x = l.layout.rtl ? l.layout.box.right - run.cells[k] : l.layout.box.left + run.cells[k];
+  const y = run.y + l.layout.lineHeight / 2;
+  const r = canvas.getBoundingClientRect();
+  return { x: r.left + tr.left + x * tr.scale, y: r.top + tr.top + y * tr.scale, designX: x, designY: y, expected: run.from + k };
+});
+console.log('tap', JSON.stringify(p));
+await page.touchscreen.tap(p.x, p.y);
+await new Promise((r) => setTimeout(r, 500));
+console.log('caret', await page.evaluate(() => { const el = document.querySelector('.text-input'); return el ? { s: el.selectionStart, e: el.selectionEnd, active: document.activeElement === el } : null; }));
+await browser.close();

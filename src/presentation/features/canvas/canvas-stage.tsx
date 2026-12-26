@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Studio } from '../../state/use-studio.ts';
 import { sizeByKey } from '../../../domain/model/sizes.ts';
 import { useI18n } from '../../../i18n/use-i18n.ts';
@@ -6,15 +6,19 @@ import { useStageGestures } from './use-stage-gestures.ts';
 import { emptyShot } from '../../state/shot-factory.ts';
 import type { StageApi } from './use-stage-view.ts';
 import { TextInput } from './text-input.tsx';
-import { TextOverlay } from './text-overlay.tsx';
+import { TextOverlay, type Caret } from './text-overlay.tsx';
+import { ColumnHandles } from './column-handles.tsx';
 import { TextToolbar } from './text-toolbar.tsx';
-import { readHeadlineBox } from './text-selection.ts';
+import { readHeadlineLayout } from './text-selection.ts';
+import { indexAt } from '../../../render/canvas/headline-layout.ts';
 import { inside, pointToDesign, stageTransform } from '../../../domain/rules/stage-transform.ts';
 
 export function CanvasStage({ studio, stage }: { studio: Studio; stage: StageApi }) {
   const { t } = useI18n();
   const size = sizeByKey(studio.sizeKey);
   const active = studio.active;
+  const fieldRef = useRef<HTMLTextAreaElement | null>(null);
+  const [caret, setCaret] = useState<Caret>({ start: 0, end: 0 });
 
   const gestures = useStageGestures({
     size,
@@ -31,8 +35,9 @@ export function CanvasStage({ studio, stage }: { studio: Studio; stage: StageApi
     reset: stage.reset,
   });
 
-  // A click on the headline selects it; anywhere else clears the selection and
-  // the gesture layer keeps doing what it did before.
+  // A tap inside the headline puts the caret where the glyphs say it belongs, from
+  // the same layout that drew them; the field is focused in the same gesture so the
+  // keyboard opens on the tap itself.
   const onPointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const wrap = stage.wrapRef.current;
     if (wrap && active) {
@@ -46,9 +51,16 @@ export function CanvasStage({ studio, stage }: { studio: Studio; stage: StageApi
         panY: stage.view.panY,
       });
       const point = pointToDesign(event.clientX - rect.left, event.clientY - rect.top, tr);
-      const box = readHeadlineBox();
-      if (box && inside(box, point.x, point.y)) {
+      const layout = readHeadlineLayout();
+      if (layout && inside(layout.box, point.x, point.y)) {
+        const at = indexAt(layout, point.x, point.y);
         studio.setSelected('headline');
+        const field = fieldRef.current;
+        if (field) {
+          field.focus({ preventScroll: true });
+          field.setSelectionRange(at, at);
+        }
+        setCaret({ start: at, end: at });
         return;
       }
       studio.setSelected(null);
@@ -74,8 +86,11 @@ export function CanvasStage({ studio, stage }: { studio: Studio; stage: StageApi
         onPointerUp={gestures.onPointerUp}
         onPointerCancel={gestures.onPointerUp}
       />
-      {active ? <TextOverlay studio={studio} stage={stage} size={size} /> : null}
-      {active ? <TextInput studio={studio} stage={stage} size={size} /> : null}
+      {active ? <TextOverlay studio={studio} stage={stage} size={size} caret={caret} /> : null}
+      {active ? (
+        <TextInput studio={studio} stage={stage} size={size} caret={caret} onCaret={setCaret} fieldRef={fieldRef} />
+      ) : null}
+      {active ? <ColumnHandles studio={studio} stage={stage} size={size} /> : null}
       {active ? <TextToolbar studio={studio} stage={stage} size={size} /> : null}
       {active ? (
         <div className="stage-hint">

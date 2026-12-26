@@ -1,44 +1,42 @@
 import { useEffect, useRef } from 'react';
 import type { PlaySize } from '../../../domain/model/types.ts';
 import { isArabic } from '../../../domain/rules/caption.ts';
-import { boxToStage, stageTransform, type Box } from '../../../domain/rules/stage-transform.ts';
+import { boxToStage, stageTransform } from '../../../domain/rules/stage-transform.ts';
 import type { Studio } from '../../state/use-studio.ts';
 import type { StageApi } from './use-stage-view.ts';
 import { readHeadlineLayout } from './text-selection.ts';
-
-interface Seat {
-  box: Box;
-  size: number;
-  rtl: boolean;
-}
+import type { Caret } from './text-overlay.tsx';
 
 /**
- * A real text field sitting exactly on the drawn headline.
+ * The keyboard end of the inline editor.
  *
- * The headline is painted on a canvas, so a tap on it could never open a
- * keyboard. This puts a transparent textarea over the same box: the tap lands in
- * a field, the phone's keyboard opens, and every keystroke goes to the same
- * caption the canvas is drawing - one value, two surfaces. The glyphs stay the
- * canvas's own, which is why the field's text is transparent and only its caret
- * shows.
+ * The glyphs are the canvas's own, so this field is invisible: it holds the value,
+ * the focus and the selection, and the caret and the highlight are painted from
+ * the same layout the glyphs came from. That is why a tap can put the caret
+ * exactly under the finger on any line - the field never has to guess where the
+ * text is.
  */
-export function TextInput({ studio, stage, size }: { studio: Studio; stage: StageApi; size: PlaySize }) {
-  const ref = useRef<HTMLTextAreaElement | null>(null);
-  const seat = useRef<Seat | null>(null);
+export function TextInput({
+  studio,
+  stage,
+  size,
+  caret,
+  onCaret,
+  fieldRef,
+}: {
+  studio: Studio;
+  stage: StageApi;
+  size: PlaySize;
+  caret: Caret;
+  onCaret: (next: Caret) => void;
+  fieldRef: React.RefObject<HTMLTextAreaElement | null>;
+}) {
   const selected = studio.selected === 'headline';
   const active = studio.active;
-
-  // Focus when the selection opens, so the keyboard comes up on the tap itself.
-  useEffect(() => {
-    if (!selected) return;
-    const el = ref.current;
-    if (!el) return;
-    el.focus({ preventScroll: true });
-    el.setSelectionRange(el.value.length, el.value.length);
-  }, [selected]);
-
   const layout = readHeadlineLayout();
   const wrap = stage.wrapRef.current;
+  const last = useRef<{ left: number; top: number; width: number; height: number }>({ left: 0, top: 0, width: 1, height: 1 });
+
   if (layout && wrap) {
     const tr = stageTransform({
       cw: wrap.clientWidth,
@@ -48,38 +46,39 @@ export function TextInput({ studio, stage, size }: { studio: Studio; stage: Stag
       panX: stage.view.panX,
       panY: stage.view.panY,
     });
-    seat.current = { box: boxToStage(layout.box, tr), size: layout.size * tr.scale, rtl: isArabic(active?.caption ?? '') };
+    const b = boxToStage(layout.box, tr);
+    last.current = { left: b.left, top: b.top, width: Math.max(2, b.right - b.left), height: Math.max(2, b.bottom - b.top) };
   }
-  const at = seat.current;
-  if (!selected || !active || !at) return null;
 
-  const font = studio.theme.arabicFont ?? studio.theme.font;
-  const weight = studio.theme.headlineWeight || (at.rtl ? 900 : 800);
-  const height = Math.max(at.size * 1.12, at.box.bottom - at.box.top);
+  // keep the field's selection in step with the one the overlay draws
+  useEffect(() => {
+    const el = fieldRef.current;
+    if (!el || document.activeElement !== el) return;
+    if (el.selectionStart !== caret.start || el.selectionEnd !== caret.end) el.setSelectionRange(caret.start, caret.end);
+  }, [caret.start, caret.end, fieldRef]);
+
+  if (!selected || !active) return null;
+
+  const at = last.current;
+  const rtl = isArabic(active.caption);
 
   return (
     <textarea
-      ref={ref}
+      ref={fieldRef}
       className="text-input"
       aria-label="headline"
-      dir={at.rtl ? 'rtl' : 'ltr'}
+      dir={rtl ? 'rtl' : 'ltr'}
       value={active.caption}
       spellCheck={false}
       autoCorrect="off"
       autoCapitalize="sentences"
       onChange={(e) => studio.updateShot(active.id, { caption: e.target.value })}
-      onDoubleClick={(e) => e.stopPropagation()}
-      style={{
-        left: at.box.left,
-        top: at.box.top,
-        width: Math.max(64, at.box.right - at.box.left),
-        height,
-        fontFamily: `"${font}", system-ui, sans-serif`,
-        fontWeight: weight,
-        fontSize: Math.max(9, at.size),
-        lineHeight: 1.12,
-        textAlign: at.rtl ? 'right' : 'left',
+      onSelect={(e) => {
+        const el = e.currentTarget;
+        onCaret({ start: el.selectionStart, end: el.selectionEnd });
       }}
+      onDoubleClick={(e) => e.stopPropagation()}
+      style={{ left: at.left, top: at.top, width: at.width, height: at.height }}
     />
   );
 }

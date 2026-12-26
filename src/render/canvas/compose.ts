@@ -2,10 +2,10 @@ import type { PlaySize, Shot, StudioTheme } from '../../domain/model/types.ts';
 import { accentInk, readableInk, type Palette } from '../palette.ts';
 import { geometry } from '../../domain/rules/layout.ts';
 import { isArabic } from '../../domain/rules/caption.ts';
-import { largestFitting } from '../../domain/rules/fit-size.ts';
+import { layoutHeadline } from './headline-layout.ts';
 import { paintWaves } from './draw-waves.ts';
 import { paintBrand } from './draw-brand.ts';
-import { headlineRuns, paintShowcaseHeadline } from './draw-showcase-headline.ts';
+import { paintShowcaseHeadline } from './draw-showcase-headline.ts';
 
 import { paintFeaturePills } from './draw-pills.ts';
 import { paintDevice } from './draw-device.ts';
@@ -32,11 +32,6 @@ export interface ComposeArgs {
    */
   interactive?: boolean;
 }
-
-/** The column's ceiling depends on the copy and the column, not on the request, so
- * one search serves every paint at the same copy - and the stage paints on every
- * keystroke. */
-let fitCache: { key: string; value: number } = { key: '', value: 0 };
 
 export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   const { size, shot, theme } = a;
@@ -95,44 +90,47 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   };
   const ceiling = column.bottom;
   const baseSize = Math.round(geo.w * (geo.landscape ? 0.062 : 0.073) * theme.headlineScale);
-  const minSize = Math.round(geo.w * (geo.landscape ? 0.04 : 0.046));
   const badge = theme.showBadge ? shot.badge : '';
-  const runsFor = (size: number) =>
-    headlineRuns(ctx, {
-      caption: shot.caption,
-      accent: shot.accent,
-      width: column.width,
-      size,
-      font: theme.arabicFont ?? theme.font,
-      rtl,
-    });
   const headTop = column.top;
-  const badgeH = (size: number) => (badge.trim() ? size * 0.76 : 0);
-  const lineBudget = (size: number) =>
-    Math.max(1, Math.floor((ceiling - headTop - badgeH(size)) / (size * 1.12)));
-  // The ceiling is a property of the copy and the column alone - the search starts
-  // well above any request the control can make, so the answer never depends on
-  // what was asked for. The drawn size is then min(request, ceiling): a press can
-  // only move it the way it was meant.
-  const searchTop = Math.round(geo.w * 0.16);
-  const fitKey = [shot.caption, shot.accent, column.width, headTop, ceiling, badge, theme.arabicFont, theme.font, rtl, geo.w].join('\u0001');
-  if (fitCache.key !== fitKey) {
-    fitCache = { key: fitKey, value: largestFitting(searchTop, minSize, (size) => runsFor(size).length <= lineBudget(size)) };
-  }
-  const maxFit = fitCache.value;
-  const headSize = Math.min(baseSize, maxFit);
-  let runs = runsFor(headSize);
-  // Last resort only: a caption that will not fit even at the floor keeps its
-  // first lines and ends with an ellipsis, so nothing is lost silently.
-  const budget = lineBudget(headSize);
+  // The shot owns its column width: the frame's handles write it, the composer and
+  // the selection frame both read it, so the box and the pixels cannot disagree.
+  // The copy's column may grow past its default share, all the way to the canvas's
+  // safe area: a narrow column is the reason a headline reads under the floor, so
+  // the fix has to be able to widen it.
+  const maxWidth = rtl ? column.left + column.width - geo.padX : geo.w - geo.padX - column.left;
+  const maxShare = Math.max(1, maxWidth / Math.max(1, column.width));
+  const share = Math.min(maxShare, Math.max(0.3, shot.columnWidth ?? 1));
+  const columnWidth = Math.max(80, Math.round(column.width * share));
+  const columnLeft = rtl ? column.left + column.width - columnWidth : column.left;
+  const layout = layoutHeadline({
+    ctx,
+    caption: shot.caption,
+    accent: shot.accent,
+    badge,
+    left: columnLeft,
+    width: columnWidth,
+    maxWidth,
+    top: headTop,
+    ceiling,
+    canvasW: geo.w,
+    font: theme.arabicFont ?? theme.font,
+    rtl,
+    weight: theme.headlineWeight || undefined,
+    base: baseSize,
+  });
+  const headSize = layout.size;
+  // Last resort only: when even the floor does not fit the column, the copy keeps
+  // its first lines and ends with an ellipsis, and the bar offers to widen.
+  const budget = Math.max(1, Math.floor((ceiling - headTop - (badge.trim() ? headSize * 0.76 : 0)) / (headSize * 1.12)));
+  let runs = layout.runs.map((r) => ({ text: r.text, ink: r.ink }));
   if (runs.length > budget) {
     runs = runs.slice(0, budget);
     const last = runs[runs.length - 1];
     runs[runs.length - 1] = { ...last, text: `${last.text.replace(/[\s,.;:]+$/, '')}…` };
   }
   const headlineBox = paintShowcaseHeadline(ctx, {
-    left: column.left,
-    width: column.width,
+    left: columnLeft,
+    width: columnWidth,
     top: headTop,
     size: headSize,
     runs,
@@ -149,13 +147,17 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   dbg.push({
     brand: brandBox,
     headline: headlineBox,
+    layout,
     size: headSize,
     base: baseSize,
-    maxFit,
-    floor: minSize,
+    maxFit: layout.maxFit,
+    floor: layout.floor,
+    needsWider: layout.needsWider,
+    widenTo: layout.widenTo,
+    column: { left: columnLeft, width: columnWidth, share, baseWidth: column.width, maxShare, safeRight: geo.w - geo.padX },
     runs: runs.map((r) => r.text),
     ceiling,
-    budget: lineBudget(headSize),
+    budget,
   });
   (globalThis as never as { __copy?: unknown[] }).__copy = dbg;
 

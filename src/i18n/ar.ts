@@ -168,6 +168,8 @@ export const AR: Record<string, string> = {
     tbBigger: "أكبر",
     tbType: "اكتب على النص",
     tbMax: "أقصى حجم",
+    tbWiden: "وسّع العمود",
+    tbWidenWhy: "العمود أضيق من إن النص يتقرأ — دوس وسّع",
     tbMaxWhy: "الحجم واقف عند أقصى اللي بتسمحه المساحة",
     tbDone: "تم",
     textSelected: "النص محدد",
