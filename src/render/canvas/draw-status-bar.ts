@@ -92,7 +92,7 @@ function paintBattery(ctx: CanvasRenderingContext2D, right: number, midY: number
 export function paintStatusBar(ctx: CanvasRenderingContext2D, o: StatusBarOpts): void {
   const pad = o.w * 0.045;
   const size = o.w * 0.042;
-  const midY = o.y + o.w * 0.062;
+  const midY = o.y + o.w * 0.052;
   ctx.save();
   ctx.fillStyle = o.ink;
   ctx.strokeStyle = o.ink;

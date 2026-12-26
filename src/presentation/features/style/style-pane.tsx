@@ -68,7 +68,7 @@ export function StylePane({ studio }: { studio: Studio }) {
 
       <Slider
         label={t('screenInset')}
-        value={Math.round((theme.screenInset ?? 0.02) * 1000) / 10}
+        value={Math.round((theme.screenInset ?? 0) * 1000) / 10}
         min={0}
         max={4}
         step={0.25}

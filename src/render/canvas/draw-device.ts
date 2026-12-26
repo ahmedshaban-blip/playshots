@@ -67,8 +67,8 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
     pctx.restore();
 
     if (o.statusBar) {
-      const top = edgeColour(pctx, gx, gy + gh * 0.012, gw);
-      const bottom = edgeColour(pctx, gx, gy + gh * 0.965, gw);
+      const top = edgeColour(pctx, gx, gy + gh * 0.02, gw);
+      const bottom = edgeColour(pctx, gx, gy + gh * 0.975, gw);
       paintStatusBar(pctx, {
         x: gx,
         y: gy,
@@ -76,7 +76,7 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
         ink: top.dark ? '#ffffff' : '#0b1220',
         font: 'system-ui, -apple-system, sans-serif',
       });
-      paintHomeBar(pctx, gx, gy + gh - gh * 0.028, gw, bottom.dark ? '#ffffff' : '#0b1220');
+      paintHomeBar(pctx, gx, gy + gh - gh * 0.0195, gw, bottom.dark ? '#ffffff' : '#0b1220');
     }
   }
   pctx.restore();
