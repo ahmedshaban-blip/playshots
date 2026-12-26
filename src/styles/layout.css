@@ -2,6 +2,7 @@
   display: grid;
   grid-template-rows: 56px minmax(0, 1fr) 52px;
   height: 100%;
+  height: 100dvh;
 }
 
 .topbar {
@@ -19,11 +20,13 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 
 .brand-mark {
   width: 30px;
   height: 30px;
+  flex: none;
   border-radius: 9px;
   background: var(--grad);
   display: grid;
@@ -49,6 +52,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: none;
 }
 
 .workspace {
@@ -73,6 +77,17 @@
   min-height: 0;
 }
 
+.rail-tabs,
+.rail-body {
+  min-height: 0;
+}
+
+.rail-body {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+
 .footbar {
   display: flex;
   align-items: center;
@@ -88,24 +103,112 @@
   flex: 1;
 }
 
-@media (max-width: 1080px) {
-  body {
-    overflow: auto;
-  }
-
-  .shell {
-    grid-template-rows: 56px auto auto;
-    height: auto;
-    min-height: 100%;
-  }
-
+/* tablet: tabs on top, canvas in the middle, controls under it */
+@media (max-width: 1100px) {
   .workspace {
+    display: grid;
     grid-template-columns: 1fr;
-    grid-template-rows: minmax(420px, 58vh) auto;
+    grid-template-rows: auto minmax(280px, 52dvh) minmax(0, 1fr);
+    grid-template-areas: 'tabs' 'stage' 'panel';
   }
 
   .rail {
-    border-inline-start: 0;
+    display: contents;
+  }
+
+  .rail-tabs {
+    grid-area: tabs;
+    min-height: 44px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .rail-tabs .tabs {
+    height: 100%;
+  }
+
+  .rail-body {
+    grid-area: panel;
     border-top: 1px solid var(--border-subtle);
+    background: var(--surface);
+  }
+
+  .stage-col {
+    grid-area: stage;
+  }
+
+  .footbar {
+    gap: 8px;
+    padding: 0 12px;
+  }
+}
+
+/* phone: tabs across the top, canvas fills the middle, panel docks at the bottom */
+@media (max-width: 720px) {
+  .shell {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .topbar {
+    padding: 6px 10px;
+    gap: 8px;
+  }
+
+  .brand-meta,
+  .topbar .status-pill {
+    display: none;
+  }
+
+  .workspace {
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 40dvh);
+  }
+
+  .rail-tabs .tabs {
+    padding: 0;
+  }
+
+  .rail-tabs .tab {
+    flex: 1;
+    min-height: 42px;
+    font-size: 12.5px;
+  }
+
+  .rail-body {
+    overflow: hidden;
+  }
+
+  .stage-col {
+    grid-template-rows: 40px minmax(0, 1fr);
+  }
+
+  .footbar {
+    padding: 0 10px calc(6px + env(safe-area-inset-bottom, 0px));
+    padding-top: 6px;
+    gap: 6px;
+    font-size: 11px;
+  }
+
+  .footbar .btn {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .footbar .mono {
+    display: none;
+  }
+
+  .pane {
+    padding: 12px;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 400px) {
+  .brand-name {
+    font-size: 13px;
+  }
+
+  .topbar-actions .btn {
+    padding: 0 8px;
   }
 }

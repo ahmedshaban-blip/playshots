@@ -53,5 +53,6 @@ export function hasKey(settings: Settings): boolean {
   if (settings.provider === 'gemini') return settings.geminiKey.trim().length > 8;
   if (settings.provider === 'openai') return settings.openaiKey.trim().length > 8;
   if (settings.provider === 'compatible') return settings.compatKey.trim().length > 8 && settings.compatBaseUrl.trim().length > 8;
+  if (settings.provider === 'cloudflare') return settings.cfToken.trim().length > 8 && settings.cfAccountId.trim().length > 8;
   return false;
 }

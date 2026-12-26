@@ -8,13 +8,14 @@ import { Segmented } from '../../ui/segmented.tsx';
 import { GeminiFields } from './gemini-fields.tsx';
 import { OpenAiFields } from './openai-fields.tsx';
 import { CompatibleFields } from './compatible-fields.tsx';
+import { CloudflareFields } from './cloudflare-fields.tsx';
 import { ConnectionTest } from './connection-test.tsx';
 import { BrandFields } from './brand-fields.tsx';
 
 export function SettingsModal({ studio, onClose }: { studio: Studio; onClose: () => void }) {
   const { t } = useI18n();
   const { settings, patchSettings } = studio;
-  const needsProxy = settings.provider === 'openai' || settings.provider === 'compatible';
+  const needsProxy = ['openai', 'compatible', 'cloudflare'].includes(settings.provider);
 
   return (
     <div className="modal" role="dialog" aria-modal="true" onClick={onClose}>
@@ -37,6 +38,7 @@ export function SettingsModal({ studio, onClose }: { studio: Studio; onClose: ()
               options={[
                 { value: 'gemini', label: 'Gemini' },
                 { value: 'openai', label: 'OpenAI' },
+                { value: 'cloudflare', label: t('cfProvider') },
                 { value: 'compatible', label: t('compatProvider') },
                 { value: 'none', label: t('provNone') },
               ]}
@@ -45,6 +47,7 @@ export function SettingsModal({ studio, onClose }: { studio: Studio; onClose: ()
 
           {settings.provider === 'gemini' ? <GeminiFields settings={settings} onChange={patchSettings} /> : null}
           {settings.provider === 'openai' ? <OpenAiFields settings={settings} onChange={patchSettings} /> : null}
+          {settings.provider === 'cloudflare' ? <CloudflareFields settings={settings} onChange={patchSettings} /> : null}
           {settings.provider === 'compatible' ? <CompatibleFields settings={settings} onChange={patchSettings} /> : null}
 
           {needsProxy ? (
@@ -72,6 +75,8 @@ export function SettingsModal({ studio, onClose }: { studio: Studio; onClose: ()
                   compatKey: '',
                   compatBaseUrl: '',
                   compatModel: '',
+                  cfAccountId: '',
+                  cfToken: '',
                   provider: 'none',
                 });
                 studio.notify(t('saved'));

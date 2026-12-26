@@ -20,6 +20,16 @@ export function GeneratePane({ studio, onOpenSettings }: { studio: Studio; onOpe
         </div>
       ) : null}
 
+      {studio.block ? (
+        <div className="notice is-block">
+          <b>{t('stoppedTitle')}</b>
+          <span>{studio.block}</span>
+          <Button size="sm" variant="ghost" onClick={() => studio.setBlock('')}>
+            {t('dismiss')}
+          </Button>
+        </div>
+      ) : null}
+
       <Field label={t('textModel')} value={t('textModelHint')}>
         <input
           className="input"

@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { PlaySize, Shot, StudioTheme } from '../../../domain/model/types.ts';
 import { clampOffset, geometry } from '../../../domain/rules/layout.ts';
+import { pinchFactor, zoomAround } from '../../../domain/rules/zoom.ts';
 import type { StageView } from './use-stage-view.ts';
 
 interface Args {
@@ -16,11 +17,13 @@ interface Args {
   reset: () => void;
 }
 
-type Mode = 'none' | 'phone' | 'pan';
+type Mode = 'none' | 'phone' | 'pan' | 'pinch';
 
 export function useStageGestures(a: Args) {
   const mode = useRef<Mode>('none');
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
   const start = useRef({ x: 0, y: 0, offsetX: 0, offsetY: 0, panX: 0, panY: 0 });
+  const pinch = useRef({ dist: 1, view: { zoom: 1, panX: 0, panY: 0 }, midX: 0, midY: 0 });
   const [dragging, setDragging] = useState(false);
 
   const toDesign = useCallback(
@@ -36,8 +39,24 @@ export function useStageGestures(a: Args) {
     [a.wrapRef, a.scale, a.size, a.view],
   );
 
+  const beginPinch = useCallback(() => {
+    const [one, two] = [...pointers.current.values()];
+    if (!one || !two) return;
+    pinch.current = {
+      dist: Math.hypot(one.x - two.x, one.y - two.y) || 1,
+      view: { zoom: a.view.zoom, panX: a.view.panX, panY: a.view.panY },
+      midX: (one.x + two.x) / 2,
+      midY: (one.y + two.y) / 2,
+    };
+    mode.current = 'pinch';
+    setDragging(true);
+  }, [a.view]);
+
   const onPointerDown = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
+      pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.current.size === 2) return beginPinch();
+      if (pointers.current.size > 2) return;
       e.currentTarget.setPointerCapture(e.pointerId);
       const point = toDesign(e.clientX, e.clientY);
       const geo = geometry(a.size, a.shot, a.theme);
@@ -55,12 +74,29 @@ export function useStageGestures(a: Args) {
       };
       setDragging(true);
     },
-    [a.size, a.shot, a.theme, a.view, toDesign],
+    [a.size, a.shot, a.theme, a.view, toDesign, beginPinch],
   );
 
   const onPointerMove = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
+      if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (mode.current === 'none') return;
+
+      if (mode.current === 'pinch') {
+        const [one, two] = [...pointers.current.values()];
+        if (!one || !two) return;
+        const rect = a.wrapRef.current?.getBoundingClientRect();
+        const midX = (one.x + two.x) / 2;
+        const midY = (one.y + two.y) / 2;
+        const cx = midX - (rect?.left ?? 0) - (rect?.width ?? 0) / 2;
+        const cy = midY - (rect?.top ?? 0) - (rect?.height ?? 0) / 2;
+        const factor = pinchFactor(pinch.current.dist, Math.hypot(one.x - two.x, one.y - two.y));
+        const next = zoomAround(pinch.current.view, factor, cx, cy);
+        a.setView({ zoom: next.zoom, panX: next.panX + (midX - pinch.current.midX), panY: next.panY + (midY - pinch.current.midY) });
+        a.invalidate(0);
+        return;
+      }
+
       const dx = e.clientX - start.current.x;
       const dy = e.clientY - start.current.y;
       if (mode.current === 'phone') {
@@ -79,12 +115,17 @@ export function useStageGestures(a: Args) {
     [a],
   );
 
-  const onPointerUp = useCallback(() => {
-    if (mode.current === 'none') return;
-    mode.current = 'none';
-    setDragging(false);
-    a.invalidate(1);
-  }, [a]);
+  const onPointerUp = useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>) => {
+      pointers.current.delete(e.pointerId);
+      if (mode.current === 'none') return;
+      if (pointers.current.size >= 2) return beginPinch();
+      mode.current = 'none';
+      setDragging(false);
+      a.invalidate(1);
+    },
+    [a, beginPinch],
+  );
 
   const onWheel = useCallback(
     (e: React.WheelEvent<HTMLCanvasElement>) => {
@@ -95,11 +136,7 @@ export function useStageGestures(a: Args) {
       const cx = e.clientX - rect.left - rect.width / 2;
       const cy = e.clientY - rect.top - rect.height / 2;
       const factor = Math.exp(-e.deltaY * 0.0016);
-      a.setView((v) => {
-        const zoom = Math.min(3, Math.max(0.35, v.zoom * factor));
-        const k = 1 - zoom / v.zoom;
-        return { zoom, panX: v.panX + (cx - v.panX) * k, panY: v.panY + (cy - v.panY) * k };
-      });
+      a.setView((v) => zoomAround(v, factor, cx, cy));
       a.invalidate(0);
     },
     [a],

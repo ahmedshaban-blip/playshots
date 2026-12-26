@@ -29,9 +29,11 @@ export function StageToolbar({ sizeKey, onSize, safeZone, onSafeZone, zoomPct, o
         <span>{t('safeZone')}</span>
       </label>
       <span className="zoom-readout mono">{zoomPct}%</span>
-      <Button size="sm" variant="ghost" onClick={onReset}>
-        {t('fit')}
-      </Button>
+      <span className="stage-fit">
+        <Button size="sm" variant="ghost" onClick={onReset}>
+          {t('fit')}
+        </Button>
+      </span>
     </div>
   );
 }

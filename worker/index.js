@@ -9,6 +9,8 @@
  * but only on the three OpenAI-compatible routes below.
  */
 const ROUTES = ['/images/generations', '/chat/completions', '/models'];
+// Cloudflare Workers AI (and its token/model lookups) live under prefixes.
+const PREFIXES = ['/ai/run/', '/ai/models/', '/user/tokens/verify'];
 
 function cors(origin) {
   return {
@@ -27,7 +29,10 @@ function allowedTarget(url, env) {
     return false;
   }
   if (parsed.protocol !== 'https:') return false;
-  if (!ROUTES.some((route) => parsed.pathname.endsWith(route))) return false;
+  const routed =
+    ROUTES.some((route) => parsed.pathname.endsWith(route)) ||
+    PREFIXES.some((prefix) => parsed.pathname.includes(prefix));
+  if (!routed) return false;
   const hosts = (env.ALLOWED_HOSTS || '').split(',').map((h) => h.trim()).filter(Boolean);
   return hosts.length === 0 || hosts.includes(parsed.host);
 }

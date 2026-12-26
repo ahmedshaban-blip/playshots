@@ -1,5 +1,5 @@
 export type SizeKey = 'phone' | 'tab7' | 'tab10' | 'feature';
-export type Provider = 'gemini' | 'openai' | 'compatible' | 'none';
+export type Provider = 'gemini' | 'openai' | 'compatible' | 'cloudflare' | 'none';
 export type PropsMode = 'local' | 'ai' | 'none';
 export type BgStatus = 'idle' | 'busy' | 'done' | 'error';
 export type Lang = 'ar' | 'en';
@@ -54,6 +54,9 @@ export interface Settings {
   compatModel: string;
   compatKey: string;
   compatSize: string;
+  cfAccountId: string;
+  cfToken: string;
+  cfModel: string;
   proxyUrl: string;
   emptyBg: boolean;
   promptExtra: string;

@@ -22,6 +22,7 @@ export function useStudio() {
   const [log, setLog] = useState<LogLine[]>([]);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
+  const [block, setBlock] = useState('');
 
   const active = useMemo(() => shots.find((s) => s.id === activeId) ?? shots[0] ?? null, [shots, activeId]);
 
@@ -31,7 +32,10 @@ export function useStudio() {
   }, []);
 
   const pushLog = useCallback((text: string, tone: LogLine['tone'] = 'info') => {
-    setLog((prev) => [{ id: Math.random().toString(36).slice(2), text, tone }, ...prev].slice(0, 40));
+    setLog((prev) => {
+      if (prev[0]?.text === text) return prev;
+      return [{ id: Math.random().toString(36).slice(2), text, tone }, ...prev].slice(0, 40);
+    });
   }, []);
 
   const updateShot = useCallback((id: string, patch: Partial<Shot>) => {
@@ -78,26 +82,36 @@ export function useStudio() {
   const suggest = useSuggest({ shots, settings, updateShot, pushLog, notify });
 
   const generateOne = useCallback(
-    async (id: string) => {
+    async (id: string): Promise<'ok' | 'stop'> => {
       const shot = shots.find((s) => s.id === id);
-      if (!shot) return;
+      if (!shot) return 'ok';
       if (!hasKey(settings)) {
         pushLog('no API key — using the drawn background', 'info');
         updateShot(id, { bg: null, bgStatus: 'idle' });
-        return;
+        return 'stop';
       }
       updateShot(id, { bgStatus: 'busy', bgError: undefined });
       const result = await generateFor(theme, settings);
       updateShot(id, result.bg ? { bg: result.bg, bgStatus: 'done' } : { bgStatus: 'error', bgError: result.error });
       pushLog(result.bg ? `✓ ${shot.caption.slice(0, 22)}` : `✕ ${result.error}`, result.bg ? 'ok' : 'err');
+      if (result.fatal && result.advice) {
+        setBlock(result.advice);
+        notify('stopped — see the note above');
+        return 'stop';
+      }
+      return 'ok';
     },
-    [shots, settings, theme, pushLog, updateShot],
+    [shots, settings, theme, pushLog, updateShot, notify],
   );
 
+  /** Stops at the first error no retry can fix, so one cause reads as one line. */
   const generateAll = useCallback(async () => {
     if (!shots.length) return;
     setBusy(true);
-    for (const shot of shots) await generateOne(shot.id);
+    setBlock('');
+    for (const shot of shots) {
+      if ((await generateOne(shot.id)) === 'stop') break;
+    }
     setBusy(false);
   }, [shots, generateOne]);
 
@@ -128,6 +142,8 @@ export function useStudio() {
     log,
     busy,
     toast,
+    block,
+    setBlock,
     setActiveId,
     setSizeKey,
     setToast,

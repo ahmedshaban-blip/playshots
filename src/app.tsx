@@ -38,16 +38,18 @@ export function App() {
           <StagePanel studio={studio} safeZone={safeZone} onSafeZone={setSafeZone} />
         </div>
         <aside className="rail">
-          <Tabs
-            value={tab}
-            onChange={setTab}
-            tabs={[
-              { value: 'shots', label: t('tabShots') },
-              { value: 'style', label: t('tabStyle') },
-              { value: 'gen', label: t('tabGen') },
-            ]}
-          />
-          <div>
+          <div className="rail-tabs">
+            <Tabs
+              value={tab}
+              onChange={setTab}
+              tabs={[
+                { value: 'shots', label: t('tabShots') },
+                { value: 'style', label: t('tabStyle') },
+                { value: 'gen', label: t('tabGen') },
+              ]}
+            />
+          </div>
+          <div className="rail-body">
             {tab === 'shots' ? <ShotsPane studio={studio} /> : null}
             {tab === 'style' ? <StylePane studio={studio} /> : null}
             {tab === 'gen' ? <GeneratePane studio={studio} onOpenSettings={() => setSettingsOpen(true)} /> : null}

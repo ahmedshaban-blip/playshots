@@ -97,3 +97,58 @@
   color: var(--text-secondary);
   max-width: 300px;
 }
+
+@media (max-width: 720px) {
+  .stage-toolbar {
+    padding: 0 10px;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    white-space: nowrap;
+  }
+
+  .stage-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .stage-toolbar .seg {
+    flex: none;
+    width: auto;
+    flex-wrap: nowrap;
+    padding: 2px;
+  }
+
+  .stage-toolbar .seg-btn {
+    padding: 4px 6px;
+    font-size: 10.5px;
+  }
+
+  .stage-toolbar .zoom-readout {
+    display: none;
+  }
+
+  .stage-toolbar .btn {
+    padding: 0 8px;
+    font-size: 11px;
+  }
+
+  /* the safe-zone label goes to an icon so the reset button still fits */
+  .stage-toolbar .check span {
+    display: none;
+  }
+
+  .stage-toolbar .check input {
+    width: 18px;
+    height: 18px;
+  }
+
+  .stage-hint {
+    bottom: 8px;
+  }
+
+  .stage-hint span {
+    font-size: 10.5px;
+    padding: 3px 10px;
+  }
+}

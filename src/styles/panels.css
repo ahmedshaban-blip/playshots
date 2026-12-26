@@ -101,3 +101,12 @@
 .gen-log div[data-t='ok'] {
   color: var(--success);
 }
+
+.notice.is-block {
+  background: color-mix(in oklab, var(--error) 10%, var(--surface-subtle));
+  border-color: color-mix(in oklab, var(--error) 38%, transparent);
+}
+
+.notice.is-block b {
+  color: var(--error);
+}

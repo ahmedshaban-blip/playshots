@@ -118,3 +118,25 @@
   font-size: 12px;
   line-height: 1.5;
 }
+
+@media (max-width: 720px) {
+  .shot-card {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 8px;
+    padding: 9px;
+  }
+
+  .shot-thumb {
+    width: 44px;
+    height: 78px;
+  }
+
+  .caption-row {
+    grid-template-columns: minmax(0, 1fr) 40px;
+  }
+
+  .pills-input {
+    min-height: 62px;
+    font-size: 16px;
+  }
+}

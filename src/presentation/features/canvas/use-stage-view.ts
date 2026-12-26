@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { compose, type ComposeArgs } from '../../../render/canvas/compose.ts';
+import { clampPan } from '../../../domain/rules/zoom.ts';
 
 export interface StageView {
   zoom: number;
@@ -77,8 +78,19 @@ export function useStageView(getArgs: () => ComposeArgs | null, deps: unknown[])
     const fit = Math.min((canvas.width - pad * 2) / current.size.w, (canvas.height - pad * 2) / current.size.h);
     const scale = fit * viewRef.current.zoom;
     scaleRef.current = scale / dpr;
-    const x = canvas.width / 2 - (current.size.w * scale) / 2 + viewRef.current.panX * dpr;
-    const y = canvas.height / 2 - (current.size.h * scale) / 2 + viewRef.current.panY * dpr;
+    const shown = clampPan(
+      viewRef.current,
+      (current.size.w * scale) / dpr,
+      (current.size.h * scale) / dpr,
+      cw,
+      ch,
+    );
+    if (Math.abs(shown.panX - viewRef.current.panX) > 0.5 || Math.abs(shown.panY - viewRef.current.panY) > 0.5) {
+      setView(shown);
+      viewRef.current = shown;
+    }
+    const x = canvas.width / 2 - (current.size.w * scale) / 2 + shown.panX * dpr;
+    const y = canvas.height / 2 - (current.size.h * scale) / 2 + shown.panY * dpr;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(design, x, y, current.size.w * scale, current.size.h * scale);
