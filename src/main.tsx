@@ -10,6 +10,7 @@ import './styles/panels.css';
 import './styles/shots.css';
 import './styles/canvas.css';
 import './styles/modal.css';
+import './styles/preview.css';
 
 const root = document.getElementById('root');
 if (root) {

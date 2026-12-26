@@ -1,0 +1,32 @@
+import puppeteer from 'puppeteer-core';
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
+const page = await browser.newPage();
+await page.setViewport({ width: 1400, height: 900 });
+page.on('pageerror', (e) => console.log('pageerror:', e.message));
+await page.goto('http://localhost:4173/', { waitUntil: 'networkidle2' });
+await page.evaluate(async () => {
+  localStorage.clear();
+  await new Promise((res) => { const r = indexedDB.deleteDatabase('playshots'); r.onsuccess = r.onerror = r.onblocked = () => res(null); });
+});
+await page.reload({ waitUntil: 'networkidle2' });
+await new Promise((r) => setTimeout(r, 1200));
+await page.evaluate(() => Array.from(document.querySelectorAll('.topbar .btn')).find((b) => (b.getAttribute('aria-label') || '') === 'projects')?.click());
+await new Promise((r) => setTimeout(r, 400));
+await page.evaluate(() => document.querySelector('.proj-edit')?.click());
+await new Promise((r) => setTimeout(r, 300));
+await page.evaluate(() => {
+  const input = document.querySelector('.proj-rename');
+  if (!input) return;
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+  setter.call(input, 'Quvlox News');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+});
+await new Promise((r) => setTimeout(r, 1200));
+await page.evaluate(() => document.querySelector('.topbar .btn[aria-label=projects]')?.click());
+await new Promise((r) => setTimeout(r, 300));
+await page.evaluate(() => document.querySelector('.topbar .btn[aria-label=projects]')?.click());
+await new Promise((r) => setTimeout(r, 500));
+const names = await page.evaluate(() => Array.from(document.querySelectorAll('.proj b')).map((b) => b.textContent));
+console.log(JSON.stringify({ names }));
+await browser.close();

@@ -1,0 +1,23 @@
+import puppeteer from 'puppeteer-core';
+import fs from 'node:fs';
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
+const page = await browser.newPage();
+page.on('pageerror', (e) => console.log('pageerror:', e.message));
+await page.goto('http://localhost:5173/', { waitUntil: 'networkidle2', timeout: 30000 });
+const out = await page.evaluate(async () => {
+  const mod = await import('/src/presentation/state/sample-shots.ts');
+  const shots = mod.sampleShots();
+  const img = new Image();
+  img.src = shots[0].src;
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(img, 0, 0);
+  const d = ctx.getImageData(0, 0, c.width, c.height).data;
+  let sum = 0;
+  for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+  return { w: img.naturalWidth, h: img.naturalHeight, avg: sum / (d.length / 4) / 3, len: shots[0].src.length };
+});
+console.log(out);
+await browser.close();

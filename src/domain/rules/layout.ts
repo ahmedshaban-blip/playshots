@@ -14,12 +14,18 @@ const LANDSCAPE_LOCKUP = 0.62;
 /** Share of the canvas width the phone may claim before the copy column starts. */
 const LANDSCAPE_COPY = 0.38;
 
+/** The headline's pixel size on this canvas. The store preview reads it too. */
+export function headlineSize(size: PlaySize, theme: StudioTheme): number {
+  const landscape = Boolean(size.landscape);
+  return Math.round(size.w * (landscape ? 0.058 : 0.064) * theme.headlineScale);
+}
+
 export function geometry(size: PlaySize, shot: Shot, theme: StudioTheme, rtlIn?: boolean): Geometry {
   const { w, h } = size;
   const landscape = Boolean(size.landscape);
   const rtlFlag = rtlIn ?? isArabic(shot.caption);
   const padX = Math.round(w * (landscape ? 0.06 : 0.075));
-  const headline = Math.round(w * (landscape ? 0.058 : 0.064) * theme.headlineScale);
+  const headline = headlineSize(size, theme);
 
   if (landscape) {
     // A banner is wide, so the phone stands beside the copy instead of above it.
