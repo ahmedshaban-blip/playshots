@@ -1,4 +1,5 @@
 import type { Palette } from '../palette.ts';
+import { ellipsize, sizeToFit } from '../../domain/rules/copy-layout.ts';
 
 /**
  * Corner lockup: icon tile, app name under it, tagline below. Sizes are
@@ -8,6 +9,8 @@ import type { Palette } from '../palette.ts';
 export interface BrandOpts {
   padX: number;
   canvasW: number;
+  /** the column the lockup owns: the name and tagline are shrunk to fit it */
+  maxWidth: number;
   name: string;
   tagline: string;
   icon: HTMLImageElement | null;
@@ -17,7 +20,15 @@ export interface BrandOpts {
   rtl: boolean;
 }
 
-export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): void {
+/** The ink box the lockup actually covers, so the caller can reserve the rest. */
+export interface BrandBox {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): BrandBox {
   const side = Math.round(o.canvasW * 0.1444);
   const x = o.rtl ? o.canvasW - o.padX - side : o.padX;
   const y = o.padX;
@@ -52,28 +63,69 @@ export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): void {
   }
   ctx.restore();
 
-  // Latin name: one weight up from the body, tracked to the reference ratio.
-  const nameSize = Math.round(o.canvasW * 0.0611);
-  const baseline = y + side + Math.round(o.canvasW * 0.0472);
+  // Latin name: one weight up from the body, tracked to the reference ratio. The
+  // lockup owns a column, so the name shrinks (then truncates) rather than running
+  // into the headline's column.
+  const tracking = Math.round(o.canvasW * 0.0012);
+  const baseName = Math.round(o.canvasW * 0.0611);
+  const name = o.name.trim() || 'App name';
+  const nameFont = (size: number) => `800 ${size}px "${o.latinFont}", system-ui, sans-serif`;
   ctx.save();
+  ctx.font = nameFont(baseName);
+  const trackedWidth = (size: number, text: string) => {
+    ctx.font = nameFont(size);
+    return ctx.measureText(text).width + tracking * text.length;
+  };
+  const nameSize = sizeToFit(baseName, o.maxWidth, Math.round(o.canvasW * 0.042), (size) =>
+    trackedWidth(size, name),
+  );
+  const nameText = ellipsize(name, o.maxWidth, (text) => trackedWidth(nameSize, text));
+  const baseline = y + side + Math.round(o.canvasW * 0.0472);
   ctx.fillStyle = ink;
-  ctx.font = `800 ${nameSize}px "${o.latinFont}", system-ui, sans-serif`;
+  ctx.font = nameFont(nameSize);
   ctx.textAlign = o.rtl ? 'right' : 'left';
   ctx.textBaseline = 'alphabetic';
   const nameX = o.rtl ? o.canvasW - o.padX : o.padX;
-  withTracking(ctx, Math.round(o.canvasW * 0.0012), () => ctx.fillText(o.name || 'App name', nameX, baseline));
+  const nameWidth = trackedWidth(nameSize, nameText);
+  withTracking(ctx, tracking, () => ctx.fillText(nameText, nameX, baseline));
   ctx.restore();
 
-  if (!o.tagline.trim()) return;
-  const tagSize = Math.round(o.canvasW * 0.0315);
+  const box: BrandBox = {
+    left: o.rtl ? o.canvasW - o.padX - nameWidth : o.padX,
+    top: y,
+    right: o.rtl ? o.canvasW - o.padX : o.padX + nameWidth,
+    bottom: baseline,
+  };
+  if (!o.tagline.trim()) return box;
+
+  const baseTag = Math.round(o.canvasW * 0.0315);
+  const tagFont = (size: number) => `600 ${size}px "${o.arabicFont}", system-ui, sans-serif`;
   ctx.save();
+  ctx.font = tagFont(baseTag);
+  const tagSize = sizeToFit(baseTag, o.maxWidth, Math.round(o.canvasW * 0.022), (size) => {
+    ctx.font = tagFont(size);
+    return ctx.measureText(o.tagline.trim()).width;
+  });
+  ctx.font = tagFont(tagSize);
+  const tagText = ellipsize(o.tagline.trim(), o.maxWidth, (text) => {
+    ctx.font = tagFont(tagSize);
+    return ctx.measureText(text).width;
+  });
+  const tagWidth = ctx.measureText(tagText).width;
+  const tagTop = baseline + Math.round(o.canvasW * 0.0204);
   ctx.fillStyle = '#475467';
-  ctx.font = `600 ${tagSize}px "${o.arabicFont}", system-ui, sans-serif`;
   ctx.textAlign = o.rtl ? 'right' : 'left';
   ctx.direction = o.rtl ? 'rtl' : 'ltr';
   ctx.textBaseline = 'top';
-  ctx.fillText(o.tagline.trim(), o.rtl ? o.canvasW - o.padX : o.padX, baseline + Math.round(o.canvasW * 0.0204));
+  ctx.fillText(tagText, o.rtl ? o.canvasW - o.padX : o.padX, tagTop);
   ctx.restore();
+
+  return {
+    left: Math.min(box.left, o.rtl ? o.canvasW - o.padX - tagWidth : o.padX),
+    top: box.top,
+    right: Math.max(box.right, o.rtl ? o.canvasW - o.padX : o.padX + tagWidth),
+    bottom: tagTop + tagSize,
+  };
 }
 
 /** Letter spacing through the canvas when it exists, else glyph by glyph. */

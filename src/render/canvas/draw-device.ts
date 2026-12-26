@@ -1,11 +1,13 @@
 import type { Palette } from '../palette.ts';
-import { tiltedQuad } from './homography.ts';
+import { deviceQuad } from './homography.ts';
 import { warpPlate } from './warp.ts';
 import { roundRect } from './draw-brand.ts';
 import { paintHomeBar, paintStatusBar } from './draw-status-bar.ts';
 import { fitScreen, type Chrome } from '../../domain/rules/screen-fit.ts';
+import { glassGeometry } from '../../domain/rules/screen-gap.ts';
 import { baseGradient, bounce, highlight, lightRig, occlusion, type Box } from './shading.ts';
 import type { CaptureProfile } from './capture-profile.ts';
+import { paintCylinder } from './showcase.ts';
 
 export interface DeviceOpts {
   cx: number;
@@ -23,6 +25,8 @@ export interface DeviceOpts {
   tiltY: number;
   screenInset: number;
   cutout: 'island' | 'hole' | 'none';
+  yaw: number;
+  showcase: boolean;
   screenAspect: number;
   cutoutSpan: [number, number];
   cutoutBottom: number;
@@ -39,7 +43,12 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
   const w = o.width;
   const h = w * o.aspect;
 
-  if (o.podium) paintPodiumBack(ctx, o, w, h);
+  const baseQuad = deviceQuad(o.cx, o.cy, w, h, o.yaw, o.tiltZ);
+  const baseCx = (baseQuad[3].x + baseQuad[2].x) / 2;
+  const baseCy = (baseQuad[3].y + baseQuad[2].y) / 2;
+
+  if (o.podium && !o.showcase) paintPodiumBack(ctx, o, w, h);
+  if (o.podium && o.showcase) paintCylinder(ctx, cylinderFor(o, w, h, baseCx, baseCy), 'back');
 
   const plate = document.createElement('canvas');
   plate.width = Math.round(w * 1.6);
@@ -48,83 +57,82 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
   if (!pctx) return;
   pctx.scale(1.6, 1.6);
 
-  const inset = w * o.insetRatio;
-  const radius = w * o.radiusRatio;
-  const iw = w - inset * 2;
-  const ih = h - inset * 2;
+  const { glass, inner } = glassGeometry(w, h, o.insetRatio, o.radiusRatio, o.screenInset);
 
+  // The display's own black margin: the glass opening, plus a hairline under the
+  // bezel so no background can show through the asset's antialiased opening.
+  const bleed = o.frame?.naturalWidth ? Math.max(1, w * 0.003) : 0;
   pctx.save();
-  roundRect(pctx, inset, inset, iw, ih, radius);
+  glassPath(pctx, {
+    x: glass.x - bleed,
+    y: glass.y - bleed,
+    w: glass.w + bleed * 2,
+    h: glass.h + bleed * 2,
+    r: glass.r + bleed,
+  });
   pctx.clip();
   pctx.fillStyle = '#04060a';
   pctx.fillRect(0, 0, w, h);
+  pctx.restore();
 
-  // Compose the screen as [band][capture][band]: the capture is translated and
-  // uniformly scaled, never cropped except through rows it leaves empty.
+  // Compose the screen as [band][capture][band] inside the gap: the capture is
+  // translated and uniformly scaled, never cropped except through rows it leaves
+  // empty. The fit is measured against the inner rect, so the gap can never eat
+  // into the capture.
   const fit = fitScreen(o.profile, {
-    screenAspect: o.screenAspect,
+    screenAspect: inner.h / inner.w,
     cutoutBottom: o.cutoutBottom,
     homeBottom: o.homeBottom,
   }, o.chrome);
-  const bandH = ih * fit.bandTop;
-  const margin = iw * Math.min(0.04, Math.max(0, o.screenInset));
-
-  pctx.save();
-  roundRect(pctx, inset, inset, iw, ih, radius);
-  pctx.clip();
-  pctx.fillStyle = '#04060a';
-  pctx.fillRect(0, 0, w, h);
-
-  const gw = iw - margin * 2;
-  const gh = ih - margin * 2;
-  const gx = inset + margin;
-  const gy = inset + margin;
+  const bandH = inner.h * fit.bandTop;
 
   if (o.screen && o.screen.naturalWidth) {
-    const drawW = gw * fit.scale;
-    const drawH = gw * o.profile.aspect * fit.scale;
-    const dx = gx + gw * fit.gutter;
-    const dy = gy + bandH;
+    const drawW = inner.w * fit.scale;
+    const drawH = inner.w * o.profile.aspect * fit.scale;
+    const dx = inner.x + inner.w * fit.gutter;
+    const dy = inner.y + bandH;
 
     pctx.save();
-    roundRect(pctx, inset, inset, iw, ih, radius);
+    glassPath(pctx, inner);
     pctx.clip();
 
     // band and gutters come from the capture's own edge strip, never a colour
-    if (bandH > 0) fillFromStrip(pctx, o.screen, gx, gy, gw, bandH, 'top');
+    if (bandH > 0) fillFromStrip(pctx, o.screen, inner.x, inner.y, inner.w, bandH, 'top');
     if (fit.gutter > 0) {
-      fillFromStrip(pctx, o.screen, gx, dy, gw * fit.gutter, drawH, 'left');
-      fillFromStrip(pctx, o.screen, dx + drawW, dy, gw * fit.gutter, drawH, 'right');
+      fillFromStrip(pctx, o.screen, inner.x, dy, inner.w * fit.gutter, drawH, 'left');
+      fillFromStrip(pctx, o.screen, dx + drawW, dy, inner.w * fit.gutter, drawH, 'right');
     }
 
     pctx.drawImage(o.screen, dx, dy, drawW, drawH);
     if (fit.gutterBottom > 0) {
-      fillFromStrip(pctx, o.screen, gx, dy + drawH, gw, ih * fit.gutterBottom + inset, 'bottom');
+      fillFromStrip(pctx, o.screen, inner.x, dy + drawH, inner.w, inner.y + inner.h - (dy + drawH), 'bottom');
     }
-    pctx.restore();
 
     if (fit.drawBar) {
       paintStatusBar(pctx, {
-        x: gx,
-        y: gy,
-        w: gw,
+        x: inner.x,
+        y: inner.y,
+        w: inner.w,
         h: bandH,
         ink: '#ffffff',
         font: 'system-ui, -apple-system, sans-serif',
       });
     }
     if (fit.drawHome) {
-      paintHomeBar(pctx, gx, gy + gh - gh * o.homeBottom, gw, '#ffffff');
+      paintHomeBar(pctx, inner.x, inner.y + inner.h - inner.h * o.homeBottom, inner.w, '#ffffff');
     }
+    pctx.restore();
   }
-  pctx.restore();
 
+  // The frame asset owns the body: bezel, outer silhouette and buttons. It must be
+  // drawn outside the glass clip, or the whole body is clipped away and the device
+  // reads as a black rectangle with the capture's own corners.
   if (o.frame && o.frame.naturalWidth) {
     pctx.drawImage(o.frame, 0, 0, w, h);
   } else {
     pctx.strokeStyle = 'rgba(255,255,255,0.18)';
     pctx.lineWidth = Math.max(2, w * 0.006);
-    roundRect(pctx, 1, 1, w - 2, h - 2, radius);
+    roundRect(pctx, 1, 1, w - 2, h - 2, glass.r);
     pctx.stroke();
   }
 
@@ -139,10 +147,21 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
     ctx.filter = 'none';
   }
 
-  const quad = tiltedQuad(o.cx, o.cy, w, h, o.tiltZ);
+  const quad = deviceQuad(o.cx, o.cy, w, h, o.yaw, o.tiltZ);
   warpPlate(ctx, plate, quad);
 
-  if (o.podium) paintPodiumFront(ctx, o, w, h);
+  if (o.podium && !o.showcase) paintPodiumFront(ctx, o, w, h);
+  if (o.podium && o.showcase) paintCylinder(ctx, cylinderFor(o, w, h, baseCx, baseCy), 'front');
+}
+
+/**
+ * Circular corner arcs, not the quadratic ones in draw-brand: the gap only stays
+ * even through the corners when both rects are offset curves of the same arc, and
+ * a quadratic corner offset by m does not give a quadratic of radius r - m.
+ */
+function glassPath(ctx: CanvasRenderingContext2D, r: { x: number; y: number; w: number; h: number; r: number }): void {
+  ctx.beginPath();
+  ctx.roundRect(r.x, r.y, r.w, r.h, Math.max(0, Math.min(r.r, Math.min(r.w, r.h) / 2)));
 }
 
 /** Fills a reserved rect from the capture's own edge strip: same pixels, stretched. */
@@ -173,6 +192,18 @@ function fillFromStrip(
     ctx.drawImage(img, sx, 0, column, sh, x, y, w, h);
   }
   ctx.restore();
+}
+
+function cylinderFor(o: DeviceOpts, w: number, h: number, baseCx: number, baseCy: number) {
+  const rx = w * 0.62;
+  const ry = w * 0.105;
+  const depth = w * 0.2;
+  // The cap's front rim sits just below the projected base: the phone stands on
+  // the surface and the rim never crosses the capture. Occluding the screen is
+  // never acceptable, so the rim is kept clear by a small margin.
+  const capY = baseCy - ry * 0.1;
+  void h;
+  return { cx: baseCx, capY, rx, ry, depth, palette: o.palette };
 }
 
 function podiumGeometry(o: DeviceOpts, w: number, h: number) {

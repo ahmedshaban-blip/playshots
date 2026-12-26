@@ -1,5 +1,6 @@
 /** Line icons for the pill slots, drawn as vectors so they stay crisp at any size. */
 export const GLYPHS = ['app', 'image', 'refresh', 'calendar', 'bell', 'star', 'lock', 'bolt', 'check'] as const;
+export const CHIP_GLYPHS = ['mail', 'clock', 'link', 'plus'] as const;
 export type GlyphName = (typeof GLYPHS)[number];
 
 export function paintGlyph(
@@ -20,6 +21,36 @@ export function paintGlyph(
   ctx.lineJoin = 'round';
   ctx.beginPath();
   switch (name) {
+    case 'mail':
+      ctx.rect(cx - r * 0.78, cy - r * 0.52, r * 1.56, r * 1.08);
+      ctx.moveTo(cx - r * 0.78, cy - r * 0.52);
+      ctx.lineTo(cx, cy + r * 0.12);
+      ctx.lineTo(cx + r * 0.78, cy - r * 0.52);
+      ctx.stroke();
+      break;
+    case 'clock':
+      ctx.arc(cx, cy, r * 0.76, 0, Math.PI * 2);
+      ctx.moveTo(cx, cy - r * 0.42);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx + r * 0.34, cy + r * 0.18);
+      ctx.stroke();
+      break;
+    case 'link':
+      ctx.moveTo(cx - r * 0.1, cy + r * 0.1);
+      ctx.lineTo(cx + r * 0.42, cy - r * 0.42);
+      ctx.moveTo(cx - r * 0.62, cy - r * 0.18);
+      ctx.arc(cx - r * 0.34, cy - r * 0.46, r * 0.36, Math.PI * 0.75, Math.PI * 1.75);
+      ctx.moveTo(cx + r * 0.34, cy + r * 0.46);
+      ctx.arc(cx + r * 0.34, cy + r * 0.46, r * 0.36, Math.PI * 1.75, Math.PI * 0.75);
+      ctx.stroke();
+      break;
+    case 'plus':
+      ctx.moveTo(cx, cy - r * 0.66);
+      ctx.lineTo(cx, cy + r * 0.66);
+      ctx.moveTo(cx - r * 0.66, cy);
+      ctx.lineTo(cx + r * 0.66, cy);
+      ctx.stroke();
+      break;
     case 'image':
       ctx.rect(cx - r * 0.78, cy - r * 0.68, r * 1.56, r * 1.36);
       ctx.moveTo(cx - r * 0.7, cy + r * 0.45);

@@ -97,6 +97,36 @@ export function drawWarped(ctx: CanvasRenderingContext2D, img: CanvasImageSource
   ctx.restore();
 }
 
+/**
+ * Quad for a device turned by `yaw` around the vertical axis and `roll` in the
+ * picture plane, then divided by perspective. The four corners are a real
+ * homography, so the frame's side edge and corner radii follow the projection.
+ */
+export function deviceQuad(
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  yawDeg: number,
+  rollDeg: number,
+): Quad {
+  const yaw = (yawDeg * Math.PI) / 180;
+  const roll = (rollDeg * Math.PI) / 180;
+  const dist = w * 2.4;
+  const project = (x: number, y: number): Pt => {
+    const X = x * Math.cos(yaw);
+    const Z = x * Math.sin(yaw);
+    const k = dist / (dist + Z);
+    const sx = X * k;
+    const sy = y * k;
+    return {
+      x: cx + sx * Math.cos(roll) - sy * Math.sin(roll),
+      y: cy + sx * Math.sin(roll) + sy * Math.cos(roll),
+    };
+  };
+  return [project(-w / 2, -h / 2), project(w / 2, -h / 2), project(w / 2, h / 2), project(-w / 2, h / 2)];
+}
+
 /** Quad for a phone tilted around the vertical axis, in canvas space. */
 export function tiltedQuad(cx: number, cy: number, w: number, h: number, tiltDeg: number): Quad {
   const t = (tiltDeg * Math.PI) / 180;

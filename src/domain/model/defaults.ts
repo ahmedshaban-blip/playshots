@@ -18,6 +18,7 @@ export const PRESETS: Preset[] = [
   { id: 'mint', bg1: '#05201a', bg2: '#065f46', accent: '#a7f3d0', textColor: '#ecfdf5', labelAr: 'نعناع', labelEn: 'Mint' },
   { id: 'graphite', bg1: '#0b0f14', bg2: '#26323d', accent: '#f07156', textColor: '#f8fafc', labelAr: 'جرافيت', labelEn: 'Graphite' },
   { id: 'rose', bg1: '#2b0716', bg2: '#831843', accent: '#fbcfe8', textColor: '#fff1f2', labelAr: 'وردي', labelEn: 'Rose' },
+  { id: 'showcase', bg1: '#f7fffc', bg2: '#d9f5ec', accent: '#0f9c85', textColor: '#0f172a', labelAr: 'استعراض', labelEn: 'Showcase' },
   { id: 'sand', bg1: '#1c1410', bg2: '#7c5c34', accent: '#ffd8a8', textColor: '#fffbeb', labelAr: 'رملي', labelEn: 'Sand' },
 ];
 
