@@ -1,7 +1,7 @@
 import type { Palette } from '../palette.ts';
 import { drawWarped, tiltedQuad } from './homography.ts';
 import { roundRect } from './draw-brand.ts';
-import { inkForPixels, paintHomeBar, paintStatusBar } from './draw-status-bar.ts';
+import { paintHomeBar, paintStatusBar } from './draw-status-bar.ts';
 
 export interface DeviceOpts {
   cx: number;
@@ -18,8 +18,8 @@ export interface DeviceOpts {
   shadow: boolean;
 }
 
-const FRAME_ASPECT = 2600 / 1240;
-const INSET = 44 / 1240;
+const FRAME_ASPECT = 2680 / 1240;
+const INSET = 36 / 1240;
 
 /** Screenshot + device frame composited into one plate, then warped in 3D. */
 export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void {
@@ -36,7 +36,7 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
   pctx.scale(1.6, 1.6);
 
   const inset = w * INSET;
-  const radius = w * (120 / 1240);
+  const radius = w * (108 / 1240);
   const iw = w - inset * 2;
   const ih = h - inset * 2;
 
@@ -46,34 +46,48 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
   pctx.fillStyle = '#04060a';
   pctx.fillRect(0, 0, w, h);
 
-  // The screenshot sits inside the glass by a margin, so it reads as a screen
-  // with a bezel rather than a picture pasted edge to edge.
+  // The screenshot sits inside the glass by a margin, and inside a safe area:
+  // the status bar and the home indicator each get their own empty band, so no
+  // part of the app's own interface is ever covered by them.
   const margin = iw * Math.min(0.04, Math.max(0, o.screenInset));
   if (o.screen && o.screen.naturalWidth && iw - margin * 2 > 8 && ih - margin * 2 > 8) {
     const sw = o.screen.naturalWidth;
     const sh = o.screen.naturalHeight;
     const gw = iw - margin * 2;
     const gh = ih - margin * 2;
-    const scale = Math.max(gw / sw, gh / sh);
-    const inner = Math.max(4, radius - margin * 0.6);
-    pctx.save();
-    roundRect(pctx, inset + margin, inset + margin, gw, gh, inner);
-    pctx.clip();
-    pctx.drawImage(o.screen, inset + margin + (gw - sw * scale) / 2, inset + margin, sw * scale, sh * scale);
-    pctx.restore();
-    pctx.strokeStyle = 'rgba(0,0,0,0.32)';
-    pctx.lineWidth = Math.max(1, w * 0.0022);
-    roundRect(pctx, inset + margin, inset + margin, gw, gh, inner);
-    pctx.stroke();
-
-    // status bar + home indicator ride on the screenshot, coloured from the pixels under them
     const gx = inset + margin;
     const gy = inset + margin;
-    const strip = pctx.getImageData(gx * 1.6, gy * 1.6, gw * 1.6, Math.min(gh, w * 0.14) * 1.6);
-    const ink = inkForPixels(strip.data);
+    const topBand = o.statusBar ? gh * 0.075 : 0;
+    const bottomBand = o.statusBar ? gh * 0.045 : 0;
+    const contentH = Math.max(8, gh - topBand - bottomBand);
+    const inner = Math.max(4, radius - margin * 0.6);
+
+    pctx.save();
+    roundRect(pctx, gx, gy, gw, gh, inner);
+    pctx.clip();
+
+    // Cover the content area, anchored to the top of the app screen.
+    const scale = Math.max(gw / sw, contentH / sh);
+    pctx.drawImage(o.screen, gx + (gw - sw * scale) / 2, gy + topBand, sw * scale, sh * scale);
+
+    // The bands continue the app's own edge colour rather than cutting it off.
+    const topColour = edgeColour(pctx, gx, gy + topBand, gw);
+    const bottomColour = edgeColour(pctx, gx, gy + topBand + contentH - 2, gw);
+    pctx.fillStyle = topColour.css;
+    pctx.fillRect(gx, gy, gw, topBand + 1);
+    pctx.fillStyle = bottomColour.css;
+    pctx.fillRect(gx, gy + topBand + contentH - 1, gw, bottomBand + 2);
+    pctx.restore();
+
     if (o.statusBar) {
-      paintStatusBar(pctx, { x: gx, y: gy, w: gw, ink, font: 'system-ui, -apple-system, sans-serif' });
-      paintHomeBar(pctx, gx, gy + gh - w * 0.055, gw, ink);
+      paintStatusBar(pctx, {
+        x: gx,
+        y: gy,
+        w: gw,
+        ink: topColour.dark ? '#ffffff' : '#0b1220',
+        font: 'system-ui, -apple-system, sans-serif',
+      });
+      paintHomeBar(pctx, gx, gy + gh - bottomBand * 0.72, gw, bottomColour.dark ? '#ffffff' : '#0b1220');
     }
   }
   pctx.restore();
@@ -152,6 +166,35 @@ function paintPodium(ctx: CanvasRenderingContext2D, o: DeviceOpts, w: number, h:
   ctx.ellipse(o.cx, capY + ry * 0.06, w * 0.36, ry * 0.62, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+}
+
+
+/** Average colour of one row of the composited screen, for the safe-area bands. */
+function edgeColour(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+): { css: string; dark: boolean } {
+  try {
+    const data = ctx.getImageData(Math.round(x * 1.6), Math.round(y * 1.6), Math.max(1, Math.round(w * 1.6)), 2).data;
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    let n = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      r += data[i];
+      g += data[i + 1];
+      b += data[i + 2];
+      n++;
+    }
+    if (!n) return { css: '#04060a', dark: true };
+    const avg = [r / n, g / n, b / n].map((v) => Math.round(v));
+    const lum = (0.2126 * avg[0] + 0.7152 * avg[1] + 0.0722 * avg[2]) / 255;
+    return { css: `rgb(${avg[0]},${avg[1]},${avg[2]})`, dark: lum < 0.5 };
+  } catch {
+    return { css: '#04060a', dark: true };
+  }
 }
 
 /** Blends two CSS colours through a throwaway context so hsl() and hex both work. */
