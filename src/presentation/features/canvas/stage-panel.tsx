@@ -1,3 +1,4 @@
+import { copyLangOf } from '../../../domain/rules/copy-lang.ts';
 import { useEffect, useState } from 'react';
 import type { Studio } from '../../state/use-studio.ts';
 import { sizeByKey } from '../../../domain/model/sizes.ts';
@@ -7,6 +8,7 @@ import { useStageView } from './use-stage-view.ts';
 import { usePalette } from '../../state/use-palette.ts';
 import { DEVICE_FRAMES, frameForShot } from '../../../render/canvas/frames.ts';
 import { brandTheme } from '../../../domain/rules/brand.ts';
+import { useI18n } from '../../../i18n/use-i18n.ts';
 import { CanvasStage } from './canvas-stage.tsx';
 import { StageToolbar } from './stage-toolbar.tsx';
 import type { SizeKey } from '../../../domain/model/types.ts';
@@ -16,6 +18,7 @@ export function StagePanel({
 }: {
   studio: Studio;
 }) {
+  const { lang } = useI18n();
   const size = sizeByKey(studio.sizeKey);
   const active = studio.active;
   const theme = brandTheme(studio.theme, studio.settings);
@@ -40,7 +43,7 @@ export function StagePanel({
           frame: imgs.frame,
           device,
           palette,
-                  rtl: studio.settings.copyLang !== 'en',
+                  rtl: copyLangOf(studio.settings.copyLang, lang) !== 'en',
         }
       : null;
   };

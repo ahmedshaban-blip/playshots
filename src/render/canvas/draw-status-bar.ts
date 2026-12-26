@@ -101,10 +101,14 @@ export function paintStatusBar(ctx: CanvasRenderingContext2D, o: StatusBarOpts):
   const padLeft = o.w * 0.095;
   const padRight = o.w * 0.1;
   // 17 pt is the iOS spec, but he judged it a touch large and a touch bold at
-  // export size, so the time is 6% smaller at the same weight (his pick of three
-  // rendered variants). The meridiem stays at 0.62 of the time size.
-  const size = (o.h ? Math.min(o.w * 0.0436, o.h * 0.46) : o.w * 0.0436) * 0.94;
-  const midY = o.y + (o.h ? o.h * 0.5 : o.w * 0.052);
+  // export size. Two nudges on top of his pick of the three variants: 0.94 for
+  // the variant he chose, then 0.94 again for the second, smaller nudge - 0.8836
+  // of the spec in total (about 15 pt). The meridiem stays at 0.62 of the time.
+  const size = (o.h ? Math.min(o.w * 0.0436, o.h * 0.46) : o.w * 0.0436) * 0.8836;
+  // The whole row sits 6% of the band height lower than centred (about 2.8 pt on
+  // a 47 pt bar): he asked for the clock to come down a little. The clock and the
+  // icon cluster move together, so the row stays on one baseline.
+  const midY = o.y + (o.h ? o.h * 0.56 : o.w * 0.052);
   ctx.save();
   ctx.fillStyle = o.ink;
   ctx.strokeStyle = o.ink;

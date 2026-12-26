@@ -1,3 +1,5 @@
+import { copyLangOf } from '../../domain/rules/copy-lang.ts';
+import { useI18n } from '../../i18n/use-i18n.ts';
 import { useCallback, useState } from 'react';
 import type { Settings, Shot } from '../../domain/model/types.ts';
 import { suggestText } from '../../data/text/suggest.ts';
@@ -18,6 +20,7 @@ export interface SuggestApi {
 
 /** One call returns headline, accent word and badge; each lands in its own field. */
 export function useSuggest({ shots, settings, updateShot, pushLog, notify }: Deps): SuggestApi {
+  const { lang: uiLang } = useI18n();
   const [suggesting, setSuggesting] = useState<string | null>(null);
 
   const suggestOne = useCallback(
@@ -34,7 +37,7 @@ export function useSuggest({ shots, settings, updateShot, pushLog, notify }: Dep
             caption: shot.caption,
             accent: shot.accent,
             badge: shot.badge,
-            lang: settings.copyLang,
+            lang: copyLangOf(settings.copyLang, uiLang),
             usedBadges: usedBadges.filter((b) => b && b !== shot.badge),
           },
         });

@@ -75,8 +75,11 @@ export interface Settings {
   tagline: string;
   icon: string;
   textModel: string;
-  /** Language the generated copy must be written in, and the layout direction it implies. */
-  copyLang: Lang;
+  /**
+   * Language the generated copy must be written in, and the layout direction it
+   * implies. Empty means unset: it follows the interface language until he picks.
+   */
+  copyLang: Lang | '';
 }
 
 /** Where the app lockup (icon, name, tagline) is drawn, and the column it owns. */

@@ -1,3 +1,4 @@
+import { copyLangOf } from '../../../domain/rules/copy-lang.ts';
 import { hasKey } from '../../../data/storage/settings.ts';
 import { useI18n } from '../../../i18n/use-i18n.ts';
 import type { Studio } from '../../state/use-studio.ts';
@@ -5,7 +6,7 @@ import { Button } from '../../ui/button.tsx';
 import { Field, Toggle } from '../../ui/field.tsx';
 
 export function GeneratePane({ studio, onOpenSettings }: { studio: Studio; onOpenSettings: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const keyed = hasKey(studio.settings);
 
   return (
@@ -33,7 +34,7 @@ export function GeneratePane({ studio, onOpenSettings }: { studio: Studio; onOpe
       <Field label={t('copyLang')} value={t('copyLangHint')}>
         <select
           className="select"
-          value={studio.settings.copyLang}
+          value={copyLangOf(studio.settings.copyLang, lang)}
           onChange={(e) => studio.patchSettings({ copyLang: e.target.value === 'en' ? 'en' : 'ar' })}
         >
           <option value="ar">عربي — Arabic</option>
