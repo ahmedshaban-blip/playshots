@@ -3,7 +3,7 @@
 Google Play screenshot studio — Quvlox Studio identity. Upload your app screens, write a headline per shot,
 pick a style, generate a background with an image model using your own API key, and export every Play size.
 
-Live: https://playshots.pages.dev (Cloudflare Pages)
+Live: https://ahmedshaban-blip.github.io/playshots/
 
 ## What it does
 
@@ -74,7 +74,12 @@ npm test           # node --test on the pure rules
 
 ## Deploy
 
-Cloudflare Pages, build command `npm run build`, output directory `dist`, framework preset Vite.
+Pushing to `main` runs `.github/workflows/deploy.yml`: it installs, runs the tests, builds, and publishes `dist/`
+to GitHub Pages. No secrets are needed.
+
+To move it to Cloudflare Pages instead: Workers & Pages → Create → Pages → Connect to Git → pick this repo,
+framework preset Vite, build command `npm run build`, output directory `dist`.
+
 `worker/` is optional and only needed for OpenAI; deploy it with `npx wrangler deploy` inside `worker/`.
 
 ## Keyboard and pointer
