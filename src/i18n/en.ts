@@ -169,6 +169,8 @@ export const EN: Record<string, string> = {
     tbType: "Type on the text",
     tbMax: "Max size",
     tbWiden: "Widen column",
+    tbShorten: "Shorten the copy",
+    tbShortenWhy: "Even at the full canvas width this copy cannot reach a readable size - shorten it",
     tbWidenWhy: "The column is too narrow for a readable size - widen it",
     tbMaxWhy: "The size is capped: the copy already fills its column",
     tbDone: "Done",

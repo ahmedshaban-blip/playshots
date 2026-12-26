@@ -170,6 +170,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     maxFit: layout.maxFit,
     floor: layout.floor,
     needsWider: layout.needsWider,
+    cannotFit: layout.cannotFit,
     widenTo: layout.widenTo,
     column: { left: columnLeft, width: columnWidth, share, baseWidth: column.width, maxShare, safeRight: geo.w - geo.padX },
     frame: { top: frameTop, height: frameH, width: frameW, gap: frameGap, brandBottom: Math.round(brandBox.bottom) },

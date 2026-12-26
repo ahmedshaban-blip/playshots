@@ -99,9 +99,17 @@ export function TextToolbar({ studio, stage, size }: { studio: Studio; stage: St
       </button>
       <span className="tb-size" dir="ltr">{px}</span>
       {layout.needsWider ? (
-        <button type="button" className="tb-widen" title={t('tbWidenWhy')} onClick={widen}>
-          {t('tbWiden')}
-        </button>
+        layout.cannotFit ? (
+          // widening cannot reach the floor for this copy, so the honest advice is
+          // about the copy, not the column
+          <span className="tb-shorten" title={t('tbShortenWhy')}>
+            {t('tbShorten')}
+          </span>
+        ) : (
+          <button type="button" className="tb-widen" title={t('tbWidenWhy')} onClick={widen}>
+            {t('tbWiden')}
+          </button>
+        )
       ) : capped ? (
         <button type="button" className="tb-btn tb-max" disabled title={t('tbMaxWhy')}>
           MAX

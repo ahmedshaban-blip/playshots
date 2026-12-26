@@ -169,6 +169,8 @@ export const AR: Record<string, string> = {
     tbType: "اكتب على النص",
     tbMax: "أقصى حجم",
     tbWiden: "وسّع العمود",
+    tbShorten: "قصّر النص",
+    tbShortenWhy: "حتى بعرض الصورة كله النص مش هيوصل لحجم مقروء — قصّره",
     tbWidenWhy: "العمود أضيق من إن النص يتقرأ — دوس وسّع",
     tbMaxWhy: "الحجم واقف عند أقصى اللي بتسمحه المساحة",
     tbDone: "تم",

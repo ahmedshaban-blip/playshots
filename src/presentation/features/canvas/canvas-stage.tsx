@@ -19,6 +19,8 @@ export function CanvasStage({ studio, stage }: { studio: Studio; stage: StageApi
   const active = studio.active;
   const fieldRef = useRef<HTMLTextAreaElement | null>(null);
   const [caret, setCaret] = useState<Caret>({ start: 0, end: 0 });
+  // a drag that started inside the copy selects a range; it must not pan the stage
+  const selecting = useRef<{ anchor: number } | null>(null);
 
   const gestures = useStageGestures({
     size,
@@ -55,6 +57,8 @@ export function CanvasStage({ studio, stage }: { studio: Studio; stage: StageApi
       if (layout && inside(layout.box, point.x, point.y)) {
         const at = indexAt(layout, point.x, point.y);
         studio.setSelected('headline');
+        selecting.current = { anchor: at };
+        event.currentTarget.setPointerCapture(event.pointerId);
         const field = fieldRef.current;
         if (field) {
           field.focus({ preventScroll: true });
@@ -66,6 +70,39 @@ export function CanvasStage({ studio, stage }: { studio: Studio; stage: StageApi
       studio.setSelected(null);
     }
     gestures.onPointerDown(event);
+  };
+
+  // Dragging across the copy selects the range under the finger, from the same
+  // layout that drew it: no second measurement, no native text field in the way.
+  const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const drag = selecting.current;
+    const wrap = stage.wrapRef.current;
+    if (!drag || !wrap) {
+      gestures.onPointerMove(event);
+      return;
+    }
+    const layout = readHeadlineLayout();
+    if (!layout) return;
+    const rect = wrap.getBoundingClientRect();
+    const tr = stageTransform({ cw: wrap.clientWidth, ch: wrap.clientHeight, size, zoom: stage.view.zoom, panX: stage.view.panX, panY: stage.view.panY });
+    const point = pointToDesign(event.clientX - rect.left, event.clientY - rect.top, tr);
+    const at = indexAt(layout, point.x, point.y);
+    const field = fieldRef.current;
+    if (field) field.setSelectionRange(Math.min(drag.anchor, at), Math.max(drag.anchor, at));
+    setCaret({ start: drag.anchor, end: at });
+  };
+
+  const onPointerUp = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (selecting.current) {
+      selecting.current = null;
+      try {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      } catch {
+        // the pointer was already released by the browser
+      }
+      return;
+    }
+    gestures.onPointerUp(event);
   };
   const { onWheel } = gestures;
   useEffect(() => {
@@ -82,9 +119,9 @@ export function CanvasStage({ studio, stage }: { studio: Studio; stage: StageApi
         ref={stage.canvasRef}
         className="stage-canvas"
         onPointerDown={onPointerDown}
-        onPointerMove={gestures.onPointerMove}
-        onPointerUp={gestures.onPointerUp}
-        onPointerCancel={gestures.onPointerUp}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
       />
       {active ? <TextOverlay studio={studio} stage={stage} size={size} caret={caret} /> : null}
       {active ? (

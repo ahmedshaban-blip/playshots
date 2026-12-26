@@ -10,6 +10,7 @@ export interface CopyRecord {
   maxFit?: number;
   floor?: number;
   needsWider?: boolean;
+  cannotFit?: boolean;
   widenTo?: number;
   column?: { left: number; width: number; share: number; baseWidth: number; maxShare?: number; safeRight: number };
   runs?: string[];

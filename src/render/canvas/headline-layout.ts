@@ -40,6 +40,8 @@ export interface HeadlineLayout {
   widenTo: number;
   /** the narrowest column that still holds this copy at the floor, in design px */
   minWidth: number;
+  /** even the widest column cannot hold this copy at the floor: it has to be shorter */
+  cannotFit: boolean;
   runs: LayoutRun[];
   lineHeight: number;
   box: { left: number; top: number; right: number; bottom: number };
@@ -209,7 +211,10 @@ export function layoutHeadline(o: LayoutInput): HeadlineLayout {
   // the box is the column the copy owns, whichever way it reads
   const column = { left: o.left, right: o.left + o.width, top: o.top, bottom };
 
-  return { size, base: o.base, maxFit, floor, needsWider, widenTo, minWidth, runs: placed, lineHeight: lineHeight(size), box: column, rtl };
+  // widening is only the answer if a wider column can actually reach the floor
+  const cannotFit = needsWider && widenTo >= o.maxWidth - 1 && !fits(floor, o.maxWidth);
+
+  return { size, base: o.base, maxFit, floor, needsWider, widenTo, minWidth, cannotFit, runs: placed, lineHeight: lineHeight(size), box: column, rtl };
 }
 
 /** Where the caret sits for a caption index, in design px. */
