@@ -129,18 +129,25 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
     const drawW = inner.w * fit.scale;
     const drawH = inner.w * o.profile.aspect * (1 - fit.cropTop) * fit.scale;
     const dx = inner.x + inner.w * fit.gutter;
-    // The capture starts at the top of the glass, not below the chrome band: the
-    // band is the capture's own top rows, drawn at their true scale. A synthesised
-    // fill (a stretched, blurred copy of the top strip) can never equal the
-    // capture's own pixels, so it left a hairline seam at the band's bottom edge.
-    const dy = inner.y;
+    // Nothing moves: the band keeps its reserved height and the capture keeps its
+    // position below it. What changes is the fill (below).
+    const dy = inner.y + bandH;
     const sy = Math.round(o.screen.naturalHeight * fit.cropTop);
 
     pctx.save();
     glassPath(pctx, inner);
     pctx.clip();
 
-    // band and gutters come from the capture's own edge strip, never a colour
+    // The reserved band continues the capture's own row at the boundary - the
+    // first row we actually draw (sy) - stretched across the band: one row, exact
+    // pixels, no blur and no averaging. A blurred strip or a sampled colour can
+    // never equal that row, and on a gradient capture nothing else can either, so
+    // the boundary showed as a hairline at the sides of the notch.
+    if (bandH > 0) {
+      pctx.drawImage(o.screen, 0, sy, o.screen.naturalWidth, 1, inner.x, inner.y, inner.w, bandH);
+    }
+
+    // gutters come from the capture's own edge strip, never a colour
     if (fit.gutter > 0) {
       fillFromStrip(pctx, o.screen, inner.x, dy, inner.w * fit.gutter, drawH, 'left');
       fillFromStrip(pctx, o.screen, dx + drawW, dy, inner.w * fit.gutter, drawH, 'right');
