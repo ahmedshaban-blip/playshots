@@ -24,6 +24,12 @@ export interface ComposeArgs {
   palette: Palette;
   /** Layout direction follows the copy-language setting, not the detected script. */
   rtl?: boolean;
+  /**
+   * Set only by the stage while a gesture is moving the device: the plate and the
+   * warp are then reused across frames. Still renders, including every export,
+   * leave it unset and take the rebuild path.
+   */
+  interactive?: boolean;
 }
 
 export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
@@ -161,6 +167,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     palette,
     podium: true,
     shadow: theme.showShadow,
+    interactive: a.interactive,
   });
 
   if (showcase && !geo.landscape) {

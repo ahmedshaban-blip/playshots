@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { Studio } from '../../state/use-studio.ts';
 import { sizeByKey } from '../../../domain/model/sizes.ts';
 import { useI18n } from '../../../i18n/use-i18n.ts';
@@ -53,6 +54,14 @@ export function CanvasStage({ studio, stage }: { studio: Studio; stage: StageApi
     }
     gestures.onPointerDown(event);
   };
+  const { onWheel } = gestures;
+  useEffect(() => {
+    const canvas = stage.canvasRef.current;
+    if (!canvas) return;
+    const listener = (e: WheelEvent) => onWheel(e);
+    canvas.addEventListener('wheel', listener, { passive: false });
+    return () => canvas.removeEventListener('wheel', listener);
+  }, [onWheel, stage.canvasRef]);
 
   return (
     <div className="stage" ref={stage.wrapRef} data-drag={gestures.dragging} onDoubleClick={stage.reset}>
@@ -63,7 +72,6 @@ export function CanvasStage({ studio, stage }: { studio: Studio; stage: StageApi
         onPointerMove={gestures.onPointerMove}
         onPointerUp={gestures.onPointerUp}
         onPointerCancel={gestures.onPointerUp}
-        onWheel={gestures.onWheel}
       />
       {active ? <TextOverlay studio={studio} stage={stage} size={size} /> : null}
       {active ? <TextToolbar studio={studio} stage={stage} size={size} /> : null}

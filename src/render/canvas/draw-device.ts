@@ -1,6 +1,7 @@
 import type { Palette } from '../palette.ts';
-import { deviceQuad } from './homography.ts';
-import { warpPlate } from './warp.ts';
+import { deviceQuad, type Quad } from './homography.ts';
+import { warpLayer, warpPlate, type WarpedPlate } from './warp.ts';
+import { quadShift } from './quad-shift.ts';
 import { roundRect } from './draw-brand.ts';
 import { paintHomeBar, paintStatusBar } from './draw-status-bar.ts';
 import { navBarHeight, paintNavBar } from './draw-nav-bar.ts';
@@ -37,6 +38,12 @@ export interface DeviceOpts {
   palette: Palette;
   podium: boolean;
   shadow: boolean;
+  /**
+   * True while a gesture is moving the device: the plate and the warp are then
+   * reused across frames instead of rebuilt, which is the same pixels for a
+   * whole-pixel move. Off for every still render, including export.
+   */
+  interactive?: boolean;
 }
 
 const NAV_BLACK = '#000000';
@@ -84,6 +91,100 @@ function captureEndsInOwnBar(screen: HTMLImageElement): boolean {
   return uniform && dark && stands;
 }
 
+interface PlateEntry {
+  key: string;
+  canvas: HTMLCanvasElement;
+}
+
+/**
+ * The plate is a pure function of the capture, the frame asset and the fit, and
+ * it does not move when the phone does: the device's position lives in the quad,
+ * not in the plate. Rebuilding it per frame cost a 7.5 MB readback of a
+ * 933x2021 canvas plus the blurred strip fills, so the last one is kept and only
+ * rebuilt when one of its own inputs changes.
+ */
+let plateEntry: PlateEntry | null = null;
+let plateSerial = 0;
+
+const imageIds = new WeakMap<HTMLImageElement, number>();
+let nextImageId = 1;
+
+function imageId(img: HTMLImageElement | null): number {
+  if (!img) return 0;
+  const known = imageIds.get(img);
+  if (known) return known;
+  const id = nextImageId++;
+  imageIds.set(img, id);
+  return id;
+}
+
+let warpEntry: { serial: number; quad: Quad; warped: WarpedPlate } | null = null;
+
+/**
+ * Reuses the warped layer when the device has only moved by whole pixels; a
+ * whole-pixel move samples the same texels, so the layer is the same layer at a
+ * new origin. Anything else (a tilt, a scale, a new plate) rebuilds it.
+ */
+function paintWarp(ctx: CanvasRenderingContext2D, plate: HTMLCanvasElement, quad: Quad, serial: number): void {
+  const cached = warpEntry;
+  if (cached && cached.serial === serial) {
+    const shift = quadShift(cached.quad, quad);
+    if (shift) {
+      ctx.drawImage(cached.warped.layer, cached.warped.x0 + shift.dx, cached.warped.y0 + shift.dy);
+      return;
+    }
+  }
+  const warped = warpLayer(plate, quad);
+  if (!warped) return;
+  ctx.drawImage(warped.layer, warped.x0, warped.y0);
+  warpEntry = { serial, quad, warped };
+}
+
+/**
+ * Everything the plate is drawn from, as one comparable string. Anything in here
+ * changing means the plate has to be rebuilt; nothing else does.
+ */
+function plateKeyFor(
+  o: DeviceOpts,
+  w: number,
+  h: number,
+  fit: ReturnType<typeof fitScreen>,
+  bandH: number,
+): string {
+  const p = o.profile;
+  return [
+    w,
+    h,
+    o.insetRatio,
+    o.radiusRatio,
+    o.screenInset,
+    imageId(o.screen),
+    imageId(o.frame),
+    p.aspect,
+    p.contentTop,
+    p.contentTopInCutout,
+    p.contentBottom,
+    p.bottomFree,
+    p.photographic ? 1 : 0,
+    p.ownBar ? 1 : 0,
+    p.bandLuma,
+    p.bottomColor,
+    o.chrome,
+    o.cutout,
+    o.cutoutBottom,
+    o.homeBottom,
+    o.screenAspect,
+    fit.bandTop,
+    fit.cropTop,
+    fit.scale,
+    fit.gutter,
+    fit.gutterBottom,
+    fit.drawBar ? 1 : 0,
+    fit.drawHome ? 1 : 0,
+    bandH,
+  ].join('|');
+}
+
 /** Screenshot + device frame composited into one plate, then warped in 3D. */
 export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void {
   const w = o.width;
@@ -96,15 +197,80 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
   if (o.podium && !o.showcase) paintPodiumBack(ctx, o, w, h);
   if (o.podium && o.showcase) paintCylinder(ctx, cylinderFor(o, w, h, baseCx, baseCy), 'back');
 
-  const plate = document.createElement('canvas');
-  plate.width = Math.round(w * 1.6);
-  plate.height = Math.round(h * 1.6);
-  const pctx = plate.getContext('2d');
-  if (!pctx) return;
-  pctx.scale(1.6, 1.6);
-
   const { glass, inner } = glassGeometry(w, h, o.insetRatio, o.radiusRatio, o.screenInset);
 
+  // Compose the screen as [band][capture][band] inside the gap: the capture is
+  // translated and uniformly scaled, never cropped except through rows it leaves
+  // empty. The fit is measured against the inner rect, so the gap can never eat
+  // into the capture.
+  const fit = fitScreen(o.profile, {
+    screenAspect: inner.h / inner.w,
+    cutoutBottom: o.cutoutBottom,
+    homeBottom: o.homeBottom,
+  }, o.chrome);
+  const bandH = inner.h * fit.bandTop;
+
+  const key = plateKeyFor(o, w, h, fit, bandH);
+  let plate: HTMLCanvasElement;
+  if (plateEntry && plateEntry.key === key) {
+    plate = plateEntry.canvas;
+  } else {
+    plate = document.createElement('canvas');
+    plate.width = Math.round(w * 1.6);
+    plate.height = Math.round(h * 1.6);
+    const pctx = plate.getContext('2d');
+    if (!pctx) return;
+    pctx.scale(1.6, 1.6);
+    paintPlate(pctx, o, w, h, glass, inner, fit, bandH);
+    plateSerial++;
+    plateEntry = { key, canvas: plate };
+  }
+
+  if (o.shadow) {
+    ctx.save();
+    ctx.filter = `blur(${Math.round(w * 0.06)}px)`;
+    ctx.fillStyle = 'rgba(15,23,42,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(o.cx, o.cy + h * 0.46, w * 0.42, h * 0.028, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.filter = 'none';
+  }
+
+  const quad = deviceQuad(o.cx, o.cy, w, h, o.yaw, o.tiltZ);
+  // Turning the phone moves its base across the podium's cap. With the podium's
+  // front rim painted after the phone, a turned phone's lower corner disappears
+  // behind it and reads as cut or sunk in. So at any angle the phone is painted
+  // over the rim; straight on, the rim still crosses the base as it always has.
+  const turned = Math.abs(o.yaw) > 0.01;
+  if (turned && o.podium && !o.showcase) paintPodiumFront(ctx, o, w, h);
+  if (o.interactive) {
+    paintWarp(ctx, plate, quad, plateSerial);
+  } else {
+    // A still render always rebuilds the warp, so the last layer is never reused
+    // by a later still frame: export stays on exactly the old code path.
+    warpEntry = null;
+    warpPlate(ctx, plate, quad);
+  }
+  if (!turned && o.podium && !o.showcase) paintPodiumFront(ctx, o, w, h);
+  if (o.podium && o.showcase) paintCylinder(ctx, cylinderFor(o, w, h, baseCx, baseCy), 'front');
+}
+
+/**
+ * Draws the plate: the display's black margin, the reserved band, the capture,
+ * its gutters and chrome, and the frame asset. Split out of paintDevice so the
+ * same drawing can be kept and reused while only the device's position changes.
+ */
+function paintPlate(
+  pctx: CanvasRenderingContext2D,
+  o: DeviceOpts,
+  w: number,
+  h: number,
+  glass: { x: number; y: number; w: number; h: number; r: number },
+  inner: { x: number; y: number; w: number; h: number; r: number },
+  fit: ReturnType<typeof fitScreen>,
+  bandH: number,
+): void {
   // The display's own black margin: the glass opening, plus a hairline under the
   // bezel so no background can show through the asset's antialiased opening.
   const bleed = o.frame?.naturalWidth ? Math.max(1, w * 0.003) : 0;
@@ -120,17 +286,6 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
   pctx.fillStyle = '#04060a';
   pctx.fillRect(0, 0, w, h);
   pctx.restore();
-
-  // Compose the screen as [band][capture][band] inside the gap: the capture is
-  // translated and uniformly scaled, never cropped except through rows it leaves
-  // empty. The fit is measured against the inner rect, so the gap can never eat
-  // into the capture.
-  const fit = fitScreen(o.profile, {
-    screenAspect: inner.h / inner.w,
-    cutoutBottom: o.cutoutBottom,
-    homeBottom: o.homeBottom,
-  }, o.chrome);
-  const bandH = inner.h * fit.bandTop;
 
   if (o.screen && o.screen.naturalWidth) {
     const drawW = inner.w * fit.scale;
@@ -248,28 +403,6 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
     roundRect(pctx, 1, 1, w - 2, h - 2, glass.r);
     pctx.stroke();
   }
-
-  if (o.shadow) {
-    ctx.save();
-    ctx.filter = `blur(${Math.round(w * 0.06)}px)`;
-    ctx.fillStyle = 'rgba(15,23,42,0.35)';
-    ctx.beginPath();
-    ctx.ellipse(o.cx, o.cy + h * 0.46, w * 0.42, h * 0.028, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-    ctx.filter = 'none';
-  }
-
-  const quad = deviceQuad(o.cx, o.cy, w, h, o.yaw, o.tiltZ);
-  // Turning the phone moves its base across the podium's cap. With the podium's
-  // front rim painted after the phone, a turned phone's lower corner disappears
-  // behind it and reads as cut or sunk in. So at any angle the phone is painted
-  // over the rim; straight on, the rim still crosses the base as it always has.
-  const turned = Math.abs(o.yaw) > 0.01;
-  if (turned && o.podium && !o.showcase) paintPodiumFront(ctx, o, w, h);
-  warpPlate(ctx, plate, quad);
-  if (!turned && o.podium && !o.showcase) paintPodiumFront(ctx, o, w, h);
-  if (o.podium && o.showcase) paintCylinder(ctx, cylinderFor(o, w, h, baseCx, baseCy), 'front');
 }
 
 /**

@@ -15,7 +15,7 @@ export interface StageApi {
   setView: React.Dispatch<React.SetStateAction<StageView>>;
   zoomPct: number;
   scale: number;
-  invalidate: (quality?: number) => void;
+  invalidate: (quality?: number, interactive?: boolean) => void;
   reset: () => void;
 }
 
@@ -29,6 +29,7 @@ export function useStageView(getArgs: () => ComposeArgs | null, deps: unknown[])
   const designRef = useRef<HTMLCanvasElement | null>(null);
   const argsRef = useRef<() => ComposeArgs | null>(getArgs);
   const qualityRef = useRef(FULL);
+  const interactiveRef = useRef(false);
   const frameRef = useRef(0);
   const [view, setView] = useState<StageView>({ zoom: 1, panX: 0, panY: 0 });
   const viewRef = useRef(view);
@@ -83,7 +84,7 @@ export function useStageView(getArgs: () => ComposeArgs | null, deps: unknown[])
     const dctx = design.getContext('2d');
     if (!dctx) return;
     dctx.setTransform(quality, 0, 0, quality, 0, 0);
-    compose(dctx, current);
+    compose(dctx, { ...current, interactive: interactiveRef.current });
     }
 
     const pad = 28 * dpr;
@@ -117,8 +118,9 @@ export function useStageView(getArgs: () => ComposeArgs | null, deps: unknown[])
   }, [paint]);
 
   const invalidate = useCallback(
-    (quality: number = FULL) => {
+    (quality: number = FULL, interactive?: boolean) => {
       qualityRef.current = quality;
+      if (interactive !== undefined) interactiveRef.current = interactive;
       schedule();
     },
     [schedule],

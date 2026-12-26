@@ -13,7 +13,7 @@ interface Args {
   wrapRef: React.RefObject<HTMLDivElement | null>;
   scale: number;
   onShot: (patch: Partial<Shot>) => void;
-  invalidate: (quality?: number) => void;
+  invalidate: (quality?: number, interactive?: boolean) => void;
   reset: () => void;
 }
 
@@ -106,7 +106,7 @@ export function useStageGestures(a: Args) {
           offsetX: clampOffset(start.current.offsetX + dx / scale),
           offsetY: clampOffset(start.current.offsetY + dy / vscale),
         });
-        a.invalidate(0.5);
+        a.invalidate(0.5, true);
         return;
       }
       a.setView((v) => ({ ...v, panX: start.current.panX + dx, panY: start.current.panY + dy }));
@@ -122,13 +122,16 @@ export function useStageGestures(a: Args) {
       if (pointers.current.size >= 2) return beginPinch();
       mode.current = 'none';
       setDragging(false);
-      a.invalidate(1);
+      a.invalidate(1, false);
     },
     [a, beginPinch],
   );
 
+  // A native listener, not React's onWheel: React registers wheel as passive, so
+  // preventDefault there does nothing and a trackpad pinch (ctrl+wheel) zooms the
+  // page under the canvas instead of only the canvas.
   const onWheel = useCallback(
-    (e: React.WheelEvent<HTMLCanvasElement>) => {
+    (e: WheelEvent) => {
       e.preventDefault();
       const wrap = a.wrapRef.current;
       if (!wrap) return;

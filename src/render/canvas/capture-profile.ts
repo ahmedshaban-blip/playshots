@@ -186,12 +186,23 @@ function rowInk(lum: Float32Array, w: number, y: number, x0: number, x1: number)
   return ink / Math.max(1, x1 - x0);
 }
 
+/**
+ * The profile is a pure function of the capture's pixels, and it was being
+ * recomputed on every repaint: a 320px downsample, a readback and several passes
+ * over every row. The capture cannot change under an HTMLImageElement, so the
+ * answer is kept per image and per cutout span.
+ */
+const profileCache = new WeakMap<HTMLImageElement, Map<string, CaptureProfile>>();
+
 /** Downsample the capture to 320 px wide and profile it. */
 export function analyzeCapture(
   img: HTMLImageElement | null,
   cutoutSpan: [number, number],
 ): CaptureProfile {
   if (!img?.naturalWidth || !img.naturalHeight) return EMPTY;
+  const spanKey = `${cutoutSpan[0]},${cutoutSpan[1]}`;
+  const cached = profileCache.get(img)?.get(spanKey);
+  if (cached) return cached;
   const w = 320;
   const h = Math.max(8, Math.round((img.naturalHeight / img.naturalWidth) * w));
   const canvas = document.createElement('canvas');
@@ -210,5 +221,9 @@ export function analyzeCapture(
   for (let i = 0; i < w * h; i++) {
     lum[i] = 0.2126 * data[i * 4] + 0.7152 * data[i * 4 + 1] + 0.0722 * data[i * 4 + 2];
   }
-  return profileFromLuma(lum, w, h, cutoutSpan, bottomBandColor(data, w, h));
+  const profile = profileFromLuma(lum, w, h, cutoutSpan, bottomBandColor(data, w, h));
+  const spans = profileCache.get(img) ?? new Map<string, CaptureProfile>();
+  spans.set(spanKey, profile);
+  profileCache.set(img, spans);
+  return profile;
 }

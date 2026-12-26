@@ -1,12 +1,23 @@
 import { applyH, quadToUnit, type Quad } from './homography.ts';
 
 /**
- * Draws the plate into a quad by inverse mapping every destination pixel and
+ * Warps the plate into a quad by inverse mapping every destination pixel and
  * sampling the source bilinearly. The old strip method resampled each strip on
  * its own, which left a 2-3px luminance ripple across the screen; this has no
  * seams and the screenshot's pixels survive intact.
+ *
+ * The result is returned instead of drawn so a caller that is moving the device
+ * by whole pixels can blit the same layer again instead of rebuilding it.
  */
-export function warpPlate(ctx: CanvasRenderingContext2D, plate: HTMLCanvasElement, quad: Quad): void {
+export interface WarpedPlate {
+  layer: HTMLCanvasElement;
+  x0: number;
+  y0: number;
+  w: number;
+  h: number;
+}
+
+export function warpLayer(plate: HTMLCanvasElement, quad: Quad): WarpedPlate | null {
   const xs = quad.map((p) => p.x);
   const ys = quad.map((p) => p.y);
   const x0 = Math.floor(Math.min(...xs));
@@ -14,7 +25,7 @@ export function warpPlate(ctx: CanvasRenderingContext2D, plate: HTMLCanvasElemen
   const w = Math.ceil(Math.max(...xs)) - x0;
   const h = Math.ceil(Math.max(...ys)) - y0;
   const src = plate.getContext('2d')?.getImageData(0, 0, plate.width, plate.height);
-  if (w <= 0 || h <= 0 || !src) return;
+  if (w <= 0 || h <= 0 || !src) return null;
 
   const sw = plate.width;
   const sh = plate.height;
@@ -65,5 +76,11 @@ export function warpPlate(ctx: CanvasRenderingContext2D, plate: HTMLCanvasElemen
   layer.width = w;
   layer.height = h;
   layer.getContext('2d')?.putImageData(out, 0, 0);
-  ctx.drawImage(layer, x0, y0);
+  return { layer, x0, y0, w, h };
+}
+
+/** Draws the warped plate at its own origin. */
+export function warpPlate(ctx: CanvasRenderingContext2D, plate: HTMLCanvasElement, quad: Quad): void {
+  const warped = warpLayer(plate, quad);
+  if (warped) ctx.drawImage(warped.layer, warped.x0, warped.y0);
 }
