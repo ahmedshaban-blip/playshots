@@ -3,7 +3,6 @@ export const AR: Record<string, string> = {
     settings: 'الإعدادات',
     theme: 'الوضع',
     size: 'المقاس',
-    safeZone: 'حدود الأمان',
     exportAll: 'نزّل كل المقاسات',
     exportOne: 'نزّل الصورة دي',
     emptyTitle: 'ارفع سكرين شوت عشان تبدأ',
