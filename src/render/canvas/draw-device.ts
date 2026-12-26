@@ -11,6 +11,9 @@ import { baseGradient, bounce, highlight, lightRig, occlusion, type Box } from '
 import type { CaptureProfile } from './capture-profile.ts';
 import { paintCylinder } from './showcase.ts';
 
+/** The plate is drawn at this multiple of the design size, then sampled down. */
+const PLATE_SCALE = 2;
+
 export interface DeviceOpts {
   cx: number;
   cy: number;
@@ -216,11 +219,11 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
     plate = plateEntry.canvas;
   } else {
     plate = document.createElement('canvas');
-    plate.width = Math.round(w * 1.6);
-    plate.height = Math.round(h * 1.6);
+    plate.width = Math.round(w * PLATE_SCALE);
+    plate.height = Math.round(h * PLATE_SCALE);
     const pctx = plate.getContext('2d');
     if (!pctx) return;
-    pctx.scale(1.6, 1.6);
+    pctx.scale(PLATE_SCALE, PLATE_SCALE);
     paintPlate(pctx, o, w, h, glass, inner, fit, bandH);
     plateSerial++;
     plateEntry = { key, canvas: plate };
@@ -326,6 +329,25 @@ function paintPlate(
       drawW,
       drawH,
     );
+    // The band is the capture's first drawn row, taken from the pixels that were
+    // just rendered rather than from the source row: once the capture is
+    // resampled its first row is a blend, and on a white screen a one-level
+    // difference across the full width reads as a hairline. Copying the rendered
+    // row makes the boundary identical by construction.
+    if (bandH > 0) {
+      const S = PLATE_SCALE;
+      pctx.drawImage(
+        pctx.canvas,
+        Math.round(inner.x * S),
+        Math.round(dy * S),
+        Math.max(1, Math.round(inner.w * S)),
+        1,
+        inner.x,
+        inner.y,
+        inner.w,
+        bandH,
+      );
+    }
     if (fit.gutterBottom > 0) {
       // The space under a short capture is leftover fit space. It is painted the
       // navigation bar's own black, never a colour sampled from the capture, so
