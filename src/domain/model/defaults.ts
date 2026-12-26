@@ -60,6 +60,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tagline: '',
   icon: '',
   textModel: 'gemini-2.5-flash',
+  copyLang: 'ar',
 };
 
 export const SAMPLE_CAPTIONS_AR = [

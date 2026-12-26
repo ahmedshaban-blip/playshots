@@ -1,6 +1,7 @@
 import type { Settings } from '../../domain/model/types.ts';
 import {
   buildSuggestionPrompt,
+  languageOk,
   parseSuggestion,
   splitDataUrl,
   type PromptInput,
@@ -68,22 +69,39 @@ export async function suggestText(opts: {
 }): Promise<Suggestion> {
   const { image, input, settings } = opts;
   const prompt = buildSuggestionPrompt(input);
-  let raw = '';
 
-  if (settings.provider === 'gemini') {
-    if (!settings.geminiKey.trim()) throw new Error('Add the Gemini key in Settings first');
-    raw = await askGemini(prompt, image, settings);
-  } else if (settings.provider === 'openai') {
-    if (!settings.openaiKey.trim()) throw new Error('Add the OpenAI key in Settings first');
-    raw = await askChat(prompt, image, settings, 'https://api.openai.com/v1', settings.openaiKey.trim());
-  } else if (settings.provider === 'compatible') {
-    if (!settings.compatKey.trim() || !settings.compatBaseUrl.trim()) throw new Error('Fill the provider fields first');
-    raw = await askChat(prompt, image, settings, settings.compatBaseUrl, settings.compatKey.trim());
-  } else {
+  const ask = async (): Promise<string> => {
+    if (settings.provider === 'gemini') {
+      if (!settings.geminiKey.trim()) throw new Error('Add the Gemini key in Settings first');
+      return askGemini(prompt, image, settings);
+    }
+    if (settings.provider === 'openai') {
+      if (!settings.openaiKey.trim()) throw new Error('Add the OpenAI key in Settings first');
+      return askChat(prompt, image, settings, 'https://api.openai.com/v1', settings.openaiKey.trim());
+    }
+    if (settings.provider === 'compatible') {
+      if (!settings.compatKey.trim() || !settings.compatBaseUrl.trim()) throw new Error('Fill the provider fields first');
+      return askChat(prompt, image, settings, settings.compatBaseUrl, settings.compatKey.trim());
+    }
     throw new Error('Pick a provider in Settings first');
-  }
+  };
 
-  const parsed = parseSuggestion(raw);
-  if (!parsed) throw new Error('The model did not answer with JSON. Try again or write it by hand.');
-  return parsed;
+  // The language is guaranteed here, not left to the model's goodwill: a reply
+  // in the wrong script is thrown away and asked for again.
+  const wanted = input.lang;
+  let lastWrong = '';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const raw = await ask();
+    const parsed = parseSuggestion(raw);
+    if (!parsed) continue;
+    const copy = [parsed.headline, parsed.accent, parsed.badge, ...parsed.pills].join(' ');
+    if (languageOk(copy, wanted)) return parsed;
+    lastWrong = parsed.headline;
+  }
+  const name = wanted === 'ar' ? 'Arabic' : 'English';
+  throw new Error(
+    lastWrong
+      ? `The model answered in the wrong language three times (last try: "${lastWrong}"). Nothing was changed. Check the text model, or write the ${name} copy by hand.`
+      : 'The model did not answer with JSON. Try again or write it by hand.',
+  );
 }

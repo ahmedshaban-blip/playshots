@@ -33,6 +33,7 @@ export function StagePanel({
           frame: getImage(FRAME_SRC),
           palette,
           safeZone,
+          rtl: studio.settings.copyLang !== 'en',
         }
       : null;
 
@@ -41,6 +42,7 @@ export function StagePanel({
     active?.src,
     active?.bg,
     active?.caption,
+    studio.settings.copyLang,
     active?.accent,
     active?.badge,
     active?.tilt,

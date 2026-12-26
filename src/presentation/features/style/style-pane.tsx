@@ -70,8 +70,8 @@ export function StylePane({ studio }: { studio: Studio }) {
         label={t('screenInset')}
         value={Math.round((theme.screenInset ?? 0.02) * 1000) / 10}
         min={0}
-        max={8}
-        step={0.5}
+        max={4}
+        step={0.25}
         suffix="%"
         onChange={(v) => patchTheme({ screenInset: v / 100 })}
       />

@@ -10,8 +10,16 @@ export interface PromptInput {
   caption: string;
   accent: string;
   badge: string;
-  arabic: boolean;
+  lang: 'ar' | 'en';
   usedBadges: string[];
+}
+
+const ARABIC = /[\u0600-\u06FF]/;
+
+/** True when the text is written in the language we asked for. */
+export function languageOk(text: string, lang: 'ar' | 'en'): boolean {
+  const hasArabic = ARABIC.test(text);
+  return lang === 'ar' ? hasArabic : !hasArabic;
 }
 
 export function normalise(text: string): string {
@@ -48,6 +56,10 @@ export function ensureAccent(headline: string, accent: string): string {
       }
     }
   }
+  if (wanted.length >= 3) {
+    const inside = words.find((w) => normalise(w).includes(wanted));
+    if (inside) return inside;
+  }
   const longest = words.filter((w) => w.length > 2).sort((a, b) => b.length - a.length)[0];
   return longest ?? words[words.length - 1] ?? '';
 }
@@ -70,25 +82,48 @@ export function clampPills(raw: unknown): string[] {
 }
 
 export function buildSuggestionPrompt(input: PromptInput): string {
-  const language = input.arabic ? 'Arabic' : 'English';
   const used = input.usedBadges.filter(Boolean).slice(0, 8);
-  return [
-    `You are writing the text that sits above a phone screenshot on a Google Play listing for "${input.appName || 'this app'}".`,
-    'Look at the screenshot and say what the user can actually do on it.',
-    `Answer with JSON only: {"headline": string, "accent": string, "badge": string, "pills": string[]}. No prose, no markdown.`,
-    `- headline: ONE line in ${language}, at most 40 characters, no ending punctuation.`,
-    `- accent: the single word or two-word phrase copied EXACTLY from the headline that deserves the highlight colour.`,
-    `- badge: one or two words in ${language} that add a fact, not a slogan.`,
-    `- pills: 3 short benefit lines in ${language}, 3 to 5 words each, one per feature visible in the screen.`,
-    'Be concrete: name the action or the object visible on screen.',
-    'Banned words: seamless, powerful, easy to use, experience, effortless, revolutionary, unlock, elevate, تجربة سلسة, قوية وسهلة, بكل سهولة, تجربة فريدة, اكتشف, استمتع.',
-    used.length ? `Do not reuse these badges, they are already on other shots: ${used.join(' / ')}.` : '',
-    input.caption.trim() ? `The current headline is "${input.caption.trim()}" — improve it, keep the subject.` : '',
-    input.badge.trim() ? `The current badge is "${input.badge.trim()}".` : '',
-    input.accent.trim() ? `The current accent word is "${input.accent.trim()}".` : '',
-  ]
-    .filter(Boolean)
-    .join('\n');
+  const lines =
+    input.lang === 'ar'
+      ? [
+          `أنت تكتب النص الذي يظهر فوق سكرين شوت داخل صفحة متجر لتطبيق "${input.appName || 'هذا التطبيق'}".`,
+          'انظر إلى السكرين شوت وقل ما يستطيع المستخدم فعله فيه بالضبط.',
+          'أجب بـ JSON فقط: {"headline": string, "accent": string, "badge": string, "pills": string[]}. بدون شرح وبدون markdown.',
+          '- headline: سطر واحد بالعربية، ٤٠ حرفًا كحد أقصى، بدون نقطة في النهاية.',
+          '- accent: كلمة أو كلمتان منسوختان حرفيًا من العنوان وتستحق لون التمييز.',
+          '- badge: كلمة أو كلمتان بالعربية تضيف معلومة، وليست شعارًا.',
+          '- pills: ثلاث فوائد قصيرة بالعربية، من ثلاث إلى خمس كلمات، كل واحدة لميزة ظاهرة في الشاشة.',
+          'كن ملموسًا: سمِّ الفعل أو الشيء الظاهر في الشاشة.',
+          'اكتب كل النصوص بالعربية فقط، وممنوع أي كلمة بلغة أخرى وممنوع خلط اللغتين.',
+          'كلمات ممنوعة: تجربة سلسة، قوية وسهلة، بكل سهولة، تجربة فريدة، اكتشف، استمتع، حل مثالي، الأفضل في.',
+        ]
+      : [
+          `You are writing the text that sits above a phone screenshot on an app store listing for "${input.appName || 'this app'}".`,
+          'Look at the screenshot and say what the user can actually do on it.',
+          'Answer with JSON only: {"headline": string, "accent": string, "badge": string, "pills": string[]}. No prose, no markdown.',
+          '- headline: ONE line in English, at most 40 characters, no ending punctuation.',
+          '- accent: the single word or two-word phrase copied EXACTLY from the headline that deserves the highlight colour.',
+          '- badge: one or two words in English that add a fact, not a slogan.',
+          '- pills: 3 short benefit lines in English, 3 to 5 words each, one per feature visible in the screen.',
+          'Be concrete: name the action or the object visible on screen.',
+          'Write every string in English only. Do not use any Arabic characters at all.',
+          'Banned words: seamless, powerful, easy to use, experience, effortless, revolutionary, unlock, elevate, game-changing.',
+        ];
+  const tail =
+    input.lang === 'ar'
+      ? [
+          used.length ? `لا تعيد هذه الشارات، فهي مستخدمة في صور أخرى: ${used.join(' / ')}.` : '',
+          input.caption.trim() ? `العنوان الحالي "${input.caption.trim()}" — حسّنه مع الحفاظ على الموضوع.` : '',
+          input.badge.trim() ? `الشارة الحالية "${input.badge.trim()}".` : '',
+          input.accent.trim() ? `كلمة التمييز الحالية "${input.accent.trim()}".` : '',
+        ]
+      : [
+          used.length ? `Do not reuse these badges, they are already on other shots: ${used.join(' / ')}.` : '',
+          input.caption.trim() ? `The current headline is "${input.caption.trim()}" — improve it, keep the subject.` : '',
+          input.badge.trim() ? `The current badge is "${input.badge.trim()}".` : '',
+          input.accent.trim() ? `The current accent word is "${input.accent.trim()}".` : '',
+        ];
+  return [...lines, ...tail].filter(Boolean).join('\n');
 }
 
 /** Reads the model answer, tolerating code fences and stray prose around the JSON. */

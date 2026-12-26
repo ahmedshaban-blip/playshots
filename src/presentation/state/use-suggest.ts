@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react';
 import type { Settings, Shot } from '../../domain/model/types.ts';
-import { isArabic } from '../../domain/rules/caption.ts';
 import { suggestText } from '../../data/text/suggest.ts';
 
 interface Deps {
@@ -35,7 +34,7 @@ export function useSuggest({ shots, settings, updateShot, pushLog, notify }: Dep
             caption: shot.caption,
             accent: shot.accent,
             badge: shot.badge,
-            arabic: isArabic(shot.caption) || !shot.caption,
+            lang: settings.copyLang ?? 'ar',
             usedBadges: usedBadges.filter((b) => b && b !== shot.badge),
           },
         });

@@ -37,6 +37,58 @@ export function inkForPixels(data: Uint8ClampedArray): string {
   return avg > 0.42 ? '#0b1220' : '#ffffff';
 }
 
+/** Four bars with even gaps, growing left to right. */
+function paintSignal(ctx: CanvasRenderingContext2D, right: number, midY: number, s: number): number {
+  const bw = s * 0.105;
+  const gap = s * 0.068;
+  const tall = s * 0.62;
+  let x = right - (bw * 4 + gap * 3);
+  for (let i = 0; i < 4; i++) {
+    const bh = tall * (0.42 + i * 0.19);
+    ctx.beginPath();
+    ctx.roundRect(x, midY + tall * 0.5 - bh, bw, bh, bw * 0.28);
+    ctx.fill();
+    x += bw + gap;
+  }
+  return bw * 4 + gap * 3;
+}
+
+/** Three clean arcs over a dot, drawn as strokes so the gap between them stays open. */
+function paintWifi(ctx: CanvasRenderingContext2D, cx: number, baseY: number, s: number): void {
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineWidth = Math.max(1, s * 0.072);
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.arc(cx, baseY, s * (0.15 + i * 0.115), Math.PI * 1.27, Math.PI * 1.73);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(cx, baseY - s * 0.02, s * 0.052, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Outline, inner fill and terminal nub. */
+function paintBattery(ctx: CanvasRenderingContext2D, right: number, midY: number, s: number): void {
+  const h = s * 0.42;
+  const nub = s * 0.055;
+  const w = s * 0.88;
+  const x = right - w - nub;
+  ctx.save();
+  ctx.lineWidth = Math.max(1, s * 0.055);
+  ctx.beginPath();
+  ctx.roundRect(x, midY - h / 2, w, h, h * 0.34);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.roundRect(x + s * 0.07, midY - h / 2 + s * 0.07, w - s * 0.14, h - s * 0.14, h * 0.18);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.roundRect(x + w + s * 0.022, midY - h * 0.2, nub, h * 0.4, nub * 0.45);
+  ctx.fill();
+  ctx.restore();
+}
+
 export function paintStatusBar(ctx: CanvasRenderingContext2D, o: StatusBarOpts): void {
   const pad = o.w * 0.045;
   const size = o.w * 0.042;
@@ -49,45 +101,15 @@ export function paintStatusBar(ctx: CanvasRenderingContext2D, o: StatusBarOpts):
   ctx.textAlign = 'left';
   ctx.fillText('9:41', o.x + pad, midY);
 
-  // signal bars
-  const bw = size * 0.13;
-  const gap = size * 0.1;
-  let bx = o.x + o.w - pad - size * 2.55;
-  for (let i = 0; i < 4; i++) {
-    const bh = size * (0.34 + i * 0.16);
-    ctx.beginPath();
-    ctx.roundRect(bx, midY + size * 0.34 - bh, bw, bh, bw * 0.3);
-    ctx.fill();
-    bx += bw + gap;
-  }
+  const right = o.x + o.w - pad;
+  const batW = size * 0.88 + size * 0.055;
+  const wifiW = size * 0.52;
+  const gapX = size * 0.24;
 
-  // wifi
-  const wx = bx + size * 0.12;
-  const wy = midY + size * 0.3;
-  for (let i = 0; i < 3; i++) {
-    ctx.beginPath();
-    ctx.lineWidth = Math.max(1, size * 0.1);
-    ctx.arc(wx, wy, size * (0.16 + i * 0.17), Math.PI * 1.25, Math.PI * 1.75);
-    ctx.stroke();
-  }
-  ctx.beginPath();
-  ctx.arc(wx, wy - size * 0.06, size * 0.07, 0, Math.PI * 2);
-  ctx.fill();
-
-  // battery
-  const batW = size * 0.92;
-  const batH = size * 0.44;
-  const batX = o.x + o.w - pad - batW;
-  ctx.lineWidth = Math.max(1, size * 0.07);
-  ctx.beginPath();
-  ctx.roundRect(batX, midY - batH / 2, batW, batH, batH * 0.32);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.roundRect(batX + size * 0.09, midY - batH / 2 + size * 0.09, batW * 0.72, batH - size * 0.18, batH * 0.2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.roundRect(batX + batW + size * 0.05, midY - batH * 0.22, size * 0.07, batH * 0.44, size * 0.03);
-  ctx.fill();
+  paintBattery(ctx, right, midY, size);
+  const wifiCx = right - batW - gapX - wifiW / 2;
+  paintWifi(ctx, wifiCx, midY + size * 0.28, size);
+  paintSignal(ctx, wifiCx - wifiW / 2 - gapX, midY, size);
   ctx.restore();
 }
 

@@ -31,10 +31,6 @@ export function paintFeaturePills(ctx: CanvasRenderingContext2D, o: PillsOpts): 
     roundRect(ctx, 0, y, o.width, cardH, cardH * 0.28);
     ctx.fill();
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-    ctx.lineWidth = 2;
-    roundRect(ctx, 1, y + 1, o.width - 2, cardH - 2, cardH * 0.28);
-    ctx.stroke();
 
     const dotR = cardH * 0.19;
     const dotX = o.rtl ? o.width - cardH * 0.34 : cardH * 0.34;

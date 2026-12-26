@@ -18,6 +18,8 @@ export interface ComposeArgs {
   frame: HTMLImageElement | null;
   palette: Palette;
   safeZone?: boolean;
+  /** Layout direction follows the copy-language setting, not the detected script. */
+  rtl?: boolean;
 }
 
 export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
@@ -25,7 +27,8 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   // The drawn background puts a bright studio zone behind the headline, so the
   // ink is chosen from that zone rather than from the preset's own text colour.
   const palette: Palette = a.background ? a.palette : { ...a.palette, ink: readableInk(a.palette.pastel) };
-  const geo = geometry(size, shot, theme);
+  const rtl = a.rtl ?? isArabic(shot.caption);
+  const geo = geometry(size, shot, theme, rtl);
   ctx.clearRect(0, 0, geo.w, geo.h);
 
   if (a.background) {
@@ -34,7 +37,6 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     paintWaves(ctx, geo.w, geo.h, palette);
   }
 
-  const rtl = isArabic(shot.caption);
   paintBrand(ctx, {
     x: geo.padX,
     y: geo.padX,

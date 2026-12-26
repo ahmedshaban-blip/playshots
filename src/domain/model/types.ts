@@ -69,6 +69,8 @@ export interface Settings {
   tagline: string;
   icon: string;
   textModel: string;
+  /** Language the generated copy must be written in, and the layout direction it implies. */
+  copyLang: Lang;
 }
 
 export interface Geometry {

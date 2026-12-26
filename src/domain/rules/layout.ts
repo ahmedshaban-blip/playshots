@@ -3,14 +3,15 @@ import { isArabic } from './caption.ts';
 
 const PHONE_RATIO = 0.4615; // width / height of a modern phone body
 
-export function geometry(size: PlaySize, shot: Shot, theme: StudioTheme): Geometry {
+export function geometry(size: PlaySize, shot: Shot, theme: StudioTheme, rtlIn?: boolean): Geometry {
   const { w, h } = size;
   const landscape = Boolean(size.landscape);
+  const rtlFlag = rtlIn ?? isArabic(shot.caption);
   const padX = Math.round(w * (landscape ? 0.06 : 0.075));
   const headline = Math.round(w * (landscape ? 0.058 : 0.064) * theme.headlineScale);
 
   if (landscape) {
-    const rtl = isArabic(shot.caption);
+    const rtl = rtlFlag;
     const phoneH = Math.round(h * 0.94 * shot.phoneScale);
     const phoneW = Math.round(phoneH * PHONE_RATIO);
     return {

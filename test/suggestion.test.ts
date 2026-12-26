@@ -6,6 +6,7 @@ import {
   cleanLine,
   ensureAccent,
   normalise,
+  languageOk,
   parseSuggestion,
 } from '../src/domain/rules/suggestion.ts';
 
@@ -46,16 +47,28 @@ test('rejects an answer without a headline', () => {
   assert.equal(parseSuggestion('no json here'), null);
 });
 
-test('prompt carries the used badges and bans marketing filler', () => {
-  const prompt = buildSuggestionPrompt({
-    appName: 'Quvlox Reader',
-    caption: '',
-    accent: '',
-    badge: '',
-    arabic: true,
-    usedBadges: ['مجاني', 'أوفلاين'],
-  });
-  assert.match(prompt, /مجاني \/ أوفلاين/);
-  assert.match(prompt, /seamless/);
-  assert.match(prompt, /JSON only/);
+test('the prompt is written in the requested language only', () => {
+  const base = { appName: 'Quvlox Reader', caption: '', accent: '', badge: '', usedBadges: ['مجاني', 'أوفلاين'] };
+  const ar = buildSuggestionPrompt({ ...base, lang: 'ar' });
+  assert.match(ar, /مجاني \/ أوفلاين/);
+  assert.match(ar, /تجربة سلسة/);
+  assert.doesNotMatch(ar, /seamless|easy to use/i);
+
+  const en = buildSuggestionPrompt({ ...base, usedBadges: ['Free', 'Offline'], lang: 'en' });
+  assert.match(en, /seamless/);
+  assert.match(en, /JSON only/);
+  assert.doesNotMatch(en, /[\u0600-\u06FF]/);
+});
+
+test('the language guard rejects a reply in the other script', () => {
+  assert.equal(languageOk('كل أخبارك في مكان واحد', 'ar'), true);
+  assert.equal(languageOk('Latest stories, organized', 'ar'), false);
+  assert.equal(languageOk('Latest stories, organized', 'en'), true);
+  assert.equal(languageOk('كل أخبارك في مكان واحد', 'en'), false);
+});
+
+test('the accent word is found inside Arabic headlines with prefixes', () => {
+  assert.equal(ensureAccent('كل أخبارك في مكان واحد', 'أخبارك'), 'أخبارك');
+  assert.equal(ensureAccent('اقرأ المصادر للقراءة بدون تشتيت', 'قراءة'), 'للقراءة');
+  assert.equal(ensureAccent('Save articles for later', 'later'), 'later');
 });

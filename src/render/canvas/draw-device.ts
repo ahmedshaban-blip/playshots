@@ -48,7 +48,7 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
 
   // The screenshot sits inside the glass by a margin, so it reads as a screen
   // with a bezel rather than a picture pasted edge to edge.
-  const margin = iw * Math.min(0.08, Math.max(0, o.screenInset));
+  const margin = iw * Math.min(0.04, Math.max(0, o.screenInset));
   if (o.screen && o.screen.naturalWidth && iw - margin * 2 > 8 && ih - margin * 2 > 8) {
     const sw = o.screen.naturalWidth;
     const sh = o.screen.naturalHeight;
@@ -103,40 +103,71 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
 }
 
 function paintPodium(ctx: CanvasRenderingContext2D, o: DeviceOpts, w: number, h: number): void {
-  const rx = w * 0.62;
-  const ry = w * 0.085;
-  const depth = w * 0.055;
-  const topY = o.cy + h * 0.5 - w * 0.045;
-  const base = o.palette.primarySoft;
-  const deep = shade(base, 0.72);
+  const rx = w * 0.68;
+  const ry = w * 0.105;
+  const depth = w * 0.16;
+  // The phone's bottom edge lands on the cap surface, so it stands on the cylinder.
+  const capY = o.cy + h * 0.5;
+  const base = mix(o.palette.primarySoft, '#ffffff', 0.3);
+  const lip = mix(o.palette.primarySoft, '#ffffff', 0.12);
 
   ctx.save();
-  ctx.filter = `blur(${Math.round(w * 0.04)}px)`;
-  ctx.fillStyle = 'rgba(15,23,42,0.18)';
+  ctx.filter = `blur(${Math.round(w * 0.05)}px)`;
+  ctx.fillStyle = 'rgba(15,23,42,0.16)';
   ctx.beginPath();
-  ctx.ellipse(o.cx, topY + depth + ry * 0.45, rx * 1.04, ry * 0.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(o.cx, capY + depth + ry * 0.5, rx * 1.02, ry * 0.62, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.filter = 'none';
 
-  const wall = ctx.createLinearGradient(0, topY, 0, topY + depth + ry);
-  wall.addColorStop(0, shade(base, 1));
-  wall.addColorStop(1, deep);
+  // Cylinder wall: light at the rim, settling toward the base.
+  const wall = ctx.createLinearGradient(0, capY, 0, capY + depth + ry);
+  wall.addColorStop(0, lip);
+  wall.addColorStop(0.55, base);
+  wall.addColorStop(1, shade(base, 0.88));
   ctx.fillStyle = wall;
   ctx.beginPath();
-  ctx.ellipse(o.cx, topY + depth, rx, ry, 0, 0, Math.PI);
-  ctx.lineTo(o.cx - rx, topY);
-  ctx.ellipse(o.cx, topY, rx, ry, 0, Math.PI, 0, true);
+  ctx.ellipse(o.cx, capY + depth, rx, ry, 0, 0, Math.PI);
+  ctx.lineTo(o.cx - rx, capY);
+  ctx.ellipse(o.cx, capY, rx, ry, 0, Math.PI, 0, true);
   ctx.closePath();
   ctx.fill();
 
-  const cap = ctx.createLinearGradient(o.cx - rx, topY - ry, o.cx + rx, topY + ry);
-  cap.addColorStop(0, shade(base, 1.16));
-  cap.addColorStop(1, shade(base, 0.94));
+  // The cap, visibly a surface the phone can sit on.
+  const cap = ctx.createLinearGradient(o.cx - rx, capY - ry, o.cx + rx, capY + ry);
+  cap.addColorStop(0, mix(base, '#ffffff', 0.42));
+  cap.addColorStop(0.6, base);
+  cap.addColorStop(1, mix(base, '#ffffff', 0.16));
   ctx.fillStyle = cap;
   ctx.beginPath();
-  ctx.ellipse(o.cx, topY, rx, ry, 0, 0, Math.PI * 2);
+  ctx.ellipse(o.cx, capY, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = Math.max(1, w * 0.0022);
+  ctx.stroke();
+
+  // Contact shadow where the phone meets the cap.
+  ctx.filter = `blur(${Math.round(w * 0.018)}px)`;
+  ctx.fillStyle = 'rgba(15,23,42,0.34)';
+  ctx.beginPath();
+  ctx.ellipse(o.cx, capY + ry * 0.06, w * 0.36, ry * 0.62, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+}
+
+/** Blends two CSS colours through a throwaway context so hsl() and hex both work. */
+function mix(a: string, b: string, t: number): string {
+  const probe = document.createElement('canvas').getContext('2d');
+  if (!probe) return a;
+  const toHex = (color: string): string => {
+    probe.fillStyle = color;
+    return probe.fillStyle as string;
+  };
+  const pa = toHex(a);
+  const pb = toHex(b);
+  if (!pa.startsWith('#') || !pb.startsWith('#') || pa.length !== 7 || pb.length !== 7) return a;
+  const ch = (c: string, i: number) => parseInt(c.slice(i, i + 2), 16);
+  const out = [1, 3, 5].map((i) => Math.round(ch(pa, i) + (ch(pb, i) - ch(pa, i)) * t));
+  return `rgb(${out[0]},${out[1]},${out[2]})`;
 }
 
 function shade(color: string, factor: number): string {
