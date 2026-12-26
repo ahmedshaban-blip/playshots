@@ -322,3 +322,24 @@
   padding: 10px;
   border-top: 1px solid var(--border-subtle);
 }
+
+.proj {
+  grid-template-columns: 34px minmax(0, 1fr) 22px;
+}
+
+.proj-edit {
+  color: var(--text-secondary);
+  font-size: 12px;
+  opacity: 0.6;
+  text-align: center;
+}
+
+.proj:hover .proj-edit {
+  opacity: 1;
+}
+
+.proj-rename {
+  min-height: 26px;
+  font-size: 13px;
+  padding: 2px 6px;
+}

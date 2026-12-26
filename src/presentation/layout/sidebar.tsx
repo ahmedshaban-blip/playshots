@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { projectTitle } from '../../domain/model/project.ts';
 import { useI18n } from '../../i18n/use-i18n.ts';
 import type { Studio } from '../state/use-studio.ts';
@@ -17,6 +17,8 @@ function ago(ts: number): string {
 export function Sidebar({ studio, onClose }: { studio: Studio; onClose: () => void }) {
   const { t } = useI18n();
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const [editing, setEditing] = useState('');
+  const [draft, setDraft] = useState('');
   const { projects } = studio;
 
   return (
@@ -43,8 +45,42 @@ export function Sidebar({ studio, onClose }: { studio: Studio; onClose: () => vo
               {item.icon ? '' : '◻'}
             </span>
             <span className="proj-text">
-              <b>{projectTitle(item)}</b>
+              {editing === item.id ? (
+                <input
+                  className="input proj-rename"
+                  autoFocus
+                  value={draft}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onBlur={() => {
+                    if (draft.trim()) void projects.rename(item.id, draft.trim());
+                    setEditing('');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      if (draft.trim()) void projects.rename(item.id, draft.trim());
+                      setEditing('');
+                    }
+                    if (e.key === 'Escape') setEditing('');
+                  }}
+                />
+              ) : (
+                <b>{projectTitle(item)}</b>
+              )}
               <span className="muted small">{ago(item.updatedAt)}</span>
+            </span>
+            <span
+              className="proj-edit"
+              role="button"
+              tabIndex={0}
+              aria-label="rename"
+              onClick={(e) => {
+                e.stopPropagation();
+                setEditing(item.id);
+                setDraft(projectTitle(item));
+              }}
+            >
+              ✎
             </span>
           </button>
         ))}
