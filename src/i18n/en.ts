@@ -3,7 +3,6 @@ export const EN: Record<string, string> = {
     settings: 'Settings',
     theme: 'Theme',
     size: 'Size',
-    safeZone: 'Safe zone',
     exportAll: 'Export all sizes',
     exportOne: 'Export this one',
     emptyTitle: 'Add a screenshot to begin',
