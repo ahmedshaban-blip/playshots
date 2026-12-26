@@ -290,7 +290,6 @@ function paintPlate(
   pctx.fillRect(0, 0, w, h);
   pctx.restore();
 
-  let bandRowSy = -1;
   if (o.screen && o.screen.naturalWidth) {
     const drawW = inner.w * fit.scale;
     const drawH = inner.w * o.profile.aspect * (1 - fit.cropTop) * fit.scale;
@@ -299,7 +298,6 @@ function paintPlate(
     // position below it. What changes is the fill (below).
     const dy = inner.y + bandH;
     const sy = Math.round(o.screen.naturalHeight * fit.cropTop);
-    bandRowSy = sy;
 
     pctx.save();
     glassPath(pctx, inner);
@@ -401,24 +399,6 @@ function paintPlate(
   // reads as a black rectangle with the capture's own corners.
   if (o.frame && o.frame.naturalWidth) {
     pctx.drawImage(o.frame, 0, 0, w, h);
-    // The frame asset carries a soft inner shadow inside its screen opening. It
-    // fades the top of the screen over ~24px and reads as a separator under the
-    // status bar. The band is repainted with the capture's own row inside the
-    // screen only, then the notch is put back from the same asset, so the bezel
-    // and the island keep their shading and the screen is one flat surface.
-    if (bandH > 0) {
-      pctx.save();
-      glassPath(pctx, inner);
-      pctx.clip();
-      if (o.screen && bandRowSy >= 0) {
-        pctx.drawImage(o.screen, 0, bandRowSy, o.screen.naturalWidth, 1, inner.x, inner.y, inner.w, bandH);
-      }
-      pctx.restore();
-      const nx = inner.x + inner.w * o.cutoutSpan[0];
-      const nw = inner.w * Math.max(0, o.cutoutSpan[1] - o.cutoutSpan[0]);
-      const nh = inner.h * o.cutoutBottom;
-      if (nw > 0 && nh > 0) pctx.drawImage(o.frame, nx, inner.y, nw, nh, nx, inner.y, nw, nh);
-    }
   } else {
     pctx.strokeStyle = 'rgba(255,255,255,0.18)';
     pctx.lineWidth = Math.max(2, w * 0.006);
