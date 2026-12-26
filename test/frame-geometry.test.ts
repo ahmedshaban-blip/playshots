@@ -11,7 +11,7 @@ import { DEVICE_FRAMES } from '../src/render/canvas/frames.ts';
 async function measure(pngPath: string): Promise<{ span: [number, number]; bottom: number }> {
   const browser = await puppeteer.launch({
     executablePath: '/usr/bin/google-chrome',
-    headless: 'new',
+    headless: true,
     args: ['--no-sandbox'],
   });
   try {
