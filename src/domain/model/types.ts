@@ -43,6 +43,12 @@ export interface StudioTheme {
   arabicFont: string;
   font: string;
   headlineScale: number;
+  /** the headline's own weight and colour; empty/0 means the drawn default */
+  headlineWeight?: number;
+  headlineColor?: string;
+  /** the tagline under the app name: weight and colour, 0/empty = drawn default */
+  taglineWeight?: number;
+  taglineColor?: string;
   /** Gap between the screenshot and the bezel, as a fraction of the screen width. */
   screenInset: number;
   props: PropsMode;

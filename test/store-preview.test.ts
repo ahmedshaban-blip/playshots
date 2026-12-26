@@ -9,6 +9,7 @@ import {
   sizeSlots,
   storeIssues,
   storeReadability,
+  floorFix,
 } from '../src/domain/rules/store-preview.ts';
 
 const theme = { ...DEFAULT_THEME, headlineScale: 1 };
@@ -65,4 +66,22 @@ test('with shots every size is ready', () => {
 
 test('the tile width is the 393pt phone row', () => {
   assert.equal(STORE_TILE_PT, 113);
+});
+
+test('a headline under the floor says the exact scale that clears it', () => {
+  // Tajawal ink at 69px is 86px: 86/1080*113 = 9.0pt, so the floor needs 10/9.0.
+  const theme = { ...DEFAULT_THEME, headlineScale: 1, arabicFont: 'Tajawal' };
+  const fix = floorFix(SIZES[0], theme, 86);
+  assert.ok(fix, 'a fix is offered');
+  assert.equal(fix!.pct, 112);
+  assert.equal(fix!.reachable, true);
+  const after = storeReadability(SIZES[0], { ...theme, headlineScale: fix!.scale }, 86 * fix!.scale);
+  assert.ok(after.pt >= STORE_MIN_PT - 0.05, `clears the floor, got ${after.pt}`);
+});
+
+test('a fix that the slider cannot reach is not offered as a number', () => {
+  const theme = { ...DEFAULT_THEME, headlineScale: 1 };
+  const fix = floorFix(SIZES[0], theme, 40); // 40/1080*113 = 4.2pt
+  assert.ok(fix);
+  assert.equal(fix!.reachable, false);
 });

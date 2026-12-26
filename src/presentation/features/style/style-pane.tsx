@@ -5,10 +5,14 @@ import type { Studio } from '../../state/use-studio.ts';
 import { Field, Slider, Toggle } from '../../ui/field.tsx';
 import { Segmented } from '../../ui/segmented.tsx';
 import { PresetGrid } from './preset-grid.tsx';
+import { PaletteSwatches } from './palette-swatches.tsx';
+import { usePalette } from '../../state/use-palette.ts';
 
 export function StylePane({ studio }: { studio: Studio }) {
   const { t } = useI18n();
   const { theme, active, patchTheme, updateShot } = studio;
+  const palette = usePalette(studio.settings.icon, theme);
+  const iconReady = Boolean(studio.settings.icon);
 
   const applyPreset = (id: string) => {
     const preset = PRESETS.find((p) => p.id === id);
@@ -37,9 +41,17 @@ export function StylePane({ studio }: { studio: Studio }) {
         />
       </Field>
 
-      <Field label={t('preset')}>
-        <PresetGrid current={theme.preset} onPick={applyPreset} />
-      </Field>
+      {theme.paletteSource === 'icon' ? (
+        <Field label={t('iconColors')} value={iconReady ? undefined : t('iconMissing')}>
+          <PaletteSwatches palette={palette} />
+        </Field>
+      ) : null}
+
+      {theme.paletteSource === 'preset' ? (
+        <Field label={t('preset')}>
+          <PresetGrid current={theme.preset} onPick={applyPreset} />
+        </Field>
+      ) : null}
 
       {theme.paletteSource === 'manual' ? (
         <>

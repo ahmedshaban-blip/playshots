@@ -1,11 +1,3 @@
-export interface Palette {
-  primary: string;
-  primarySoft: string;
-  pastel: string;
-  ink: string;
-  muted: string;
-}
-
 const INK = '#0f172a';
 const MUTED = '#64748b';
 
@@ -31,49 +23,99 @@ export function hsl(h: number, s: number, l: number): string {
 }
 
 /**
- * Reads the icon's pixels and picks its dominant vivid colour, then derives the
- * pastel and soft variants. Real pixel analysis, not a guess from the model.
+ * Reads the icon's pixels and keeps its own colour, not a brighter cousin of it.
+ * The first version picked the single most vivid hue bucket and clamped every
+ * channel into a bright mid-tone, which turned a deep teal icon into a lighter
+ * cyan and dropped the green half of its gradient. This keeps the icon's own
+ * lightness and up to two hue families: the dominant one is the primary, the
+ * other becomes the accent.
  */
-export function paletteFromPixels(data: Uint8ClampedArray): Palette {
-  const buckets = new Map<number, { n: number; h: number; s: number; l: number; score: number }>();
-  for (let i = 0; i < data.length; i += 4 * 3) {
-    const a = data[i + 3];
-    if (a < 180) continue;
+export interface Palette {
+  primary: string;
+  primarySoft: string;
+  pastel: string;
+  ink: string;
+  muted: string;
+  /** the icon's second colour family, when it has one */
+  accent?: string;
+  /** the icon's dark field, kept as a deep tone rather than the primary */
+  deep?: string;
+}
+
+interface Family {
+  h: number;
+  s: number;
+  l: number;
+  share: number;
+  score: number;
+}
+
+function families(data: Uint8ClampedArray): Family[] {
+  const buckets = new Map<number, { n: number; h: number; s: number; l: number }>();
+  let total = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 180) continue;
+    total += 1;
     const [h, s, l] = rgbToHsl(data[i], data[i + 1], data[i + 2]);
-    if (s < 0.18 || l < 0.12 || l > 0.92) continue;
-    const key = Math.round(h * 24);
-    const weight = s * (1 - Math.abs(l - 0.5));
-    const bucket = buckets.get(key) ?? { n: 0, h: 0, s: 0, l: 0, score: 0 };
-    bucket.n += 1;
-    bucket.h += h;
-    bucket.s += s;
-    bucket.l += l;
-    bucket.score += weight;
-    buckets.set(key, bucket);
+    // near-white and near-black pixels carry no hue worth keeping
+    if (l > 0.95 || l < 0.05) continue;
+    const key = Math.round(h * 24) % 24;
+    const b = buckets.get(key) ?? { n: 0, h: 0, s: 0, l: 0 };
+    b.n += 1;
+    b.h += h;
+    b.s += s;
+    b.l += l;
+    buckets.set(key, b);
   }
+  const all = [...buckets.values()].map((b) => ({
+    h: b.h / b.n,
+    s: b.s / b.n,
+    l: b.l / b.n,
+    share: total ? b.n / total : 0,
+    score: 0,
+  }));
+  for (const f of all) f.score = f.share * (0.35 + Math.min(1, f.s));
+  return all.sort((a, b) => b.score - a.score);
+}
 
-  let best: { h: number; s: number; l: number; score: number } | null = null;
-  for (const bucket of buckets.values()) {
-    const score = bucket.score / Math.sqrt(bucket.n);
-    if (!best || score > best.score) {
-      best = { h: bucket.h / bucket.n, s: bucket.s / bucket.n, l: bucket.l / bucket.n, score };
-    }
-  }
-
-  if (!best) {
+export function paletteFromPixels(data: Uint8ClampedArray): Palette {
+  const fams = families(data);
+  if (!fams.length) {
     return { primary: '#0f4c5c', primarySoft: hsl(0.52, 0.55, 0.42), pastel: hsl(0.52, 0.6, 0.9), ink: INK, muted: MUTED };
   }
-
-  const h = best.h;
-  const s = Math.min(0.9, Math.max(0.45, best.s));
-  const l = Math.min(0.55, Math.max(0.34, best.l));
+  // What a person calls "the icon's colour" is its vivid colour, not the field
+  // behind it: his icon is 19% dark teal and 7% green, and leading with the
+  // largest area gave a murky #10404c. The primary is now the most saturated
+  // representative family, and the biggest dark family is kept as the deep tone.
+  // A brand colour is vivid and mid-toned: a dark field and a white glyph are
+  // both far from what the eye calls the icon's colour, so lightness weights the
+  // score towards the gradient's own tones while area keeps it representative.
+  const weight = (f: { l: number }) => Math.max(0.15, 1 - Math.abs(f.l - 0.4) / 0.4);
+  const vivid = [...fams]
+    .filter((f) => f.share >= 0.03)
+    .sort((a, b) => b.s * weight(b) * (0.55 + Math.min(1, b.share * 5)) - a.s * weight(a) * (0.55 + Math.min(1, a.share * 5)))[0] ?? fams[0];
+  const biggest = [...fams].sort((a, b) => b.share - a.share)[0];
+  const h = vivid.h;
+  const s = Math.min(0.9, Math.max(0.45, vivid.s));
+  const l = Math.min(0.52, Math.max(0.3, vivid.l));
+  const other = fams.find((f) => f !== vivid && f.share >= 0.05 && Math.abs(f.h - h) > 0.03);
+  const deepFam = biggest.l < vivid.l - 0.02 ? biggest : fams.filter((f) => f.l < vivid.l - 0.02).sort((a, b) => b.share - a.share)[0];
   return {
     primary: hsl(h, s, l),
-    primarySoft: hsl(h, s * 0.85, Math.min(0.68, l + 0.16)),
-    pastel: hsl(h, Math.min(0.55, s * 0.7), 0.92),
+    primarySoft: hsl(h, s * 0.95, Math.min(0.66, l + 0.16)),
+    // the background carries the icon's hue instead of sitting near white
+    pastel: hsl(h, Math.min(0.42, s * 0.62), 0.9),
     ink: INK,
     muted: MUTED,
+    accent: other ? hsl(other.h, Math.min(0.85, Math.max(0.35, other.s)), Math.min(0.52, Math.max(0.26, other.l))) : undefined,
+    deep: deepFam ? hsl(deepFam.h, Math.min(0.6, Math.max(0.22, deepFam.s)), Math.min(0.3, Math.max(0.12, deepFam.l))) : undefined,
   };
+}
+
+/** The same colour as a hex string, for showing the user what was picked. */
+export function toHex(color: string): string {
+  const [r, g, b] = resolveRgb(color);
+  return `#${[r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`;
 }
 
 export function paletteFromImage(img: HTMLImageElement): Palette {
@@ -126,6 +168,18 @@ export function paletteFor(
 /** Any CSS colour as RGB: hex, hsl() or a named colour. */
 function resolveRgb(color: string): [number, number, number] {
   if (color.trim().startsWith('#')) return hexToRgb(color);
+  // hsl() is parsed directly: the swatches and the tests must work without a DOM
+  const m = color.match(/hsl\(\s*(-?[\d.]+)\s+(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%\s*\)/);
+  if (m) {
+    const h = (((Number(m[1]) / 360) % 1) + 1) % 1;
+    const s = Number(m[2]) / 100;
+    const l = Number(m[3]) / 100;
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h * 6) % 2) - 1));
+    const mm = l - c / 2;
+    const rgb = h < 1 / 6 ? [c, x, 0] : h < 2 / 6 ? [x, c, 0] : h < 3 / 6 ? [0, c, x] : h < 4 / 6 ? [0, x, c] : h < 5 / 6 ? [x, 0, c] : [c, 0, x];
+    return rgb.map((v) => Math.round((v + mm) * 255)) as [number, number, number];
+  }
   const probe = document.createElement('canvas').getContext('2d');
   if (probe) {
     probe.fillStyle = '#000000';

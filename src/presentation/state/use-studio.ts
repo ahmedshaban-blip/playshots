@@ -24,6 +24,8 @@ export function useStudio() {
   const [theme, setTheme] = useState<StudioTheme>(() => loadTheme(DEFAULT_THEME));
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
   const [sizeKey, setSizeKey] = useState<SizeKey>('phone');
+  // which element on the canvas is selected: the headline today, more later
+  const [selected, setSelected] = useState<'headline' | null>(null);
   const [log, setLog] = useState<LogLine[]>([]);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
@@ -250,6 +252,8 @@ export function useStudio() {
     setBlock,
     setActiveId,
     setSizeKey,
+    selected,
+    setSelected,
     setToast,
     notify,
     addFiles,

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../../i18n/use-i18n.ts';
 import { SIZES } from '../../../domain/model/sizes.ts';
-import { headlineScaleForFloor, sizeSlots, storeIssues, storeReadability } from '../../../domain/rules/store-preview.ts';
+import { floorFix, headlineScaleForFloor, sizeSlots, storeIssues, storeReadability } from '../../../domain/rules/store-preview.ts';
+import { measureInkHeight } from '../../../render/text-metrics.ts';
+import { headlineSize } from '../../../domain/rules/layout.ts';
 import type { Studio } from '../../state/use-studio.ts';
 import { renderThumbs } from '../../services/preview-thumbs.ts';
 import { Button } from '../../ui/button.tsx';
@@ -16,9 +18,22 @@ export function StorePreview({ studio, onClose }: { studio: Studio; onClose: () 
   const [thumbs, setThumbs] = useState<string[]>([]);
   const [shown, setShown] = useState(0);
   const phone = SIZES[0];
-  const issues = useMemo(() => storeIssues(studio.shots, studio.theme), [studio.shots, studio.theme]);
+  const ink = useMemo(() => {
+    const px = headlineSize(phone, studio.theme);
+    return measureInkHeight(studio.active?.caption ?? '', studio.theme.arabicFont, studio.theme.headlineWeight || 700, px);
+  }, [studio.active?.caption, studio.theme, phone]);
+  const issues = useMemo(() => storeIssues(studio.shots, studio.theme, ink), [studio.shots, studio.theme, ink]);
   const slots = useMemo(() => sizeSlots(studio.shots), [studio.shots]);
-  const read = useMemo(() => storeReadability(phone, studio.theme), [studio.theme]);
+  const read = useMemo(() => storeReadability(phone, studio.theme, ink), [studio.theme, ink]);
+  // the landscape preset is read at the same row width, so it needs its own number
+  const featureFix = useMemo(() => {
+    const feature = SIZES.find((s) => s.landscape);
+    if (!feature) return null;
+    const px = headlineSize(feature, studio.theme);
+    const fInk = measureInkHeight(studio.active?.caption ?? '', studio.theme.arabicFont, studio.theme.headlineWeight || 700, px);
+    const fix = floorFix(feature, studio.theme, fInk);
+    return fix && fix.reachable ? fix.pct : null;
+  }, [studio.active?.caption, studio.theme]);
   const name = studio.settings.appName.trim() || studio.theme.appName || 'App';
   // no developer field exists yet, so the listing's sub-line is the tagline
   const dev = studio.settings.tagline.trim() || studio.theme.tagline || '';
@@ -89,7 +104,7 @@ export function StorePreview({ studio, onClose }: { studio: Studio; onClose: () 
           <div className="pv-side">
             <span className="pv-mobile-note muted small">{t('previewShown')}</span>
             <StoreListing width={270} name={name} developer={dev} icon={studio.settings.icon} thumbs={thumbs} view={view} active={shown} />
-            <ReadabilityCard read={read} />
+            <ReadabilityCard read={read} featurePct={featureFix} />
           </div>
         </div>
 
