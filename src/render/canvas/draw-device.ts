@@ -73,8 +73,15 @@ function captureEndsInOwnBar(screen: HTMLImageElement): boolean {
   const luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
   const uniform = n / (rows * N) >= 0.9;
   const dark = luma < 0.2;
-  ownBarCache.set(screen, uniform && dark);
-  return uniform && dark;
+  // A bar has to stand out from the screen above it: a capture that is simply
+  // dark all over (a black splash, a dark page) has no bar of its own, and
+  // treating it as one would deny it the navigation bar.
+  const above = Math.round(N * 0.8);
+  const mid = cx.getImageData(Math.round(N / 2), above, 1, 1).data;
+  const midLuma = (0.2126 * mid[0] + 0.7152 * mid[1] + 0.0722 * mid[2]) / 255;
+  const stands = Math.abs(luma - midLuma) > 0.06;
+  ownBarCache.set(screen, uniform && dark && stands);
+  return uniform && dark && stands;
 }
 
 /** Screenshot + device frame composited into one plate, then warped in 3D. */
