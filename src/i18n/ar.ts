@@ -14,6 +14,7 @@ export const AR: Record<string, string> = {
     dropTitle: 'اسحب سكرين شوتس التطبيق هنا',
     dropBody: 'أو اضغط للاختيار — من 2 لـ 8 صور',
     loadSample: 'جرّب بمثال جاهز',
+    cropTopLabel: 'اقص من أعلى اللقطة (بكسل)',
     captionHint: 'اقرأ أخبارك | بسرعة',
     accent: 'الكلمة المميزة',
     badge: 'البادج',

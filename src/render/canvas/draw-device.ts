@@ -47,6 +47,8 @@ export interface DeviceOpts {
    * whole-pixel move. Off for every still render, including export.
    */
   interactive?: boolean;
+  /** pixels to crop from the top of the capture; 0 or unset means no crop */
+  cropTopPx?: number;
 }
 
 const NAV_BLACK = '#000000';
@@ -297,19 +299,19 @@ function paintPlate(
     // Nothing moves: the band keeps its reserved height and the capture keeps its
     // position below it. What changes is the fill (below).
     const dy = inner.y + bandH;
-    const sy = Math.round(o.screen.naturalHeight * fit.cropTop);
+    const sy = Math.max(0, Math.min(o.screen.naturalHeight - 2, Math.round(o.cropTopPx ?? 0)));
 
     pctx.save();
     glassPath(pctx, inner);
     pctx.clip();
 
-    // The reserved band continues the capture's own row at the boundary - the
-    // first row we actually draw (sy) - stretched across the band: one row, exact
-    // pixels, no blur and no averaging. A blurred strip or a sampled colour can
-    // never equal that row, and on a gradient capture nothing else can either, so
-    // the boundary showed as a hairline at the sides of the notch.
+    // The band is one flat colour, averaged from a small patch of the capture's
+    // own background just inside the glass. It is never a stretched row: a row of
+    // an app's header smeared down the band and drew its icons as streaks, which is
+    // exactly what a band must not do. One colour cannot streak.
     if (bandH > 0) {
-      pctx.drawImage(o.screen, 0, sy, o.screen.naturalWidth, 1, inner.x, inner.y, inner.w, bandH);
+      pctx.fillStyle = topPatchColour(o.screen, sy);
+      pctx.fillRect(inner.x, inner.y, inner.w, bandH);
     }
 
     // gutters come from the capture's own edge strip, never a colour
@@ -357,16 +359,6 @@ function paintPlate(
       pctx.fillRect(inner.x, dy + drawH, inner.w, inner.y + inner.h - (dy + drawH));
     }
 
-    if (fit.drawBar) {
-      paintStatusBar(pctx, {
-        x: inner.x,
-        y: inner.y,
-        w: inner.w,
-        h: bandH,
-        ink: chromeInk(o.profile.bandLuma),
-        font: 'system-ui, -apple-system, sans-serif',
-      });
-    }
     // The nav bar sits inside the leftover band at whatever height the band has,
     // scaled rather than squashed or pushed over the capture: at gap 0 his
     // captures leave 52 px against a 70 px bar, so it draws at 74%. Below 45% of
@@ -404,6 +396,23 @@ function paintPlate(
     pctx.lineWidth = Math.max(2, w * 0.006);
     roundRect(pctx, 1, 1, w - 2, h - 2, glass.r);
     pctx.stroke();
+  }
+
+  // The chrome goes on last: the frame is drawn over the screen, and a clock drawn
+  // before it is a clock that can be covered.
+  if (fit.drawBar) {
+    pctx.save();
+    glassPath(pctx, inner);
+    pctx.clip();
+    paintStatusBar(pctx, {
+      x: inner.x,
+      y: inner.y,
+      w: inner.w,
+      h: bandH,
+      ink: chromeInk(o.profile.bandLuma),
+      font: 'system-ui, -apple-system, sans-serif',
+    });
+    pctx.restore();
   }
 }
 
@@ -532,4 +541,37 @@ function paintPodiumFront(ctx: CanvasRenderingContext2D, o: DeviceOpts, w: numbe
   ctx.ellipse(o.cx, capY, rx, ry, 0, 0, Math.PI);
   ctx.stroke();
   ctx.restore();
+}
+
+/**
+ * The capture's background colour at the top of the screen: an 8x8 patch about 4%
+ * in from the left edge, averaged to one colour. Averaging a patch rather than
+ * sampling a pixel keeps a glyph or an icon edge from deciding the band's colour.
+ */
+const patchCache = new WeakMap<HTMLImageElement, Map<number, string>>();
+
+function topPatchColour(img: HTMLImageElement, sy: number): string {
+  let perImage = patchCache.get(img);
+  if (!perImage) {
+    perImage = new Map();
+    patchCache.set(img, perImage);
+  }
+  const known = perImage.get(sy);
+  if (known) return known;
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  const px = Math.round(w * 0.04);
+  const pw = Math.max(4, Math.round(w * 0.06));
+  const py = Math.min(h - 1, sy + Math.max(1, Math.round(h * 0.004)));
+  const ph = Math.max(4, Math.round(h * 0.012));
+  const small = document.createElement('canvas');
+  small.width = 1;
+  small.height = 1;
+  const sctx = small.getContext('2d');
+  if (!sctx) return '#ffffff';
+  sctx.drawImage(img, px, py, pw, ph, 0, 0, 1, 1);
+  const d = sctx.getImageData(0, 0, 1, 1).data;
+  const colour = `rgb(${d[0]}, ${d[1]}, ${d[2]})`;
+  perImage.set(sy, colour);
+  return colour;
 }
