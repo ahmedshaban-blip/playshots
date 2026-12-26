@@ -26,7 +26,7 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
   const w = o.width;
   const h = w * FRAME_ASPECT;
 
-  if (o.podium) paintPodium(ctx, o, w, h);
+  if (o.podium) paintPodiumBack(ctx, o, w, h);
 
   const plate = document.createElement('canvas');
   plate.width = Math.round(w * 1.6);
@@ -46,9 +46,9 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
   pctx.fillStyle = '#04060a';
   pctx.fillRect(0, 0, w, h);
 
-  // The screenshot sits inside the glass by a margin, and inside a safe area:
-  // the status bar and the home indicator each get their own empty band, so no
-  // part of the app's own interface is ever covered by them.
+  // The screenshot sits inside the glass by a margin. The status bar and home
+  // indicator are overlays on top of it, the way a real phone shows them: the
+  // app's own content runs underneath, it is not carved out of the layout.
   const margin = iw * Math.min(0.04, Math.max(0, o.screenInset));
   if (o.screen && o.screen.naturalWidth && iw - margin * 2 > 8 && ih - margin * 2 > 8) {
     const sw = o.screen.naturalWidth;
@@ -57,37 +57,26 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
     const gh = ih - margin * 2;
     const gx = inset + margin;
     const gy = inset + margin;
-    const topBand = o.statusBar ? gh * 0.075 : 0;
-    const bottomBand = o.statusBar ? gh * 0.045 : 0;
-    const contentH = Math.max(8, gh - topBand - bottomBand);
     const inner = Math.max(4, radius - margin * 0.6);
 
     pctx.save();
     roundRect(pctx, gx, gy, gw, gh, inner);
     pctx.clip();
-
-    // Cover the content area, anchored to the top of the app screen.
-    const scale = Math.max(gw / sw, contentH / sh);
-    pctx.drawImage(o.screen, gx + (gw - sw * scale) / 2, gy + topBand, sw * scale, sh * scale);
-
-    // The bands continue the app's own edge colour rather than cutting it off.
-    const topColour = edgeColour(pctx, gx, gy + topBand, gw);
-    const bottomColour = edgeColour(pctx, gx, gy + topBand + contentH - 2, gw);
-    pctx.fillStyle = topColour.css;
-    pctx.fillRect(gx, gy, gw, topBand + 1);
-    pctx.fillStyle = bottomColour.css;
-    pctx.fillRect(gx, gy + topBand + contentH - 1, gw, bottomBand + 2);
+    const scale = Math.max(gw / sw, gh / sh);
+    pctx.drawImage(o.screen, gx + (gw - sw * scale) / 2, gy + (gh - sh * scale) / 2, sw * scale, sh * scale);
     pctx.restore();
 
     if (o.statusBar) {
+      const top = edgeColour(pctx, gx, gy + gh * 0.012, gw);
+      const bottom = edgeColour(pctx, gx, gy + gh * 0.965, gw);
       paintStatusBar(pctx, {
         x: gx,
         y: gy,
         w: gw,
-        ink: topColour.dark ? '#ffffff' : '#0b1220',
+        ink: top.dark ? '#ffffff' : '#0b1220',
         font: 'system-ui, -apple-system, sans-serif',
       });
-      paintHomeBar(pctx, gx, gy + gh - bottomBand * 0.72, gw, bottomColour.dark ? '#ffffff' : '#0b1220');
+      paintHomeBar(pctx, gx, gy + gh - gh * 0.028, gw, bottom.dark ? '#ffffff' : '#0b1220');
     }
   }
   pctx.restore();
@@ -114,16 +103,24 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
 
   const quad = tiltedQuad(o.cx, o.cy, w, h, o.tiltZ);
   drawWarped(ctx, plate, quad, 260);
+
+  if (o.podium) paintPodiumFront(ctx, o, w, h);
 }
 
-function paintPodium(ctx: CanvasRenderingContext2D, o: DeviceOpts, w: number, h: number): void {
+function podiumGeometry(o: DeviceOpts, w: number, h: number) {
   const rx = w * 0.68;
   const ry = w * 0.105;
   const depth = w * 0.16;
-  // The phone's bottom edge lands on the cap surface, so it stands on the cylinder.
-  const capY = o.cy + h * 0.5;
+  // The phone's base sits slightly above the cap centre, so the cap's front rim
+  // crosses it a little and the device reads as standing on the podium.
+  const capY = o.cy + h * 0.5 + ry * 0.34;
   const base = mix(o.palette.primarySoft, '#ffffff', 0.3);
   const lip = mix(o.palette.primarySoft, '#ffffff', 0.12);
+  return { rx, ry, depth, capY, base, lip };
+}
+
+function paintPodiumBack(ctx: CanvasRenderingContext2D, o: DeviceOpts, w: number, h: number): void {
+  const { rx, ry, depth, capY, base, lip } = podiumGeometry(o, w, h);
 
   ctx.save();
   ctx.filter = `blur(${Math.round(w * 0.05)}px)`;
@@ -163,11 +160,30 @@ function paintPodium(ctx: CanvasRenderingContext2D, o: DeviceOpts, w: number, h:
   ctx.filter = `blur(${Math.round(w * 0.018)}px)`;
   ctx.fillStyle = 'rgba(15,23,42,0.34)';
   ctx.beginPath();
-  ctx.ellipse(o.cx, capY + ry * 0.06, w * 0.36, ry * 0.62, 0, 0, Math.PI * 2);
+  ctx.ellipse(o.cx, capY - ry * 0.1, w * 0.36, ry * 0.62, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
 
+/** The front rim of the cap, drawn over the phone so its base sits behind it. */
+function paintPodiumFront(ctx: CanvasRenderingContext2D, o: DeviceOpts, w: number, h: number): void {
+  const { rx, ry, capY, base } = podiumGeometry(o, w, h);
+  ctx.save();
+  const lip = ctx.createLinearGradient(0, capY, 0, capY + ry);
+  lip.addColorStop(0, mix(base, '#ffffff', 0.28));
+  lip.addColorStop(1, shade(base, 0.94));
+  ctx.fillStyle = lip;
+  ctx.beginPath();
+  ctx.ellipse(o.cx, capY, rx, ry, 0, 0, Math.PI);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = Math.max(1, w * 0.002);
+  ctx.beginPath();
+  ctx.ellipse(o.cx, capY, rx, ry, 0, 0, Math.PI);
+  ctx.stroke();
+  ctx.restore();
+}
 
 /** Average colour of one row of the composited screen, for the safe-area bands. */
 function edgeColour(
