@@ -116,7 +116,12 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
       drawH,
     );
     if (fit.gutterBottom > 0) {
-      fillFromStrip(pctx, o.screen, inner.x, dy + drawH, inner.w, inner.y + inner.h - (dy + drawH), 'bottom');
+      // The space under a short capture is leftover fit space, not a device
+      // feature, so it continues the capture's own background colour. Stretching
+      // the capture's last row here (what this used to do) turned a dark or
+      // transparent edge row into a solid black bar the full height of the band.
+      pctx.fillStyle = o.profile.bottomColor;
+      pctx.fillRect(inner.x, dy + drawH, inner.w, inner.y + inner.h - (dy + drawH));
     }
 
     if (fit.drawBar) {

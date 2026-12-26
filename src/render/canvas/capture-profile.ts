@@ -27,6 +27,13 @@ export interface CaptureProfile {
   ownBar: boolean;
   /** mean luma of the capture's top band, 0..1: the bar ink has to contrast with it */
   bandLuma: number;
+  /**
+   * The capture's own background colour at its bottom edge, as #rrggbb. The
+   * leftover band under a short capture continues this colour; it must not be
+   * taken from the edge row alone, because a dark system bar or a transparent
+   * row there is not the capture's background.
+   */
+  bottomColor: string;
 }
 
 const EMPTY: CaptureProfile = {
@@ -38,7 +45,33 @@ const EMPTY: CaptureProfile = {
   photographic: false,
   ownBar: false,
   bandLuma: 0.5,
+  bottomColor: '#04060a',
 };
+
+/**
+ * The capture's own background at its bottom edge: the most common colour in its
+ * bottom rows, so a dark system bar or a transparent edge row cannot decide what
+ * the leftover band looks like. Pure: pixels in, colour out.
+ */
+export function bottomBandColor(data: Uint8ClampedArray, w: number, h: number, rows = 0.08): string {
+  if (!w || !h) return '#04060a';
+  const from = Math.max(0, h - Math.max(2, Math.round(h * rows)));
+  const counts = new Map<number, number>();
+  for (let y = from; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (data[i + 3] < 8) continue; // a transparent row carries no colour
+      const key = ((data[i] >> 2) << 12) | ((data[i + 1] >> 2) << 6) | (data[i + 2] >> 2);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  }
+  let best = -1;
+  let bestCount = 0;
+  for (const [key, n] of counts) if (n > bestCount) { best = key; bestCount = n; }
+  if (best < 0) return '#04060a';
+  const hex = (v: number) => v.toString(16).padStart(2, '0');
+  return `#${hex(((best >> 12) & 63) << 2)}${hex(((best >> 6) & 63) << 2)}${hex((best & 63) << 2)}`;
+}
 
 /** Works on any grayscale grid: the browser path only supplies the pixels. */
 export function profileFromLuma(
@@ -46,6 +79,7 @@ export function profileFromLuma(
   w: number,
   h: number,
   cutoutSpan: [number, number],
+  bottomColor?: string,
 ): CaptureProfile {
   if (!w || !h) return EMPTY;
   const x0 = Math.round(w * EDGE_EXCLUDE);
@@ -144,7 +178,19 @@ export function profileFromLuma(
     photographic,
     ownBar,
     bandLuma: bandMean / 255,
+    bottomColor: bottomColor ?? greyOf(modals, h),
   };
+}
+
+/** Fallback for callers that only have luma: the bottom band's own grey. */
+function greyOf(modals: number[], h: number): string {
+  const rows = Math.max(2, Math.round(h * 0.08));
+  let sum = 0;
+  let n = 0;
+  for (let y = Math.max(0, h - rows); y < h; y++) { sum += modals[y] ?? 0; n++; }
+  const v = Math.max(0, Math.min(255, Math.round(sum / Math.max(1, n))));
+  const hex = v.toString(16).padStart(2, '0');
+  return `#${hex}${hex}${hex}`;
 }
 
 function rowInk(lum: Float32Array, w: number, y: number, x0: number, x1: number): number {
@@ -180,5 +226,5 @@ export function analyzeCapture(
   for (let i = 0; i < w * h; i++) {
     lum[i] = 0.2126 * data[i * 4] + 0.7152 * data[i * 4 + 1] + 0.0722 * data[i * 4 + 2];
   }
-  return profileFromLuma(lum, w, h, cutoutSpan);
+  return profileFromLuma(lum, w, h, cutoutSpan, bottomBandColor(data, w, h));
 }
