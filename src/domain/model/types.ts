@@ -23,6 +23,8 @@ export interface Shot {
   bgStatus: BgStatus;
   bgError?: string;
   pills: string[];
+  /** Icon per pill, in pill order; 'app' draws the app icon. */
+  pillIcons?: string[];
   offsetX: number;
   offsetY: number;
   phoneScale: number;
@@ -34,13 +36,19 @@ export interface StudioTheme {
   bg2: string;
   accent: string;
   textColor: string;
+  /** Latin family for the app name; Arabic family for headline and tagline. */
+  latinFont: string;
+  arabicFont: string;
   font: string;
   headlineScale: number;
   /** Gap between the screenshot and the bezel, as a fraction of the screen width. */
   screenInset: number;
   props: PropsMode;
   showBadge: boolean;
-  showStatusBar: boolean;
+  /** undefined = auto: on for a cutout frame whose screenshot has no bar. */
+  showStatusBar?: boolean;
+  /** Cutout safe-area band: content starts below the island, nothing under it. */
+  safeAreaBand: boolean;
   showShadow: boolean;
   preset: string;
   paletteSource: PaletteSource;

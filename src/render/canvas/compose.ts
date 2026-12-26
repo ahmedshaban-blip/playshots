@@ -7,6 +7,7 @@ import { paintBrand } from './draw-brand.ts';
 import { paintShowcaseHeadline } from './draw-showcase-headline.ts';
 import { paintFeaturePills } from './draw-pills.ts';
 import { paintDevice } from './draw-device.ts';
+import { detectStatusBar } from './status-detect.ts';
 
 export interface ComposeArgs {
   size: PlaySize;
@@ -16,7 +17,7 @@ export interface ComposeArgs {
   background: HTMLImageElement | null;
   icon: HTMLImageElement | null;
   frame: HTMLImageElement | null;
-  device?: { aspect: number; inset: number; radius: number };
+  device?: { aspect: number; inset: number; radius: number; cutout: 'island' | 'hole' | 'none' };
   palette: Palette;
   safeZone?: boolean;
   /** Layout direction follows the copy-language setting, not the detected script. */
@@ -39,14 +40,15 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   }
 
   paintBrand(ctx, {
-    x: geo.padX,
-    y: geo.padX,
-    size: Math.round(geo.w * 0.122),
+    padX: geo.padX,
+    canvasW: geo.w,
     name: theme.appName,
     tagline: theme.tagline,
     icon: a.icon,
     palette,
-    font: theme.font,
+    latinFont: theme.latinFont ?? 'Plus Jakarta Sans',
+    arabicFont: theme.arabicFont ?? 'Cairo',
+    rtl: false,
   });
 
   paintShowcaseHeadline(ctx, {
@@ -57,10 +59,16 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     accent: shot.accent,
     badge: theme.showBadge ? shot.badge : '',
     palette,
-    font: theme.font,
+    font: theme.arabicFont ?? theme.font,
     rtl,
     size: Math.round(geo.w * 0.073 * theme.headlineScale),
   });
+
+  // A capture with its own bar keeps it; a cutout frame needs a band either way
+  // so the hardware never sits on app content.
+  const hasOwnBar = detectStatusBar(a.screen);
+  const cutout = (a.device?.cutout ?? 'island') !== 'none';
+  const statusBar = theme.showStatusBar === true || (theme.showStatusBar !== false && cutout && !hasOwnBar);
 
   paintDevice(ctx, {
     cx: geo.phone.cx,
@@ -74,7 +82,9 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     tiltZ: shot.tilt,
     tiltY: -6,
     screenInset: theme.screenInset ?? 0,
-    statusBar: theme.showStatusBar === true,
+    statusBar,
+    safeAreaBand: cutout && theme.safeAreaBand !== false,
+    cutout: a.device?.cutout ?? 'island',
     palette,
     podium: true,
     shadow: theme.showShadow,
@@ -85,8 +95,10 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     top: Math.round(geo.h * 0.47),
     width: Math.round(geo.w * 0.34),
     items: shot.pills,
+    icons: shot.pillIcons,
+    appIcon: a.icon,
     palette,
-    font: theme.font,
+    font: theme.arabicFont ?? theme.font,
     rtl,
   });
 

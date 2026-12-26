@@ -1,71 +1,109 @@
 import type { Palette } from '../palette.ts';
 
-/** Brand anchor: the app icon in a squircle, name under it, tagline below. */
-export function paintBrand(
-  ctx: CanvasRenderingContext2D,
-  opts: { x: number; y: number; size: number; name: string; tagline: string; icon: HTMLImageElement | null; palette: Palette; font: string },
-): void {
-  const { x, y, size, name, tagline, icon, palette, font } = opts;
+/**
+ * Corner lockup: icon tile, app name under it, tagline below. Sizes are
+ * multiples of the canvas width so every Play size follows the same spec, and
+ * the lockup mirrors to the right edge for Arabic output.
+ */
+export interface BrandOpts {
+  padX: number;
+  canvasW: number;
+  name: string;
+  tagline: string;
+  icon: HTMLImageElement | null;
+  palette: Palette;
+  latinFont: string;
+  arabicFont: string;
+  rtl: boolean;
+}
+
+export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): void {
+  const side = Math.round(o.canvasW * 0.1444);
+  const x = o.rtl ? o.canvasW - o.padX - side : o.padX;
+  const y = o.padX;
+  const ink = '#0F172A';
 
   ctx.save();
-  ctx.shadowColor = 'rgba(15,23,42,0.18)';
-  ctx.shadowBlur = size * 0.28;
-  ctx.shadowOffsetY = size * 0.08;
+  ctx.shadowColor = 'rgba(15,23,42,0.14)';
+  ctx.shadowBlur = side * 0.22;
+  ctx.shadowOffsetY = side * 0.06;
   ctx.fillStyle = '#ffffff';
-  roundRect(ctx, x, y, size, size, size * 0.28);
+  roundRect(ctx, x, y, side, side, side * 0.22);
   ctx.fill();
   ctx.shadowBlur = 0;
-  if (icon) {
+  ctx.shadowOffsetY = 0;
+  if (o.icon) {
     ctx.save();
-    roundRect(ctx, x, y, size, size, size * 0.28);
+    roundRect(ctx, x, y, side, side, side * 0.22);
     ctx.clip();
-    ctx.drawImage(icon, x, y, size, size);
+    ctx.drawImage(o.icon, x, y, side, side);
     ctx.restore();
   } else {
-    ctx.fillStyle = palette.primary;
-    roundRect(ctx, x, y, size, size, size * 0.28);
+    ctx.fillStyle = o.palette.primary;
+    roundRect(ctx, x, y, side, side, side * 0.22);
     ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 ${Math.round(side * 0.46)}px "${o.latinFont}", system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText((o.name.trim()[0] ?? 'A').toUpperCase(), x + side / 2, y + side * 0.54);
   }
   ctx.restore();
 
-  let cursorY = y + size + size * 0.34;
-  ctx.textAlign = 'left';
-  ctx.direction = 'ltr';
-  ctx.fillStyle = palette.ink;
-  ctx.font = `800 ${Math.round(size * 0.32)}px "${font}", system-ui, sans-serif`;
-  ctx.fillText(name || 'App name', x, cursorY);
+  // Latin name: one weight up from the body, tracked to the reference ratio.
+  const nameSize = Math.round(o.canvasW * 0.0611);
+  const baseline = y + side + Math.round(o.canvasW * 0.0472);
+  ctx.save();
+  ctx.fillStyle = ink;
+  ctx.font = `800 ${nameSize}px "${o.latinFont}", system-ui, sans-serif`;
+  ctx.textAlign = o.rtl ? 'right' : 'left';
+  ctx.textBaseline = 'alphabetic';
+  const nameX = o.rtl ? o.canvasW - o.padX : o.padX;
+  withTracking(ctx, Math.round(o.canvasW * 0.0012), () => ctx.fillText(o.name || 'App name', nameX, baseline));
+  ctx.restore();
 
-  if (tagline.trim()) {
-    ctx.fillStyle = palette.muted;
-    ctx.font = `500 ${Math.round(size * 0.22)}px "${font}", system-ui, sans-serif`;
-    const words = tagline.trim().split(/\s+/);
-    const lines: string[] = [];
-    let line = '';
-    const maxWidth = size * 2.6;
-    for (const word of words) {
-      const probe = line ? `${line} ${word}` : word;
-      if (ctx.measureText(probe).width > maxWidth && line) {
-        lines.push(line);
-        line = word;
-      } else {
-        line = probe;
-      }
-    }
-    if (line) lines.push(line);
-    for (const text of lines.slice(0, 2)) {
-      cursorY += size * 0.28;
-      ctx.fillText(text, x, cursorY);
-    }
-  }
+  if (!o.tagline.trim()) return;
+  const tagSize = Math.round(o.canvasW * 0.0315);
+  ctx.save();
+  ctx.fillStyle = '#475467';
+  ctx.font = `600 ${tagSize}px "${o.arabicFont}", system-ui, sans-serif`;
+  ctx.textAlign = o.rtl ? 'right' : 'left';
+  ctx.direction = o.rtl ? 'rtl' : 'ltr';
+  ctx.textBaseline = 'top';
+  ctx.fillText(o.tagline.trim(), o.rtl ? o.canvasW - o.padX : o.padX, baseline + Math.round(o.canvasW * 0.0204));
+  ctx.restore();
 }
 
-export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  const radius = Math.min(r, w / 2, h / 2);
+/** Letter spacing through the canvas when it exists, else glyph by glyph. */
+function withTracking(ctx: CanvasRenderingContext2D, px: number, draw: () => void): void {
+  const ctxWithSpacing = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
+  if ('letterSpacing' in ctxWithSpacing) {
+    ctxWithSpacing.letterSpacing = `${px}px`;
+    draw();
+    ctxWithSpacing.letterSpacing = '0px';
+    return;
+  }
+  draw();
+}
+
+export function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  const radius = Math.max(0, Math.min(r, Math.min(w, h) / 2));
   ctx.beginPath();
   ctx.moveTo(x + radius, y);
-  ctx.arcTo(x + w, y, x + w, y + h, radius);
-  ctx.arcTo(x + w, y + h, x, y + h, radius);
-  ctx.arcTo(x, y + h, x, y, radius);
-  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
   ctx.closePath();
 }

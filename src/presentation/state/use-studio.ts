@@ -140,9 +140,10 @@ export function useStudio() {
   );
 
   const loadSample = useCallback(() => {
-    const sample = sampleShots();
-    setShots(sample);
-    setActiveId(sample[0].id);
+    void sampleShots().then((sample) => {
+      setShots(sample);
+      setActiveId(sample[0].id);
+    });
   }, []);
 
   const removeShot = useCallback((id: string) => {

@@ -1,11 +1,14 @@
 import type { Palette } from '../palette.ts';
 import { roundRect } from './draw-brand.ts';
+import { paintGlyph } from './glyphs.ts';
 
 export interface PillsOpts {
   left: number;
   top: number;
   width: number;
   items: string[];
+  icons?: string[];
+  appIcon?: HTMLImageElement | null;
   palette: Palette;
   font: string;
   rtl: boolean;
@@ -32,12 +35,13 @@ export function paintFeaturePills(ctx: CanvasRenderingContext2D, o: PillsOpts): 
     ctx.fill();
     ctx.shadowBlur = 0;
 
-    const dotR = cardH * 0.19;
+    const dotR = cardH * 0.2;
     const dotX = o.rtl ? o.width - cardH * 0.34 : cardH * 0.34;
     ctx.fillStyle = o.palette.primary;
     ctx.beginPath();
     ctx.arc(dotX, y + cardH / 2, dotR, 0, Math.PI * 2);
     ctx.fill();
+    paintGlyph(ctx, o.icons?.[index] ?? 'app', dotX, y + cardH / 2, dotR * 1.25, '#ffffff', o.appIcon ?? null);
 
     ctx.save();
     ctx.shadowBlur = 0;

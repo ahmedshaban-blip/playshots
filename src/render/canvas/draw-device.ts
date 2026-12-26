@@ -1,5 +1,6 @@
 import type { Palette } from '../palette.ts';
-import { drawWarped, tiltedQuad } from './homography.ts';
+import { tiltedQuad } from './homography.ts';
+import { warpPlate } from './warp.ts';
 import { roundRect } from './draw-brand.ts';
 import { paintHomeBar, paintStatusBar } from './draw-status-bar.ts';
 
@@ -19,6 +20,9 @@ export interface DeviceOpts {
   tiltY: number;
   screenInset: number;
   statusBar: boolean;
+  /** Paints the cutout's safe-area band and moves the content below it. */
+  safeAreaBand: boolean;
+  cutout: 'island' | 'hole' | 'none';
   palette: Palette;
   podium: boolean;
   shadow: boolean;
@@ -49,6 +53,11 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
   pctx.fillStyle = '#04060a';
   pctx.fillRect(0, 0, w, h);
 
+  // A real capture never has app content under the island: the app respects the
+  // safe area. With the band on, the content starts below the cutout instead.
+  const bandH =
+    o.safeAreaBand && o.cutout !== 'none' ? ih * (o.cutout === 'hole' ? 0.059 : 0.062) : 0;
+
   // The screenshot sits inside the glass by a margin. The status bar and home
   // indicator are overlays on top of it, the way a real phone shows them: the
   // app's own content runs underneath, it is not carved out of the layout.
@@ -57,9 +66,9 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
     const sw = o.screen.naturalWidth;
     const sh = o.screen.naturalHeight;
     const gw = iw - margin * 2;
-    const gh = ih - margin * 2;
+    const gh = ih - margin * 2 - bandH;
     const gx = inset + margin;
-    const gy = inset + margin;
+    const gy = inset + margin + bandH;
     const inner = Math.max(4, radius - margin * 0.6);
 
     pctx.save();
@@ -68,6 +77,16 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
     const scale = Math.max(gw / sw, gh / sh);
     pctx.drawImage(o.screen, gx + (gw - sw * scale) / 2, gy + (gh - sh * scale) / 2, sw * scale, sh * scale);
     pctx.restore();
+
+    if (bandH > 0) {
+      const tone = edgeColour(pctx, gx, gy + gh * 0.01, gw);
+      pctx.save();
+      roundRect(pctx, inset, inset, iw, bandH + inset * 0.5, radius);
+      pctx.clip();
+      pctx.fillStyle = tone.css;
+      pctx.fillRect(inset, inset, iw, bandH + inset * 0.5);
+      pctx.restore();
+    }
 
     if (o.statusBar) {
       const top = edgeColour(pctx, gx, gy + gh * 0.02, gw);
@@ -105,7 +124,7 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
   }
 
   const quad = tiltedQuad(o.cx, o.cy, w, h, o.tiltZ);
-  drawWarped(ctx, plate, quad, 260);
+  warpPlate(ctx, plate, quad);
 
   if (o.podium) paintPodiumFront(ctx, o, w, h);
 }

@@ -76,12 +76,25 @@ export function StylePane({ studio }: { studio: Studio }) {
         onChange={(v) => patchTheme({ screenInset: v / 100 })}
       />
 
-      <Field label={t('font')}>
-        <select className="select" value={theme.font} onChange={(e) => patchTheme({ font: e.target.value })}>
-          <option value="Cairo">Cairo — عربي</option>
-          <option value="Tajawal">Tajawal — عربي</option>
-          <option value="Space Grotesk">Space Grotesk — Latin</option>
-          <option value="Plus Jakarta Sans">Plus Jakarta Sans — Latin</option>
+      <Field label={t('latinFont')}>
+        <select
+          className="select"
+          value={theme.latinFont ?? 'Plus Jakarta Sans'}
+          onChange={(e) => patchTheme({ latinFont: e.target.value })}
+        >
+          <option value="Plus Jakarta Sans">Plus Jakarta Sans</option>
+          <option value="Space Grotesk">Space Grotesk</option>
+        </select>
+      </Field>
+
+      <Field label={t('arabicFont')}>
+        <select
+          className="select"
+          value={theme.arabicFont ?? 'Cairo'}
+          onChange={(e) => patchTheme({ arabicFont: e.target.value })}
+        >
+          <option value="Cairo">Cairo</option>
+          <option value="Tajawal">Tajawal</option>
         </select>
       </Field>
 
@@ -113,6 +126,7 @@ export function StylePane({ studio }: { studio: Studio }) {
       />
 
       <Toggle checked={theme.showStatusBar !== false} onChange={(v) => patchTheme({ showStatusBar: v })} label={t('showStatusBar')} />
+      <Toggle checked={theme.safeAreaBand === true} onChange={(v) => patchTheme({ safeAreaBand: v })} label={t('safeAreaBand')} />
       <Toggle checked={theme.showBadge} onChange={(v) => patchTheme({ showBadge: v })} label={t('showBadge')} />
       <Toggle checked={theme.showShadow} onChange={(v) => patchTheme({ showShadow: v })} label={t('showShadow')} />
     </div>

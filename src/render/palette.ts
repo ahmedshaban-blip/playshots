@@ -123,8 +123,21 @@ export function paletteFor(
   return paletteFromColors(theme.bg1, theme.bg2, theme.accent, theme.textColor);
 }
 
+/** Any CSS colour as RGB: hex, hsl() or a named colour. */
+function resolveRgb(color: string): [number, number, number] {
+  if (color.trim().startsWith('#')) return hexToRgb(color);
+  const probe = document.createElement('canvas').getContext('2d');
+  if (probe) {
+    probe.fillStyle = '#000000';
+    probe.fillStyle = color;
+    const resolved = probe.fillStyle as string;
+    if (resolved.startsWith('#')) return hexToRgb(resolved);
+  }
+  return hexToRgb(color);
+}
+
 export function luminanceOf(color: string): number {
-  const [r, g, b] = hexToRgb(color).map((v) => {
+  const [r, g, b] = resolveRgb(color).map((v) => {
     const c = v / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });

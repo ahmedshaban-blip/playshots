@@ -90,9 +90,9 @@ def build(spec_path, finish_index, out_path):
         layer = Image.new('RGBA', size, (0, 0, 0, 0))
         ld = ImageDraw.Draw(layer)
         r = min(12, (y1 - y0) / 2)
-        rrect(ld, box, r, fill=shade(hexc(finish['bodyColor']), 0.72))
+        rrect(ld, box, r, fill=shade(hexc(finish['bodyColor']), 0.5))
         rrect(ld, (box[0] + p * 0.25, box[1] + p * 0.5, box[2] - p * 0.25, box[3] - p * 0.5),
-              r * 0.8, fill=hexc(finish['bodyColor']))
+              r * 0.8, fill=shade(hexc(finish['bodyColor']), 0.62))
         img.alpha_composite(layer)
 
     # clear the screen opening to full transparency

@@ -45,6 +45,26 @@ export function unitToQuad(quad: Quad): number[] {
   return [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1];
 }
 
+/** Inverse of unitToQuad: maps canvas points back to the unit square. */
+export function quadToUnit(quad: Quad): number[] {
+  const A: number[][] = [];
+  const b: number[] = [];
+  const pairs: [Pt, number, number][] = [
+    [quad[0], 0, 0],
+    [quad[1], 1, 0],
+    [quad[2], 1, 1],
+    [quad[3], 0, 1],
+  ];
+  for (const [p, u, v] of pairs) {
+    A.push([p.x, p.y, 1, 0, 0, 0, -u * p.x, -u * p.y]);
+    b.push(u);
+    A.push([0, 0, 0, p.x, p.y, 1, -v * p.x, -v * p.y]);
+    b.push(v);
+  }
+  const h = solve(A, b);
+  return [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1];
+}
+
 export function applyH(m: number[], u: number, v: number): Pt {
   const w = m[6] * u + m[7] * v + m[8];
   return { x: (m[0] * u + m[1] * v + m[2]) / w, y: (m[3] * u + m[4] * v + m[5]) / w };

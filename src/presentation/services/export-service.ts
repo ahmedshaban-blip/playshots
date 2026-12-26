@@ -10,7 +10,14 @@ import { paletteFor } from '../../render/palette.ts';
 
 const PORTRAIT = SIZES.filter((s) => !s.landscape);
 
+/** The export must not depend on the machine's fallback font. */
+async function readyFonts(): Promise<void> {
+  await document.fonts.ready;
+  if (!document.fonts.check('800 66px "Plus Jakarta Sans"')) throw new Error('font-latin-missing');
+}
+
 export async function buildZip(shots: Shot[], theme: StudioTheme, activeId: string, iconSrc = ''): Promise<Uint8Array> {
+  await readyFonts();
   const icon = iconSrc ? await loadImage(iconSrc) : null;
   const palette = paletteFor(theme, icon);
   const frames = new Map<string, HTMLImageElement>();
@@ -54,6 +61,7 @@ export async function exportAll(shots: Shot[], theme: StudioTheme, activeId: str
 }
 
 export async function exportOne(shot: Shot, theme: StudioTheme, sizeKey: string, iconSrc = ''): Promise<void> {
+  await readyFonts();
   const icon = iconSrc ? await loadImage(iconSrc) : null;
   const size = SIZES.find((s) => s.key === sizeKey) ?? SIZES[0];
   const screen = getImage(shot.src);

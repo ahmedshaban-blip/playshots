@@ -1,5 +1,6 @@
 import type { Shot } from '../../../domain/model/types.ts';
 import { useI18n } from '../../../i18n/use-i18n.ts';
+import { GLYPHS } from '../../../render/canvas/glyphs.ts';
 import { Button } from '../../ui/button.tsx';
 
 interface Props {
@@ -21,6 +22,30 @@ export function ShotCard({ index, shot, active, suggesting, onSelect, onPatch, o
     <div className={`shot-card${active ? ' is-active' : ''}`}>
       <img className="shot-thumb" src={shot.src} alt="" onClick={onSelect} draggable={false} />
       <div className="shot-fields">
+        {shot.pills.filter((p) => p.trim()).length > 0 && (
+          <div className="pill-icons">
+            {shot.pills.filter((p) => p.trim()).map((_, i) => (
+              <select
+                key={i}
+                className="select"
+                aria-label={`${t('pillIcon')} ${i + 1}`}
+                value={shot.pillIcons?.[i] ?? 'app'}
+                onChange={(e) => {
+                  const next = [...(shot.pillIcons ?? [])];
+                  while (next.length < shot.pills.length) next.push('app');
+                  next[i] = e.target.value;
+                  onPatch({ pillIcons: next });
+                }}
+              >
+                {GLYPHS.map((g) => (
+                  <option key={g} value={g}>
+                    {g === 'app' ? t('appIcon') : t(`glyph_${g}`)}
+                  </option>
+                ))}
+              </select>
+            ))}
+          </div>
+        )}
         <div className="shot-head">
           <span className="mono">#{index + 1}</span>
           <span className="status-pill" data-s={status} title={shot.bgError ?? ''}>
@@ -60,6 +85,30 @@ export function ShotCard({ index, shot, active, suggesting, onSelect, onPatch, o
           placeholder={t('pills')}
           onChange={(e) => onPatch({ pills: e.target.value.split('\n').map((line) => line.trimStart()) })}
         />
+        {shot.pills.filter((p) => p.trim()).length > 0 && (
+          <div className="pill-icons">
+            {shot.pills.filter((p) => p.trim()).map((_, i) => (
+              <select
+                key={i}
+                className="select"
+                aria-label={`${t('pillIcon')} ${i + 1}`}
+                value={shot.pillIcons?.[i] ?? 'app'}
+                onChange={(e) => {
+                  const next = [...(shot.pillIcons ?? [])];
+                  while (next.length < shot.pills.length) next.push('app');
+                  next[i] = e.target.value;
+                  onPatch({ pillIcons: next });
+                }}
+              >
+                {GLYPHS.map((g) => (
+                  <option key={g} value={g}>
+                    {g === 'app' ? t('appIcon') : t(`glyph_${g}`)}
+                  </option>
+                ))}
+              </select>
+            ))}
+          </div>
+        )}
         <div className="shot-head">
           <Button size="sm" onClick={onGenerate} disabled={status === 'busy'}>
             {t('genThis')}
