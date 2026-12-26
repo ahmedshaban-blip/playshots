@@ -48,7 +48,7 @@ export function BrandFields({ settings, onChange }: { settings: Settings; onChan
         <Field label={t('appName')}>
           <input className="input" value={settings.appName} onChange={(e) => onChange({ appName: e.target.value })} />
         </Field>
-        <Field label={t('tagline')}>
+        <Field label={t('taglineField')}>
           <input className="input" value={settings.tagline} onChange={(e) => onChange({ tagline: e.target.value })} />
         </Field>
       </div>

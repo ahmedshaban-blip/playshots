@@ -1,5 +1,6 @@
 export const EN: Record<string, string> = {
     tagline: 'Store screenshot studio',
+    taglineField: 'Line under the app name',
     settings: 'Settings',
     theme: 'Theme',
     size: 'Size',

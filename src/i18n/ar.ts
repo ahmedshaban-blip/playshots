@@ -1,5 +1,6 @@
 export const AR: Record<string, string> = {
     tagline: 'استوديو صور المتجر',
+    taglineField: 'السطر تحت الاسم',
     settings: 'الإعدادات',
     theme: 'الوضع',
     size: 'المقاس',

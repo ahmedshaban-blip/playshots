@@ -38,8 +38,8 @@ export const DEFAULT_THEME: StudioTheme = {
   showShadow: true,
   preset: 'quvlox',
   paletteSource: 'icon',
-  appName: 'Quvlox Reader',
-  tagline: 'قراءة أسرع، إشعارات أقل',
+  appName: '',
+  tagline: '',
 };
 
 export const DEFAULT_SETTINGS: Settings = {
