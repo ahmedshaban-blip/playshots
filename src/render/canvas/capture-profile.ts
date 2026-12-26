@@ -13,6 +13,8 @@ export const BAR_EXTENT = 0.018;
 const EDGE_EXCLUDE = 0.04;
 
 export interface CaptureProfile {
+  /** height in px of a status-bar-like band at the top, 0 when there is none */
+  barPx: number;
   /** capture height / capture width */
   aspect: number;
   /** first row with ink, as a fraction of the capture height */
@@ -46,6 +48,7 @@ const EMPTY: CaptureProfile = {
   photographic: false,
   ownBar: false,
   bandLuma: 0.5,
+  barPx: 0,
   bottomColor: '#04060a',
 };
 
@@ -162,8 +165,48 @@ export function profileFromLuma(
     photographic,
     ownBar,
     bandLuma: bandMean / 255,
+    barPx: barBandPx(modals, lum, w, h),
     bottomColor: bottomColor ?? greyOf(modals, h),
   };
+}
+
+
+/**
+ * Height of a status-bar-like band at the top: a horizontal strip that is
+ * near-uniform across its width and clearly different from the rows under it.
+ * Nothing is cropped unless both hold, and the number is exposed to the user so a
+ * wrong guess costs one edit rather than a wrong export.
+ */
+function barBandPx(modals: number[], lum: Float32Array, w: number, h: number): number {
+  const maxBand = Math.round(h * 0.12);
+  const sample = (y: number) => {
+    let lo = 255;
+    let hi = 0;
+    for (let x = 0; x < w; x += Math.max(1, Math.round(w / 60))) {
+      const v = lum[y * w + x];
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    return { lo, hi, mean: modals[y] ?? 0 };
+  };
+  for (let band = Math.round(h * 0.015); band <= maxBand; band += Math.max(1, Math.round(h * 0.004))) {
+    let uniform = true;
+    let sum = 0;
+    for (let y = 0; y < band; y++) {
+      const r = sample(y);
+      if (r.hi - r.lo > 26) { uniform = false; break; }
+      sum += r.mean;
+    }
+    if (!uniform) continue;
+    const bandMean = sum / band;
+    // the rows just under the band have to be clearly different from it
+    let below = 0;
+    const belowRows = Math.max(2, Math.round(h * 0.01));
+    for (let y = band; y < Math.min(h, band + belowRows); y++) below += modals[y] ?? 0;
+    below /= belowRows;
+    if (Math.abs(below - bandMean) > 8) return band;
+  }
+  return 0;
 }
 
 /** Fallback for callers that only have luma: the bottom band's own grey. */
