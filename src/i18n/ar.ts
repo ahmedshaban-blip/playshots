@@ -86,8 +86,6 @@ export const AR: Record<string, string> = {
     brandHint: 'الأيقونة هي مصدر الألوان — بنقرأ البكسل ونطلع منها اللون الأساسي.',
     pickIcon: 'اختار أيقونة',
     pills: 'الشرايط',
-    fitHeaderClear: 'العنوان بعيد عن النوتش',
-    fitOwnBar: 'شريط الحالة بتاع الصورة محفوظ',
     copyLang: 'لغة النصوص',
     copyLangHint: 'كل النصوص المولَّدة والاتجاه بيتبعوا الاختيار ده.',
     textModel: 'موديل النصوص',

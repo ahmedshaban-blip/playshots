@@ -219,7 +219,7 @@ function paintPodiumBack(ctx: CanvasRenderingContext2D, o: DeviceOpts, w: number
 
   // Contact shadow where the phone meets the cap: the rig's occlusion layer.
   const baseBox: Box = { x: o.cx - w * 0.52, y: capY - ry * 1.4, w: w * 1.04, h: ry * 2.6 };
-  occlusion(ctx, baseBox, 0.72);
+  occlusion(ctx, baseBox, 0.6);
   bounce(ctx, baseBox, rig);
   highlight(ctx, { x: o.cx - rx, y: capY - ry, w: rx * 2, h: ry * 2 }, rig, 0.42);
   ctx.restore();
