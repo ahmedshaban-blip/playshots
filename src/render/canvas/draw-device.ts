@@ -294,17 +294,23 @@ function paintPlate(
     const drawW = inner.w * fit.scale;
     const drawH = inner.w * o.profile.aspect * (1 - fit.cropTop) * fit.scale;
     const dx = inner.x + inner.w * fit.gutter;
-    // The screen starts at the capture's first visible row: no reserved strip, no
-    // fill, nothing of ours above the pixels. When the capture carries its own
-    // status bar those rows are cropped, so the screen's first row is the app's
-    // own content and the chrome is painted over it. A band here could never
-    // match a gradient capture, and on a solid one it still left an edge.
-    const dy = inner.y;
+    // Nothing moves: the band keeps its reserved height and the capture keeps its
+    // position below it. What changes is the fill (below).
+    const dy = inner.y + bandH;
     const sy = Math.round(o.screen.naturalHeight * fit.cropTop);
 
     pctx.save();
     glassPath(pctx, inner);
     pctx.clip();
+
+    // The reserved band continues the capture's own row at the boundary - the
+    // first row we actually draw (sy) - stretched across the band: one row, exact
+    // pixels, no blur and no averaging. A blurred strip or a sampled colour can
+    // never equal that row, and on a gradient capture nothing else can either, so
+    // the boundary showed as a hairline at the sides of the notch.
+    if (bandH > 0) {
+      pctx.drawImage(o.screen, 0, sy, o.screen.naturalWidth, 1, inner.x, inner.y, inner.w, bandH);
+    }
 
     // gutters come from the capture's own edge strip, never a colour
     if (fit.gutter > 0) {
@@ -323,7 +329,25 @@ function paintPlate(
       drawW,
       drawH,
     );
-
+    // The band is the capture's first drawn row, taken from the pixels that were
+    // just rendered rather than from the source row: once the capture is
+    // resampled its first row is a blend, and on a white screen a one-level
+    // difference across the full width reads as a hairline. Copying the rendered
+    // row makes the boundary identical by construction.
+    if (bandH > 0) {
+      const S = PLATE_SCALE;
+      pctx.drawImage(
+        pctx.canvas,
+        Math.round(inner.x * S),
+        Math.round(dy * S),
+        Math.max(1, Math.round(inner.w * S)),
+        1,
+        inner.x,
+        inner.y,
+        inner.w,
+        bandH,
+      );
+    }
     if (fit.gutterBottom > 0) {
       // The space under a short capture is leftover fit space. It is painted the
       // navigation bar's own black, never a colour sampled from the capture, so
