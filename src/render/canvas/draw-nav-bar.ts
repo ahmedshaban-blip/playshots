@@ -28,9 +28,11 @@ export interface NavBarOpts {
 
 export function paintNavBar(ctx: CanvasRenderingContext2D, o: NavBarOpts): void {
   const g = o.w * (22 / NAV_SCREEN_DP) * (o.scale ?? 1);
-  // The row sits a little above the band's centre, the way a real nav bar does:
-  // 40% of the band height instead of 50%, so the glyphs clear the bezel below.
-  const cy = o.y + o.h * 0.4;
+  // The glyphs sit centred on the band: the drawn box (the home circle plus its
+  // stroke, 0.43 of the glyph box) is symmetric about the row, so equal space
+  // above and below means the row is exactly at the band's middle. It used to sit
+  // at 40%, which left more air above than below.
+  const cy = o.y + o.h * 0.5;
   ctx.save();
   ctx.fillStyle = o.ink;
   ctx.strokeStyle = o.ink;
