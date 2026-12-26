@@ -3,6 +3,7 @@ import type { PlaySize } from '../../../domain/model/types.ts';
 import { boxToStage, stageTransform } from '../../../domain/rules/stage-transform.ts';
 import { headlineSize } from '../../../domain/rules/layout.ts';
 import { toHex } from '../../../render/palette.ts';
+import { STORE_MIN_PT, storeReadability } from '../../../domain/rules/store-preview.ts';
 import type { Studio } from '../../state/use-studio.ts';
 import { usePalette } from '../../state/use-palette.ts';
 import type { StageApi } from './use-stage-view.ts';
@@ -29,6 +30,8 @@ export function TextToolbar({ studio, stage, size }: { studio: Studio; stage: St
   const style = { top: above > 6 ? above : b.bottom + 10, left: Math.max(6, Math.min(b.left, wrap.clientWidth - 320)) };
 
   const px = headlineSize(size, studio.theme);
+  // the number the whole text editor exists for: what the eye reads in the store row
+  const read = storeReadability(size, studio.theme);
   const bold = (studio.theme.headlineWeight ?? 0) >= 900;
   const colors = [
     { key: 'ink', value: palette.ink, label: t('swPrimary') },
@@ -75,6 +78,9 @@ export function TextToolbar({ studio, stage, size }: { studio: Studio; stage: St
       >
         +
       </button>
+      <span className={read.pt < STORE_MIN_PT ? 'tb-pt under' : 'tb-pt'} dir="ltr" title={t('previewReadCard')}>
+        {read.pt.toFixed(1)}pt
+      </span>
       <button type="button" className="tb-done" onClick={() => studio.setSelected(null)}>
         ✓ {t('tbDone')}
       </button>
