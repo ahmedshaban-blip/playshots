@@ -108,7 +108,7 @@ export function paintStatusBar(ctx: CanvasRenderingContext2D, o: StatusBarOpts):
   // The whole row sits 6% of the band height lower than centred (about 2.8 pt on
   // a 47 pt bar): he asked for the clock to come down a little. The clock and the
   // icon cluster move together, so the row stays on one baseline.
-  const midY = o.y + (o.h ? o.h * 0.56 : o.w * 0.052);
+  const midY = o.y + (o.h ? o.h * 0.6 : o.w * 0.052);
   ctx.save();
   ctx.fillStyle = o.ink;
   ctx.strokeStyle = o.ink;
@@ -117,11 +117,11 @@ export function paintStatusBar(ctx: CanvasRenderingContext2D, o: StatusBarOpts):
   // Clock: 12-hour with AM/PM, per his own rule for his apps, not the bare 9:41
   // an iPhone shows. The letters are sized to stay legible at the narrowest export.
   const merSize = Math.max(7, size * 0.62);
-  ctx.font = `600 ${size}px ${o.font}`;
+  ctx.font = `500 ${size}px ${o.font}`;
   ctx.textAlign = 'left';
   ctx.fillText('9:41', o.x + padLeft, midY);
   const clockW = ctx.measureText('9:41').width;
-  ctx.font = `600 ${merSize}px ${o.font}`;
+  ctx.font = `500 ${merSize}px ${o.font}`;
   ctx.fillText('AM', o.x + padLeft + clockW + size * 0.13, midY + size * 0.02);
 
   // Cluster widths are the drawn widths, not nominal ones: the battery body plus
