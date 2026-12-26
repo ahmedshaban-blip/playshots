@@ -35,8 +35,8 @@ export async function shotsFromFiles(files: File[]): Promise<Shot[]> {
   const out: Shot[] = [];
   for (const file of images) {
     const src = await readFile(file);
-    const base = file.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ');
-    out.push(emptyShot(src, base, ''));
+    // the file name is not a headline: IMG_2043 or a camera's number says nothing
+    out.push(emptyShot(src, '', ''));
   }
   return out;
 }

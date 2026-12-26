@@ -122,3 +122,25 @@ export function paletteFor(
   if (theme.paletteSource === 'icon' && icon) return paletteFromImage(icon);
   return paletteFromColors(theme.bg1, theme.bg2, theme.accent, theme.textColor);
 }
+
+export function luminanceOf(color: string): number {
+  const [r, g, b] = hexToRgb(color).map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function contrastRatio(a: string, b: string): number {
+  const la = luminanceOf(a);
+  const lb = luminanceOf(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+export const INK_DARK = '#0f172a';
+export const INK_LIGHT = '#f8fafc';
+
+/** Ink that actually reads on the colour behind it, instead of a preset's guess. */
+export function readableInk(background: string): string {
+  return contrastRatio(INK_DARK, background) >= contrastRatio(INK_LIGHT, background) ? INK_DARK : INK_LIGHT;
+}
