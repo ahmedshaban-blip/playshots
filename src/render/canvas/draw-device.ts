@@ -171,6 +171,26 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
       drawW,
       drawH,
     );
+
+    // The band is the capture's first drawn row, taken from the pixels that were
+    // just rendered rather than from the source row: once the capture is
+    // resampled its first row is a blend, and on a white screen a one-level
+    // difference across the full width reads as a hairline. Copying the rendered
+    // row makes the boundary identical by construction.
+    if (bandH > 0) {
+      const S = 1.6;
+      pctx.drawImage(
+        pctx.canvas,
+        Math.round(inner.x * S),
+        Math.round(dy * S),
+        Math.max(1, Math.round(inner.w * S)),
+        1,
+        inner.x,
+        inner.y,
+        inner.w,
+        bandH,
+      );
+    }
     if (fit.gutterBottom > 0) {
       // The space under a short capture is leftover fit space. It is painted the
       // navigation bar's own black, never a colour sampled from the capture, so

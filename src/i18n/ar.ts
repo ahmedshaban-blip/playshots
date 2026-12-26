@@ -154,4 +154,7 @@ export const AR: Record<string, string> = {
     swSoft: "الأفتح",
     swPastel: "الخلفية",
     swAccent: "لون تاني من الأيقونة",
+    tbBold: "عريض",
+    tbDone: "تم",
+    textSelected: "النص محدد",
 };

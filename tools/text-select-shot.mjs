@@ -27,7 +27,21 @@ const point = await page.evaluate(async () => {
 });
 console.log('target:', JSON.stringify(point));
 if (point) { await page.mouse.click(point.x, point.y); }
-await new Promise((r) => setTimeout(r, 1200));
+await new Promise((r) => setTimeout(r, 1000));
+const before = await page.evaluate(() => document.querySelector('.tb-size')?.textContent ?? 'none');
+// press B and step the size up once, so the bar is proved to drive the render
+const pressed = await page.evaluate(() => {
+  const bar = document.querySelector('.text-bar');
+  if (!bar) return false;
+  const b = [...bar.querySelectorAll('button')].find((x) => x.textContent.trim() === 'B');
+  if (b) b.click();
+  const plus = [...bar.querySelectorAll('button')].find((x) => x.textContent.trim() === '+');
+  if (plus) { plus.click(); plus.click(); }
+  return true;
+});
+await new Promise((r) => setTimeout(r, 1400));
+const after = await page.evaluate(() => document.querySelector('.tb-size')?.textContent ?? 'none');
+console.log('toolbar:', pressed, 'size', before, '->', after);
 await page.screenshot({ path: OUT, fullPage: false });
 console.log('selected attr:', await page.evaluate(() => document.querySelector('.stage-overlay')?.getAttribute('data-toolbar')));
 console.log('errors:', errors.slice(0, 3).join(' | ') || 'none');

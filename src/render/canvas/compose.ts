@@ -122,6 +122,8 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     palette,
     font: theme.arabicFont ?? theme.font,
     rtl,
+    weight: theme.headlineWeight || undefined,
+    color: theme.headlineColor || undefined,
   });
   const dbg = (globalThis as never as { __copy?: unknown[] }).__copy ?? [];
   dbg.push({ brand: brandBox, headline: headlineBox, size: headSize, base: baseSize, runs: runs.map((r) => r.text), ceiling, budget: lineBudget(headSize) });

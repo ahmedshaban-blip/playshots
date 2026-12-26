@@ -5,6 +5,7 @@ import { useStageGestures } from './use-stage-gestures.ts';
 import { emptyShot } from '../../state/shot-factory.ts';
 import type { StageApi } from './use-stage-view.ts';
 import { TextOverlay } from './text-overlay.tsx';
+import { TextToolbar } from './text-toolbar.tsx';
 import { readHeadlineBox } from './text-selection.ts';
 import { inside, pointToDesign, stageTransform } from '../../../domain/rules/stage-transform.ts';
 
@@ -65,6 +66,7 @@ export function CanvasStage({ studio, stage }: { studio: Studio; stage: StageApi
         onWheel={gestures.onWheel}
       />
       {active ? <TextOverlay studio={studio} stage={stage} size={size} /> : null}
+      {active ? <TextToolbar studio={studio} stage={stage} size={size} /> : null}
       {active ? (
         <div className="stage-hint">
           <span>{t('hint')}</span>

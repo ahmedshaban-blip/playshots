@@ -15,6 +15,9 @@ export interface HeadlineOpts {
   palette: Palette;
   font: string;
   rtl: boolean;
+  /** his own weight and colour, when he has set them */
+  weight?: number;
+  color?: string;
 }
 
 export interface HeadlineRun {
@@ -61,7 +64,7 @@ export function headlineRuns(
 /** Two-line headline: ink first line, primary second line, sub pill. */
 export function paintShowcaseHeadline(ctx: CanvasRenderingContext2D, o: HeadlineOpts): HeadlineBox {
   const size = o.size;
-  const weight = o.rtl ? 900 : 800;
+  const weight = o.weight || (o.rtl ? 900 : 800);
   const step = size * 1.12;
   const right = o.left + o.width;
   ctx.save();
@@ -73,7 +76,7 @@ export function paintShowcaseHeadline(ctx: CanvasRenderingContext2D, o: Headline
 
   let y = o.top;
   for (const run of o.runs) {
-    ctx.fillStyle = run.ink ? o.palette.ink : o.palette.primary;
+    ctx.fillStyle = o.color ? o.color : run.ink ? o.palette.ink : o.palette.primary;
     ctx.fillText(run.text, anchor, y);
     y += step;
   }

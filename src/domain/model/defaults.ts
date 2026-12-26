@@ -31,6 +31,8 @@ export const DEFAULT_THEME: StudioTheme = {
   latinFont: 'Plus Jakarta Sans',
   arabicFont: 'Cairo',
   headlineScale: 1,
+  headlineWeight: 0,
+  headlineColor: '',
   screenInset: 0,
   props: 'local',
   showBadge: true,

@@ -154,4 +154,7 @@ export const EN: Record<string, string> = {
     swSoft: "soft",
     swPastel: "background",
     swAccent: "second colour in the icon",
+    tbBold: "Bold",
+    tbDone: "Done",
+    textSelected: "Text selected",
 };
