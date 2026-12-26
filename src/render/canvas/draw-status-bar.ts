@@ -94,25 +94,35 @@ function paintBattery(ctx: CanvasRenderingContext2D, right: number, midY: number
 export function paintStatusBar(ctx: CanvasRenderingContext2D, o: StatusBarOpts): void {
   // Real device metrics, scaled by the screen width so they hold at every canvas
   // size. Reference: iPhone 13/14 (390 x 844 pt) - status bar 47 pt tall with the
-  // notch, time inset 30 pt from the screen edge, 17 pt semibold time, and the
-  // signal/wifi/battery cluster ending 30 pt from the opposite edge, all centred
-  // on the notch. 30/390 = 0.077, 17/390 = 0.0436.
-  const pad = o.w * 0.077;
+  // notch, 17 pt semibold time, 18/17/27 pt icons. Two deltas he asked for: the
+  // clock and the cluster come further in from the edges than iOS puts them
+  // (0.095 and 0.10 of the width instead of 0.077), and the battery sits at the
+  // icon gap of ~5 pt from the wifi arcs instead of a full icon width away.
+  const padLeft = o.w * 0.095;
+  const padRight = o.w * 0.1;
   const size = o.h ? Math.min(o.w * 0.0436, o.h * 0.46) : o.w * 0.0436;
   const midY = o.y + (o.h ? o.h * 0.5 : o.w * 0.052);
   ctx.save();
   ctx.fillStyle = o.ink;
   ctx.strokeStyle = o.ink;
   ctx.textBaseline = 'middle';
+
+  // Clock: 12-hour with AM/PM, per his own rule for his apps, not the bare 9:41
+  // an iPhone shows. The letters are sized to stay legible at the narrowest export.
+  const merSize = Math.max(7, size * 0.62);
   ctx.font = `600 ${size}px ${o.font}`;
   ctx.textAlign = 'left';
-  ctx.fillText('9:41', o.x + pad, midY);
+  ctx.fillText('9:41', o.x + padLeft, midY);
+  const clockW = ctx.measureText('9:41').width;
+  ctx.font = `600 ${merSize}px ${o.font}`;
+  ctx.fillText('AM', o.x + padLeft + clockW + size * 0.13, midY + size * 0.02);
 
-  const right = o.x + o.w - pad;
-  // cluster: signal 18 pt, wifi 17 pt, battery 27 pt, 6 pt gaps (iPhone 13/14)
-  const batW = o.w * 0.069;
-  const wifiW = o.w * 0.0436;
-  const gapX = o.w * 0.0154;
+  // Cluster widths are the drawn widths, not nominal ones: the battery body plus
+  // its nub is 0.935 of the icon size, and the wifi arcs span 0.76 of it.
+  const batW = size * 0.935;
+  const wifiW = size * 0.76;
+  const gapX = o.w * 0.0125;
+  const right = o.x + o.w - padRight;
 
   paintBattery(ctx, right, midY, size);
   const wifiCx = right - batW - gapX - wifiW / 2;
