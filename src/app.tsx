@@ -6,6 +6,7 @@ import { TopBar } from './presentation/layout/top-bar.tsx';
 import { FootBar } from './presentation/layout/foot-bar.tsx';
 import { Tabs } from './presentation/ui/tabs.tsx';
 import { ShotsPane } from './presentation/features/shots/shots-pane.tsx';
+import { TextPane } from './presentation/features/text/text-pane.tsx';
 import { StylePane } from './presentation/features/style/style-pane.tsx';
 import { GeneratePane } from './presentation/features/generate/generate-pane.tsx';
 import { SettingsModal } from './presentation/features/settings/settings-modal.tsx';
@@ -13,7 +14,7 @@ import { Sidebar } from './presentation/layout/sidebar.tsx';
 import { StagePanel } from './presentation/features/canvas/stage-panel.tsx';
 import { StorePreview } from './presentation/features/preview/store-preview.tsx';
 
-type TabKey = 'shots' | 'style' | 'gen';
+type TabKey = 'shots' | 'text' | 'style' | 'gen';
 
 export function App() {
   const studio = useStudio();
@@ -47,6 +48,7 @@ export function App() {
               onChange={setTab}
               tabs={[
                 { value: 'shots', label: t('tabShots') },
+                { value: 'text', label: t('tabText') },
                 { value: 'style', label: t('tabStyle') },
                 { value: 'gen', label: t('tabGen') },
               ]}
@@ -54,6 +56,7 @@ export function App() {
           </div>
           <div className="rail-body">
             {tab === 'shots' ? <ShotsPane studio={studio} /> : null}
+            {tab === 'text' ? <TextPane studio={studio} /> : null}
             {tab === 'style' ? <StylePane studio={studio} /> : null}
             {tab === 'gen' ? <GeneratePane studio={studio} onOpenSettings={() => setSettingsOpen(true)} /> : null}
           </div>
