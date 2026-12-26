@@ -3,6 +3,23 @@ import type { Settings } from '../../domain/model/types.ts';
 
 const KEY = 'playshots.settings.v1';
 const THEME_KEY = 'playshots.theme.v1';
+const PROJECT_KEY = 'playshots.project.v1';
+
+export function loadRememberedProject(): string {
+  try {
+    return localStorage.getItem(PROJECT_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveRememberedProject(id: string): void {
+  try {
+    localStorage.setItem(PROJECT_KEY, id);
+  } catch {
+    /* ignore */
+  }
+}
 
 export function loadSettings(): Settings {
   try {

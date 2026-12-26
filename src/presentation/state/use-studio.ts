@@ -43,14 +43,15 @@ export function useStudio() {
       id: projectId,
       name: projectName,
       icon: settings.icon,
-      appName: theme.appName,
-      tagline: theme.tagline,
+      // what he typed wins over the theme's copy: the brand fields are the input
+      appName: settings.appName.trim() || theme.appName,
+      tagline: settings.tagline.trim() || theme.tagline,
       theme,
       shots,
       createdAt: createdRef.current,
       updatedAt: Date.now(),
     }),
-    [projectId, projectName, settings.icon, theme, shots],
+    [projectId, projectName, settings.icon, settings.appName, settings.tagline, theme, shots],
   );
 
   const loadIntoState = useCallback((p: Project) => {
@@ -105,8 +106,8 @@ export function useStudio() {
         id: projectId,
         name: projectName || theme.appName,
         icon: settings.icon,
-        appName: theme.appName,
-        tagline: theme.tagline,
+        appName: settings.appName.trim() || theme.appName,
+        tagline: settings.tagline.trim() || theme.tagline,
         theme,
         shots,
         createdAt: createdRef.current,

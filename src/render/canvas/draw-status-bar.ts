@@ -92,9 +92,14 @@ function paintBattery(ctx: CanvasRenderingContext2D, right: number, midY: number
 }
 
 export function paintStatusBar(ctx: CanvasRenderingContext2D, o: StatusBarOpts): void {
-  const pad = o.w * 0.045;
-  const size = o.h ? Math.min(o.w * 0.042, o.h * 0.42) : o.w * 0.042;
-  const midY = o.y + (o.h ? o.h * 0.54 : o.w * 0.052);
+  // Real device metrics, scaled by the screen width so they hold at every canvas
+  // size. Reference: iPhone 13/14 (390 x 844 pt) - status bar 47 pt tall with the
+  // notch, time inset 30 pt from the screen edge, 17 pt semibold time, and the
+  // signal/wifi/battery cluster ending 30 pt from the opposite edge, all centred
+  // on the notch. 30/390 = 0.077, 17/390 = 0.0436.
+  const pad = o.w * 0.077;
+  const size = o.h ? Math.min(o.w * 0.0436, o.h * 0.46) : o.w * 0.0436;
+  const midY = o.y + (o.h ? o.h * 0.5 : o.w * 0.052);
   ctx.save();
   ctx.fillStyle = o.ink;
   ctx.strokeStyle = o.ink;
@@ -104,9 +109,10 @@ export function paintStatusBar(ctx: CanvasRenderingContext2D, o: StatusBarOpts):
   ctx.fillText('9:41', o.x + pad, midY);
 
   const right = o.x + o.w - pad;
-  const batW = size * 0.88 + size * 0.055;
-  const wifiW = size * 0.52;
-  const gapX = size * 0.24;
+  // cluster: signal 18 pt, wifi 17 pt, battery 27 pt, 6 pt gaps (iPhone 13/14)
+  const batW = o.w * 0.069;
+  const wifiW = o.w * 0.0436;
+  const gapX = o.w * 0.0154;
 
   paintBattery(ctx, right, midY, size);
   const wifiCx = right - batW - gapX - wifiW / 2;
@@ -117,8 +123,9 @@ export function paintStatusBar(ctx: CanvasRenderingContext2D, o: StatusBarOpts):
 
 /** The gesture bar at the bottom of the glass. */
 export function paintHomeBar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, ink: string): void {
-  const barW = w * 0.34;
-  const barH = w * 0.012;
+  // iPhone home indicator: 134 pt wide, 5 pt tall, 8 pt above the screen edge.
+  const barW = w * 0.344;
+  const barH = w * 0.0128;
   ctx.save();
   ctx.globalAlpha = 0.85;
   ctx.fillStyle = luminance(ink) > 0.5 ? '#0b1220' : '#ffffff';

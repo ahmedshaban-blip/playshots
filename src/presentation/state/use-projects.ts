@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { blankProject, type Project, type ProjectMeta } from '../../domain/model/project.ts';
 import { listProjects, loadProject, removeProject, saveProject } from '../../data/storage/project-store.ts';
 import { DEFAULT_THEME } from '../../domain/model/defaults.ts';
+import { resumeProject } from '../../domain/rules/resume-project.ts';
+import { loadRememberedProject, saveRememberedProject } from '../../data/storage/settings.ts';
 
 function toMeta(p: Project): ProjectMeta {
   return { id: p.id, name: p.name, appName: p.appName, icon: p.icon, updatedAt: p.updatedAt };
@@ -29,6 +31,7 @@ export function useProjects(snapshot: () => Project, load: (project: Project) =>
       if (!project) return;
       load(project);
       setActiveId(project.id);
+      saveRememberedProject(project.id);
       await refresh();
     },
     [snapshot, load, refresh],
@@ -69,11 +72,18 @@ export function useProjects(snapshot: () => Project, load: (project: Project) =>
   );
 
   useEffect(() => {
-    void refresh().then((rows) => {
-      if (rows[0]) {
-        load(rows[0]);
-        setActiveId(rows[0].id);
-        return;
+    void refresh().then(async (rows) => {
+      // Reopen the project he was last editing, not whichever record was written
+      // last - a stale write from another tab must not swap his workspace.
+      const resume = resumeProject(rows.map(toMeta), loadRememberedProject());
+      if (resume) {
+        const project = await loadProject(resume.id);
+        if (project) {
+          load(project);
+          setActiveId(project.id);
+          saveRememberedProject(project.id);
+          return;
+        }
       }
       // nothing stored yet: the open document becomes the first project, so the
       // sidebar always lists what he is working on

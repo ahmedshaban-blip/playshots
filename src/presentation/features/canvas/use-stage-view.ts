@@ -41,7 +41,19 @@ export function useStageView(getArgs: () => ComposeArgs | null, deps: unknown[])
     const canvas = canvasRef.current;
     const wrap = wrapRef.current;
     const current = argsRef.current();
-    if (!canvas || !wrap || !current) return;
+    if (!canvas || !wrap) return;
+    if (!current) {
+      // Nothing to compose: clear the design buffer and the visible canvas. Leaving
+      // the previous composition on screen shows a shot that no longer exists.
+      if (designRef.current) {
+        const d = designRef.current.getContext('2d');
+        d?.clearRect(0, 0, designRef.current.width, designRef.current.height);
+      }
+      const c = canvas.getContext('2d');
+      c?.setTransform(1, 0, 0, 1, 0, 0);
+      c?.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cw = wrap.clientWidth;
