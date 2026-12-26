@@ -42,8 +42,14 @@ export function StorePreview({ studio, onClose }: { studio: Studio; onClose: () 
   return (
     <div className="modal pv" role="dialog" aria-modal="true" onClick={onClose}>
       <div className="pv-card" onClick={(e) => e.stopPropagation()}>
+        <div className="pv-handle" aria-hidden="true" />
         <div className="pv-head">
-          <Button variant="ghost" size="sm" onClick={onClose} aria-label="close">✕</Button>
+          <div className="pv-title">
+            <b>{t('previewTitle')}</b>
+            <span className="muted small">
+              {t('previewSubtitle').replace('{view}', view === 'page' ? t('previewTabPage') : t('previewTabSearch')).replace('{size}', `\u2066${phone.w}×${phone.h}\u2069`).replace('{lang}', lang === 'ar' ? 'عربي' : 'English')}
+            </span>
+          </div>
           <div className="pv-tabs">
             <button type="button" className={view === 'page' ? 'pv-tab on' : 'pv-tab'} onClick={() => setView('page')}>
               {t('previewTabPage')}
@@ -53,12 +59,7 @@ export function StorePreview({ studio, onClose }: { studio: Studio; onClose: () 
             </button>
             <span className="pv-lang">{lang === 'ar' ? 'عربي' : 'EN'}</span>
           </div>
-          <div className="pv-title">
-            <b>{t('previewTitle')}</b>
-            <span className="muted small">
-              {t('previewSubtitle').replace('{view}', view === 'page' ? t('previewTabPage') : t('previewTabSearch')).replace('{size}', `${phone.w}×${phone.h}`).replace('{lang}', lang === 'ar' ? 'عربي' : 'English')}
-            </span>
-          </div>
+          <Button variant="ghost" size="sm" onClick={onClose} aria-label="close">✕</Button>
         </div>
 
         <div className="pv-body">
@@ -86,12 +87,14 @@ export function StorePreview({ studio, onClose }: { studio: Studio; onClose: () 
             <div className="pv-formula">{t('previewFormula')}</div>
           </div>
           <div className="pv-side">
+            <span className="pv-mobile-note muted small">{t('previewShown')}</span>
             <StoreListing width={270} name={name} developer={dev} icon={studio.settings.icon} thumbs={thumbs} view={view} active={shown} />
             <ReadabilityCard read={read} />
           </div>
         </div>
 
         <div className="pv-foot">
+          <span className="muted small">{t('previewFootNote')}</span>
           <div className="pv-foot-actions">
             <Button variant="ghost" size="sm" onClick={onClose}>{t('previewClose')}</Button>
             <Button variant="ghost" size="sm" onClick={() => void studio.runExportAll()} disabled={!studio.shots.length || studio.busy}>
@@ -101,7 +104,6 @@ export function StorePreview({ studio, onClose }: { studio: Studio; onClose: () 
               {t('previewExportAll')}
             </Button>
           </div>
-          <span className="muted small">{t('previewFootNote')}</span>
         </div>
       </div>
     </div>

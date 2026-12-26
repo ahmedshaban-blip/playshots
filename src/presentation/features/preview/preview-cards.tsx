@@ -14,7 +14,7 @@ export function SizeBar({ slots }: { slots: SizeSlot[] }) {
       <div className="pv-sizes">
         {slots.map((s) => (
           <div key={s.key} className={s.ok ? 'pv-size' : 'pv-size miss'}>
-            <span className="pv-size-n">{s.w}×{s.h}</span>
+            <span className="pv-size-n" dir="ltr">{s.w}×{s.h}</span>
             <span className="pv-size-tag">{s.ok ? '✓' : t('previewMissing')}</span>
           </div>
         ))}

@@ -147,4 +147,5 @@ export const EN: Record<string, string> = {
     previewExportAll: "Export 4 sizes",
     previewClose: "Close",
     previewFootNote: "Export is never blocked — these are warnings, not gates.",
+    previewShown: "Shown at 68% — the full screen",
 };

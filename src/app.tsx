@@ -11,6 +11,7 @@ import { GeneratePane } from './presentation/features/generate/generate-pane.tsx
 import { SettingsModal } from './presentation/features/settings/settings-modal.tsx';
 import { Sidebar } from './presentation/layout/sidebar.tsx';
 import { StagePanel } from './presentation/features/canvas/stage-panel.tsx';
+import { StorePreview } from './presentation/features/preview/store-preview.tsx';
 
 type TabKey = 'shots' | 'style' | 'gen';
 
@@ -21,6 +22,7 @@ export function App() {
   const [tab, setTab] = useState<TabKey>('shots');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
@@ -57,7 +59,7 @@ export function App() {
           </div>
         </aside>
       </div>
-      <FootBar studio={studio} />
+      <FootBar studio={studio} onPreview={() => setPreviewOpen(true)} />
       {sidebarOpen ? (
         <>
           <div className="scrim" onClick={() => setSidebarOpen(false)} />
@@ -65,6 +67,7 @@ export function App() {
         </>
       ) : null}
       {settingsOpen ? <SettingsModal studio={studio} onClose={() => setSettingsOpen(false)} /> : null}
+      {previewOpen ? <StorePreview studio={studio} onClose={() => setPreviewOpen(false)} /> : null}
       {studio.toast ? (
         <div className="toast">
           <span>{studio.toast.startsWith('export') || studio.toast === 'exportReady' ? t(studio.toast) : studio.toast}</span>

@@ -147,4 +147,5 @@ export const AR: Record<string, string> = {
     previewExportAll: "تصدير 4 مقاسات",
     previewClose: "إغلاق",
     previewFootNote: "التصدير مفتوح — المشاكل دي تنبيهات مش حواجز.",
+    previewShown: "معروض 68% — الشاشة كاملة",
 };

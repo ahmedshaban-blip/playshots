@@ -18,7 +18,7 @@
   padding: 14px 16px 10px;
   border-bottom: 1px solid var(--border-subtle);
 }
-.pv-title { margin-inline-start: auto; text-align: end; display: flex; flex-direction: column; gap: 3px; }
+.pv-title { margin-inline-end: auto; text-align: start; display: flex; flex-direction: column; gap: 3px; }
 .pv-title b { font-size: 19px; }
 .pv-tabs { display: flex; align-items: center; gap: 6px; }
 .pv-tab {
@@ -78,8 +78,9 @@
 .pv-issues-head { display: flex; align-items: center; gap: 9px; padding: 11px 13px; border-bottom: 1px solid var(--border-subtle); }
 .pv-badge { width: 20px; height: 20px; border-radius: 999px; background: var(--surface-elevated); display: grid; place-items: center; font-size: 11px; }
 .pv-issue { display: flex; align-items: center; gap: 12px; padding: 11px 13px; border-top: 1px solid var(--border-subtle); }
+.pv-issue > .btn { flex: 0 0 auto; }
 .pv-issue:first-of-type { border-top: 0; }
-.pv-issue-text { flex: 1; display: flex; flex-direction: column; gap: 3px; text-align: end; }
+.pv-issue-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; text-align: end; }
 .pv-issue-text b { display: flex; align-items: center; gap: 7px; justify-content: flex-end; font-size: 13px; }
 .pv-flag { width: 16px; height: 16px; border-radius: 999px; background: var(--error); color: #fff; font-size: 10px; display: grid; place-items: center; }
 .pv-jump { font: inherit; font-size: 11px; background: none; border: 0; color: var(--text-secondary); text-decoration: underline; cursor: pointer; }
@@ -98,8 +99,7 @@
 .pv-tick { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--text-primary); border-radius: 2px; }
 .pv-tick-label { position: absolute; top: 12px; font-size: 10px; color: var(--text-secondary); transform: translateX(-50%); }
 .pv-foot { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--border-subtle); }
-.pv-foot-actions { display: flex; gap: 8px; }
-.pv-foot .muted { margin-inline-start: auto; }
+.pv-foot-actions { display: flex; gap: 8px; margin-inline-start: auto; }
 .store-phone { background: #fff; border-radius: 22px; overflow: hidden; box-shadow: 0 14px 40px #0006; color: #101418; }
 .store-phone-bar { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
 .store-phone-glyphs { display: flex; align-items: center; gap: 3px; }
@@ -131,4 +131,23 @@
   .pv-cards { grid-template-columns: 1fr; }
   .pv-sizes { flex-wrap: wrap; }
   .pv-foot { flex-wrap: wrap; }
+}
+
+.pv-mobile-note { display: none; }
+@media (max-width: 860px) {
+  .pv-side > .store-phone { order: 1; }
+  .pv-side > .pv-read { order: 3; }
+  .pv-mobile-note { display: block; order: 2; }
+  .pv-side .store-phone { width: 68% !important; }
+  .pv-side { align-items: center; }
+}
+
+.pv-handle { display: none; }
+@media (max-width: 860px) {
+  .pv-handle { display: block; width: 42px; height: 4px; border-radius: 999px; background: var(--border-subtle); margin: 8px auto 0; }
+  .pv-head { flex-wrap: wrap; align-items: center; }
+  .pv-title { order: -1; width: 100%; }
+  .pv-body { padding: 12px; }
+  .pv-card { display: flex; flex-direction: column; }
+  .pv-body { flex: 1; }
 }
