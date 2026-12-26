@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import type { Studio } from '../../state/use-studio.ts';
 import { sizeByKey } from '../../../domain/model/sizes.ts';
-import { ensureImage, getImage } from '../../../render/image-cache.ts';
+import { ensureImage, getImage, subscribeImages } from '../../../render/image-cache.ts';
+import { stageImages } from './stage-args.ts';
 import { useStageView } from './use-stage-view.ts';
 import { usePalette } from '../../state/use-palette.ts';
 import { DEVICE_FRAMES, frameForShot } from '../../../render/canvas/frames.ts';
@@ -18,23 +20,30 @@ export function StagePanel({
   const active = studio.active;
   const theme = brandTheme(studio.theme, studio.settings);
   const palette = usePalette(studio.settings.icon, studio.theme);
-  const screenImage = getImage(active?.src ?? null);
-  const device = frameForShot(screenImage);
-  const buildArgs = () =>
-    active
+  // The frame profile is chosen from the capture's own aspect, so it has to be
+  // resolved at paint time too, not when this component last rendered.
+  const buildArgs = () => {
+    const frameSrc = active ? frameForShot(getImage(active.src)).src : null;
+    const imgs = stageImages(
+      { screen: active?.src ?? null, background: active?.bg ?? null, icon: studio.settings.icon, frame: frameSrc },
+      getImage,
+    );
+    const device = frameForShot(imgs.screen);
+    return active
       ? {
           size,
           shot: active,
           theme,
-          screen: screenImage,
-          background: getImage(active.bg),
-          icon: getImage(studio.settings.icon),
-          frame: getImage(device.src),
+          screen: imgs.screen,
+          background: imgs.background,
+          icon: imgs.icon,
+          frame: imgs.frame,
           device,
           palette,
                   rtl: studio.settings.copyLang !== 'en',
         }
       : null;
+  };
 
   const stage = useStageView(buildArgs, [
     active?.id,
@@ -52,12 +61,24 @@ export function StagePanel({
     studio.settings.icon,
   ]);
 
+  // Any image that lands repaints the stage, whatever triggered the load: a new
+  // shot, a background, the icon, or a device frame. Without this the paint made
+  // while the bitmap was still missing stays on screen until some interaction.
+  const [, bumpRender] = useState(0);
+  useEffect(
+    () =>
+      subscribeImages(() => {
+        bumpRender((n) => n + 1);
+        stage.invalidate(1);
+      }),
+    [stage.invalidate],
+  );
+
   if (active) {
-    const bump = () => stage.invalidate(1);
-    ensureImage(active.src, bump);
-    ensureImage(active.bg, bump);
-    ensureImage(studio.settings.icon, bump);
-    for (const f of DEVICE_FRAMES) ensureImage(f.src, bump);
+    ensureImage(active.src);
+    ensureImage(active.bg);
+    ensureImage(studio.settings.icon);
+    for (const f of DEVICE_FRAMES) ensureImage(f.src);
   }
 
   return (
