@@ -151,3 +151,12 @@
   .pv-card { display: flex; flex-direction: column; }
   .pv-body { flex: 1; }
 }
+
+/* the number that tells him what to do, not just that something is wrong */
+.pv-grow {
+  color: var(--accent);
+  font-weight: 700;
+}
+.pv-grow.cant {
+  color: var(--warning);
+}

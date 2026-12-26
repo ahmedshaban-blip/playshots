@@ -12,6 +12,31 @@ export const STORE_TILE_PT = 113;
 /** Below this the headline is unreadable in the row, so the preview flags it. */
 export const STORE_MIN_PT = 10;
 
+/** The biggest the size slider goes, so a fix never names an unreachable scale. */
+export const MAX_HEADLINE_SCALE = 1.3;
+
+export interface FloorFix {
+  /** the headline scale that clears the floor at this face and weight */
+  scale: number;
+  /** that scale as a whole percent, rounded up, for the copy */
+  pct: number;
+  /** false when the slider cannot reach it: a different face or weight is needed */
+  reachable: boolean;
+}
+
+/**
+ * What to do about a headline that reads under the floor: the exact scale, from
+ * the same ink measurement the number comes from, so the advice and the number
+ * can never disagree.
+ */
+export function floorFix(size: PlaySize, theme: StudioTheme, inkPx?: number): FloorFix | null {
+  const { pt } = storeReadability(size, theme, inkPx);
+  if (pt >= STORE_MIN_PT || pt <= 0) return null;
+  const scale = theme.headlineScale * (STORE_MIN_PT / pt);
+  const pct = Math.ceil(scale * 100);
+  return { scale: pct / 100, pct, reachable: scale <= MAX_HEADLINE_SCALE + 1e-9 };
+}
+
 export interface Readability {
   /** headline height as a share of the image width */
   pct: number;
@@ -39,6 +64,8 @@ export interface PreviewIssue {
   shotIds: string[];
   /** the readability number, for the headline issue */
   pt: number;
+  /** what to do about it: the scale that clears the floor, when one can */
+  fix?: FloorFix | null;
 }
 
 /** The banner is composed from the active shot, so it needs one to exist. */
@@ -50,7 +77,9 @@ export function storeIssues(shots: Shot[], theme: StudioTheme, inkPx?: number): 
   const issues: PreviewIssue[] = [];
   if (shots.length) {
     const { pt } = storeReadability(SIZES[0], theme, inkPx);
-    if (pt < STORE_MIN_PT) issues.push({ kind: 'headline', shotIds: shots.map((s) => s.id), pt });
+    if (pt < STORE_MIN_PT) {
+      issues.push({ kind: 'headline', shotIds: shots.map((s) => s.id), pt, fix: floorFix(SIZES[0], theme, inkPx) });
+    }
   }
   if (!featureAvailable(shots)) issues.push({ kind: 'feature', shotIds: [], pt: 0 });
   return issues;

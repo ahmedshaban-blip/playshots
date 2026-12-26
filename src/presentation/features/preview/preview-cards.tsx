@@ -24,7 +24,7 @@ export function SizeBar({ slots }: { slots: SizeSlot[] }) {
 }
 
 /** The number the preview exists for: what the eye reads in the store row. */
-export function ReadabilityCard({ read }: { read: Readability }) {
+export function ReadabilityCard({ read, featurePct }: { read: Readability; featurePct?: number | null }) {
   const { t } = useI18n();
   const scale = 12;
   const under = read.pt < STORE_MIN_PT;
@@ -41,6 +41,7 @@ export function ReadabilityCard({ read }: { read: Readability }) {
       </div>
       <div className="pv-read-foot muted small">
         {(read.pct * 100).toFixed(1)}% {t('previewReadOf')} · {t('previewReadMin')} {STORE_MIN_PT}pt
+        {featurePct ? <b className="pv-grow"> · {t('previewGrowFeature').replace('{pct}', String(featurePct))}</b> : null}
       </div>
     </div>
   );
@@ -80,6 +81,14 @@ export function IssuesCard({ issues, shotCount, onJump, onFixHeadline, onFixFeat
                 {headline
                   ? t('previewIssueHeadlineBody').replace('{pt}', issue.pt.toFixed(1)).replace('{n}', String(shotCount))
                   : t('previewIssueFeatureBody')}
+                {headline && issue.fix ? (
+                  <b className={issue.fix.reachable ? 'pv-grow' : 'pv-grow cant'}>
+                    {' '}
+                    {issue.fix.reachable
+                      ? t('previewGrowTo').replace('{pct}', String(issue.fix.pct))
+                      : t('previewGrowCant').replace('{max}', '130')}
+                  </b>
+                ) : null}
               </span>
             </div>
             {headline && issue.shotIds[0] ? (

@@ -113,7 +113,9 @@ export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): BrandBo
   if (!o.tagline.trim()) return box;
 
   const baseTag = frac(0.0315);
-  const tagWeight = o.taglineWeight || 600;
+  // Same weight and same ink as the name by default: the tagline is the name's
+  // second line, not a caption in another colour.
+  const tagWeight = o.taglineWeight || 700;
   const tagFont = (size: number) => `${tagWeight} ${size}px "${o.arabicFont}", system-ui, sans-serif`;
   ctx.save();
   ctx.font = tagFont(baseTag);
@@ -128,7 +130,7 @@ export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): BrandBo
   });
   const tagWidth = ctx.measureText(tagText).width;
   const tagTop = baseline + frac(0.0204);
-  ctx.fillStyle = o.taglineColor || '#475467';
+  ctx.fillStyle = o.taglineColor || ink;
   ctx.textAlign = o.rtl ? 'right' : 'left';
   ctx.direction = o.rtl ? 'rtl' : 'ltr';
   ctx.textBaseline = 'top';
