@@ -114,13 +114,12 @@ export function paintStatusBar(ctx: CanvasRenderingContext2D, o: StatusBarOpts):
   // a 47 pt bar): he asked for the clock to come down a little. The clock and the
   // icon cluster move together, so the row stays on one baseline.
   const midY = o.y + (o.h ? o.h * 0.6 : o.w * 0.052);
-  // He wants the bold clock back, smaller so its mass sits right beside the
-  // cluster: the icons keep their size and the text alone comes down. 0.82 is
-  // measured, not guessed - at 1.0 the digits stand 28 px tall against a 20 px
-  // battery (1.4x); at 0.82 they stand 22 px (1.1x), which is iOS's own
-  // proportion (12.2 pt cap to an 11.5 pt battery = 1.06x).
+  // His final pick from the measured bars: bold at the full icon size. He was
+  // shown the 1.4 cap-to-battery ratio against iOS's 1.06 and the note that the
+  // cluster is the undersized part, and chose this anyway - so the icons stay as
+  // they are and the clock keeps 1.00.
   const weight = o.weight ?? 600;
-  const textSize = size * (o.clockScale ?? 0.82);
+  const textSize = size * (o.clockScale ?? 1);
   ctx.save();
   ctx.fillStyle = o.ink;
   ctx.strokeStyle = o.ink;
