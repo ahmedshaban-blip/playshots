@@ -183,14 +183,25 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
         font: 'system-ui, -apple-system, sans-serif',
       });
     }
-    // A real nav bar needs room: only draw it when the leftover band is at least
-    // as tall as Android's 48 dp bar, and never on top of a capture that already
-    // ends in its own dark edge-to-edge bar (that would stack two of them).
+    // The nav bar sits inside the leftover band at whatever height the band has,
+    // scaled rather than squashed or pushed over the capture: at gap 0 his
+    // captures leave 52 px against a 70 px bar, so it draws at 74%. Below 45% of
+    // the spec height the glyphs stop reading, and the band stays plain black.
+    // Never drawn on a capture that already ends in its own dark bar.
     const band = inner.y + inner.h - (dy + drawH);
     const navH = navBarHeight(inner.w);
-    const showNav = band >= navH && !(o.screen && captureEndsInOwnBar(o.screen));
+    const barH = Math.min(band, navH);
+    const navScale = barH / navH;
+    const showNav = band > 0 && navScale > 0.45 && !(o.screen && captureEndsInOwnBar(o.screen));
     if (showNav) {
-      paintNavBar(pctx, { x: inner.x, y: inner.y + inner.h - navH, w: inner.w, h: navH, ink: '#f2f4f7' });
+      paintNavBar(pctx, {
+        x: inner.x,
+        y: inner.y + inner.h - barH,
+        w: inner.w,
+        h: barH,
+        ink: '#f2f4f7',
+        scale: navScale,
+      });
     } else if (fit.drawHome) {
       // The iOS home indicator and the Android three-button bar never appear
       // together: the bar replaces it whenever the bar is drawn.

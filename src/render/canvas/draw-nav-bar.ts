@@ -22,10 +22,12 @@ export interface NavBarOpts {
   w: number;
   h: number;
   ink: string;
+  /** 1 is the spec size; below 1 the glyphs shrink with the bar they sit in. */
+  scale?: number;
 }
 
 export function paintNavBar(ctx: CanvasRenderingContext2D, o: NavBarOpts): void {
-  const g = o.w * (22 / NAV_SCREEN_DP);
+  const g = o.w * (22 / NAV_SCREEN_DP) * (o.scale ?? 1);
   const cy = o.y + o.h / 2;
   ctx.save();
   ctx.fillStyle = o.ink;
