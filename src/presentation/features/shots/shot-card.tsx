@@ -2,6 +2,7 @@ import type { Shot } from '../../../domain/model/types.ts';
 import { useI18n } from '../../../i18n/use-i18n.ts';
 import { GLYPHS } from '../../../render/canvas/glyphs.ts';
 import { Button } from '../../ui/button.tsx';
+import { useDetectedCrop } from '../../state/use-detected-crop.ts';
 
 interface Props {
   index: number;
@@ -18,6 +19,7 @@ interface Props {
 export function ShotCard({ index, shot, active, suggesting, onSelect, onPatch, onGenerate, onSuggest, onRemove }: Props) {
   const { t } = useI18n();
   const status = shot.bgStatus;
+  const detected = useDetectedCrop(shot.src);
   return (
     <div className={`shot-card${active ? ' is-active' : ''}`}>
       <img className="shot-thumb" src={shot.src} alt="" onClick={onSelect} draggable={false} />
@@ -53,7 +55,7 @@ export function ShotCard({ index, shot, active, suggesting, onSelect, onPatch, o
             type="number"
             min={0}
             step={1}
-            placeholder={t('cropTopAuto')}
+            placeholder={detected ? String(detected) : t('cropTopAuto')}
             value={shot.cropTopPx ?? ''}
             onChange={(e) => {
               const v = e.target.value.trim();

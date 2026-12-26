@@ -173,6 +173,7 @@ function plateKeyFor(
     p.photographic ? 1 : 0,
     p.ownBar ? 1 : 0,
     p.bandLuma,
+    o.cropTopPx ?? -1,
     p.bottomColor,
     o.chrome,
     o.cutout,
