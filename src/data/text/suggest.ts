@@ -1,5 +1,11 @@
 import type { Settings } from '../../domain/model/types.ts';
-import { buildHeadlinePrompt, cleanHeadline, splitDataUrl } from '../../domain/rules/headline-prompt.ts';
+import {
+  buildSuggestionPrompt,
+  parseSuggestion,
+  splitDataUrl,
+  type PromptInput,
+  type Suggestion,
+} from '../../domain/rules/suggestion.ts';
 import { describeError } from '../image/gemini.ts';
 import { callViaProxy, proxyIsSet } from '../image/proxy.ts';
 
@@ -13,7 +19,7 @@ async function askGemini(prompt: string, image: string, settings: Settings): Pro
     headers: { 'content-type': 'application/json', 'x-goog-api-key': settings.geminiKey.trim() },
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: mime, data } }] }],
-      generationConfig: { temperature: 0.8, maxOutputTokens: 120 },
+      generationConfig: { temperature: 0.8, maxOutputTokens: 220 },
     }),
   });
   if (!res.ok) throw new Error(await describeError(res));
@@ -25,9 +31,9 @@ async function askChat(prompt: string, image: string, settings: Settings, base: 
   const url = `${base.replace(/\/+$/, '')}/chat/completions`;
   const body = {
     model: settings.textModel.trim(),
-    max_tokens: 120,
+    max_tokens: 220,
     messages: [
-      { role: 'system', content: 'You write short, concrete app store headlines. One line only.' },
+      { role: 'system', content: 'You answer with one JSON object and nothing else.' },
       {
         role: 'user',
         content: [
@@ -47,25 +53,21 @@ async function askChat(prompt: string, image: string, settings: Settings, base: 
         throw new Error('The provider refused the browser call (CORS). Add the Worker URL in Settings.');
       });
   if (!res.ok) throw new Error(await describeError(res));
-  const json = (await res.json()) as {
-    choices?: { message?: { content?: string | { type?: string; text?: string }[] } }[];
-  };
+  const json = (await res.json()) as { choices?: { message?: { content?: string | { text?: string }[] } }[] };
   const content = json?.choices?.[0]?.message?.content;
   if (typeof content === 'string') return content;
   if (Array.isArray(content)) return content.map((part) => part.text ?? '').join(' ');
   return '';
 }
 
-/** One suggested headline for one screenshot. Throws with a readable message. */
-export async function suggestHeadline(opts: {
+/** One suggestion for one screenshot: headline, accent word and badge together. */
+export async function suggestText(opts: {
   image: string;
-  appName: string;
-  existing: string;
-  arabic: boolean;
+  input: PromptInput;
   settings: Settings;
-}): Promise<string> {
-  const { image, appName, existing, arabic, settings } = opts;
-  const prompt = buildHeadlinePrompt(appName, existing, arabic);
+}): Promise<Suggestion> {
+  const { image, input, settings } = opts;
+  const prompt = buildSuggestionPrompt(input);
   let raw = '';
 
   if (settings.provider === 'gemini') {
@@ -81,7 +83,7 @@ export async function suggestHeadline(opts: {
     throw new Error('Pick a provider in Settings first');
   }
 
-  const headline = cleanHeadline(raw);
-  if (!headline) throw new Error('The model returned an empty line');
-  return headline;
+  const parsed = parseSuggestion(raw);
+  if (!parsed) throw new Error('The model did not answer with JSON. Try again or write it by hand.');
+  return parsed;
 }

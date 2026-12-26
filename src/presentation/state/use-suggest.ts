@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { Settings, Shot } from '../../domain/model/types.ts';
 import { isArabic } from '../../domain/rules/caption.ts';
-import { suggestHeadline } from '../../data/text/suggest.ts';
+import { suggestText } from '../../data/text/suggest.ts';
 
 interface Deps {
   shots: Shot[];
@@ -12,34 +12,41 @@ interface Deps {
 }
 
 export interface SuggestApi {
-  suggestOne: (id: string) => Promise<void>;
+  suggestOne: (id: string, usedBadges?: string[]) => Promise<string>;
   suggestAll: () => Promise<void>;
   suggesting: string | null;
 }
 
-/** AI headlines for the shots — the suggestion lands in the same editable field. */
+/** One call returns headline, accent word and badge; each lands in its own field. */
 export function useSuggest({ shots, settings, updateShot, pushLog, notify }: Deps): SuggestApi {
   const [suggesting, setSuggesting] = useState<string | null>(null);
 
   const suggestOne = useCallback(
-    async (id: string) => {
+    async (id: string, usedBadges: string[] = []) => {
       const shot = shots.find((s) => s.id === id);
-      if (!shot) return;
+      if (!shot) return '';
       setSuggesting(id);
       try {
-        const headline = await suggestHeadline({
+        const result = await suggestText({
           image: shot.src,
-          appName: settings.appName,
-          existing: shot.caption,
-          arabic: isArabic(shot.caption) || !shot.caption,
           settings,
+          input: {
+            appName: settings.appName,
+            caption: shot.caption,
+            accent: shot.accent,
+            badge: shot.badge,
+            arabic: isArabic(shot.caption) || !shot.caption,
+            usedBadges: usedBadges.filter((b) => b && b !== shot.badge),
+          },
         });
-        updateShot(id, { caption: headline });
-        pushLog(`✨ ${headline}`, 'ok');
+        updateShot(id, { caption: result.headline, accent: result.accent, badge: result.badge });
+        pushLog(`✨ ${result.headline} · ${result.accent} · ${result.badge}`, 'ok');
+        return result.badge;
       } catch (error) {
         const message = error instanceof Error ? error.message : 'suggestion failed';
         pushLog(`✕ ${message}`, 'err');
         notify(message);
+        return '';
       } finally {
         setSuggesting(null);
       }
@@ -48,8 +55,10 @@ export function useSuggest({ shots, settings, updateShot, pushLog, notify }: Dep
   );
 
   const suggestAll = useCallback(async () => {
+    const used: string[] = shots.map((s) => s.badge).filter(Boolean);
     for (const shot of shots) {
-      if (!shot.caption.trim()) await suggestOne(shot.id);
+      if (shot.caption.trim()) continue;
+      used.push(await suggestOne(shot.id, used));
     }
   }, [shots, suggestOne]);
 

@@ -32,6 +32,8 @@ export const DEFAULT_THEME: StudioTheme = {
   showBadge: true,
   showShadow: true,
   preset: 'quvlox',
+  appName: 'Quvlox Reader',
+  tagline: 'أخبارك في مكان واحد',
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -49,6 +51,8 @@ export const DEFAULT_SETTINGS: Settings = {
   emptyBg: true,
   promptExtra: '',
   appName: '',
+  tagline: '',
+  icon: '',
   textModel: 'gemini-2.5-flash',
 };
 

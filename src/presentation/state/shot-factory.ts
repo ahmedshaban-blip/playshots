@@ -13,6 +13,7 @@ export function emptyShot(src: string, caption = '', accent = '', badge = ''): S
     badge,
     bg: null,
     bgStatus: 'idle',
+    pills: [],
     offsetX: 0,
     offsetY: 0,
     phoneScale: 1,

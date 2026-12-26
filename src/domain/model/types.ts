@@ -21,6 +21,7 @@ export interface Shot {
   bg: string | null;
   bgStatus: BgStatus;
   bgError?: string;
+  pills: string[];
   offsetX: number;
   offsetY: number;
   phoneScale: number;
@@ -38,6 +39,8 @@ export interface StudioTheme {
   showBadge: boolean;
   showShadow: boolean;
   preset: string;
+  appName: string;
+  tagline: string;
 }
 
 export interface Settings {
@@ -55,6 +58,8 @@ export interface Settings {
   emptyBg: boolean;
   promptExtra: string;
   appName: string;
+  tagline: string;
+  icon: string;
   textModel: string;
 }
 

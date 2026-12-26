@@ -21,7 +21,7 @@ export function ShotsPane({ studio }: { studio: Studio }) {
             onSelect={() => studio.setActiveId(shot.id)}
             onPatch={(patch) => studio.updateShot(shot.id, patch)}
             onGenerate={() => void studio.generateOne(shot.id)}
-            onSuggest={() => void suggest.suggestOne(shot.id)}
+            onSuggest={() => void suggest.suggestOne(shot.id, studio.shots.map((s) => s.badge).filter(Boolean))}
             onRemove={() => studio.removeShot(shot.id)}
           />
         ))}

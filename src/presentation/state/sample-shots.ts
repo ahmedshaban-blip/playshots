@@ -70,10 +70,17 @@ function screen(title: string, variant: number): string {
   return canvas.toDataURL('image/png');
 }
 
+const PILLS: string[][] = [
+  ['كل المصادر في قائمة واحدة', 'وضع قراءة بدون تشتيت', 'احفظ المقالات للرجوع'],
+  ['وضع ليلي مريح للعين', 'تصفح بدون إعلانات', 'حجم خط قابل للتغيير'],
+  ['اقرأ بدون إنترنت', 'مزامنة تلقائية', 'بحث داخل المقال'],
+];
+
 export function sampleShots(): Shot[] {
   return SAMPLE_CAPTIONS_AR.map((item, i) => {
     const shot = emptyShot(screen('Quvlox Reader', i), item.caption, item.accent, item.badge);
-    shot.tilt = i === 0 ? -9 : -6;
+    shot.tilt = -7;
+    shot.pills = PILLS[i % PILLS.length];
     return shot;
   });
 }

@@ -1,9 +1,12 @@
 import type { PlaySize, Shot, StudioTheme } from '../../domain/model/types.ts';
+import type { Palette } from '../palette.ts';
 import { geometry } from '../../domain/rules/layout.ts';
-import { drawCover, paintGradient, paintScrim } from './draw-background.ts';
-import { paintProps } from './draw-props.ts';
-import { paintPhone } from './draw-phone.ts';
-import { paintHeadline } from './draw-text.ts';
+import { isArabic } from '../../domain/rules/caption.ts';
+import { paintWaves } from './draw-waves.ts';
+import { paintBrand } from './draw-brand.ts';
+import { paintShowcaseHeadline } from './draw-showcase-headline.ts';
+import { paintFeaturePills } from './draw-pills.ts';
+import { paintDevice } from './draw-device.ts';
 
 export interface ComposeArgs {
   size: PlaySize;
@@ -11,48 +14,89 @@ export interface ComposeArgs {
   theme: StudioTheme;
   screen: HTMLImageElement | null;
   background: HTMLImageElement | null;
+  icon: HTMLImageElement | null;
+  frame: HTMLImageElement | null;
+  palette: Palette;
   safeZone?: boolean;
 }
 
-export function compose(ctx: CanvasRenderingContext2D, args: ComposeArgs): void {
-  const { size, shot, theme, screen, background } = args;
+export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
+  const { size, shot, theme, palette } = a;
   const geo = geometry(size, shot, theme);
   ctx.clearRect(0, 0, geo.w, geo.h);
 
-  paintGradient(ctx, geo, theme);
-  if (background) {
-    drawCover(ctx, background, geo.w, geo.h);
-    paintScrim(ctx, geo, 1);
+  if (a.background) {
+    ctx.drawImage(a.background, 0, 0, geo.w, geo.h);
+  } else {
+    paintWaves(ctx, geo.w, geo.h, palette);
   }
-  if (theme.props === 'local') paintProps(ctx, geo, theme, seedFor(shot.id));
-  if (!background) paintScrim(ctx, geo, 0.55);
 
-  paintPhone(ctx, geo, shot, theme, screen);
-  paintHeadline(ctx, geo, shot, theme);
-  if (args.safeZone) paintSafeZone(ctx, geo);
+  const rtl = isArabic(shot.caption);
+  paintBrand(ctx, {
+    x: geo.padX,
+    y: geo.padX,
+    size: Math.round(geo.w * 0.122),
+    name: theme.appName,
+    tagline: theme.tagline,
+    icon: a.icon,
+    palette,
+    font: theme.font,
+  });
+
+  paintShowcaseHeadline(ctx, {
+    right: geo.w - geo.padX,
+    top: Math.round(geo.h * 0.052),
+    maxWidth: Math.round(geo.w * 0.56),
+    caption: shot.caption,
+    accent: shot.accent,
+    badge: theme.showBadge ? shot.badge : '',
+    palette,
+    font: theme.font,
+    rtl,
+    size: Math.round(geo.w * 0.073 * theme.headlineScale),
+  });
+
+  paintDevice(ctx, {
+    cx: geo.phone.cx,
+    cy: geo.phone.cy,
+    width: geo.phone.w,
+    screen: a.screen,
+    frame: a.frame,
+    tiltZ: shot.tilt,
+    tiltY: -6,
+    palette,
+    podium: true,
+    shadow: theme.showShadow,
+  });
+
+  paintFeaturePills(ctx, {
+    left: Math.round(geo.w * 0.015),
+    top: Math.round(geo.h * 0.54),
+    width: Math.round(geo.w * 0.31),
+    items: shot.pills,
+    palette,
+    font: theme.font,
+    rtl,
+  });
+
+  if (a.safeZone) paintSafeZone(ctx, geo.w, geo.h);
 }
 
-export function renderToCanvas(args: ComposeArgs): HTMLCanvasElement {
+export function renderToCanvas(a: ComposeArgs): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
-  canvas.width = args.size.w;
-  canvas.height = args.size.h;
+  canvas.width = a.size.w;
+  canvas.height = a.size.h;
   const ctx = canvas.getContext('2d');
-  if (ctx) compose(ctx, args);
+  if (ctx) compose(ctx, a);
   return canvas;
 }
 
-function seedFor(id: string): number {
-  let hash = 11;
-  for (let i = 0; i < id.length; i++) hash = (hash * 33 + id.charCodeAt(i)) % 99991;
-  return hash;
-}
-
-function paintSafeZone(ctx: CanvasRenderingContext2D, geo: { w: number; h: number }): void {
-  const inset = Math.round(geo.w * 0.06);
+function paintSafeZone(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const inset = Math.round(w * 0.06);
   ctx.save();
-  ctx.setLineDash([geo.w * 0.018, geo.w * 0.014]);
-  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-  ctx.lineWidth = Math.max(2, geo.w * 0.003);
-  ctx.strokeRect(inset, inset, geo.w - inset * 2, geo.h - inset * 2);
+  ctx.setLineDash([w * 0.018, w * 0.014]);
+  ctx.strokeStyle = 'rgba(15,23,42,0.35)';
+  ctx.lineWidth = Math.max(2, w * 0.003);
+  ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
   ctx.restore();
 }

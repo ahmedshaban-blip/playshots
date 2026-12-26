@@ -105,7 +105,7 @@ export function useStudio() {
     if (!shots.length) return notify('exportEmpty');
     setBusy(true);
     try {
-      await exportAll(shots, theme, active?.id ?? '');
+      await exportAll(shots, theme, active?.id ?? '', settings.icon);
       notify('exportReady');
     } finally {
       setBusy(false);
@@ -114,7 +114,7 @@ export function useStudio() {
 
   const runExportOne = useCallback(async () => {
     if (!active) return notify('exportEmpty');
-    await exportOne(active, theme, sizeKey);
+    await exportOne(active, theme, sizeKey, settings.icon);
     notify('exportReady');
   }, [active, theme, sizeKey, notify]);
 

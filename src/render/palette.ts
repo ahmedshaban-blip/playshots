@@ -1,0 +1,88 @@
+export interface Palette {
+  primary: string;
+  primarySoft: string;
+  pastel: string;
+  ink: string;
+  muted: string;
+}
+
+const INK = '#0f172a';
+const MUTED = '#64748b';
+
+function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
+  const rr = r / 255;
+  const gg = g / 255;
+  const bb = b / 255;
+  const max = Math.max(rr, gg, bb);
+  const min = Math.min(rr, gg, bb);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = 0;
+  if (max === rr) h = ((gg - bb) / d + (gg < bb ? 6 : 0)) / 6;
+  else if (max === gg) h = ((bb - rr) / d + 2) / 6;
+  else h = ((rr - gg) / d + 4) / 6;
+  return [h, s, l];
+}
+
+export function hsl(h: number, s: number, l: number): string {
+  return `hsl(${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%)`;
+}
+
+/**
+ * Reads the icon's pixels and picks its dominant vivid colour, then derives the
+ * pastel and soft variants. Real pixel analysis, not a guess from the model.
+ */
+export function paletteFromPixels(data: Uint8ClampedArray): Palette {
+  const buckets = new Map<number, { n: number; h: number; s: number; l: number; score: number }>();
+  for (let i = 0; i < data.length; i += 4 * 3) {
+    const a = data[i + 3];
+    if (a < 180) continue;
+    const [h, s, l] = rgbToHsl(data[i], data[i + 1], data[i + 2]);
+    if (s < 0.18 || l < 0.12 || l > 0.92) continue;
+    const key = Math.round(h * 24);
+    const weight = s * (1 - Math.abs(l - 0.5));
+    const bucket = buckets.get(key) ?? { n: 0, h: 0, s: 0, l: 0, score: 0 };
+    bucket.n += 1;
+    bucket.h += h;
+    bucket.s += s;
+    bucket.l += l;
+    bucket.score += weight;
+    buckets.set(key, bucket);
+  }
+
+  let best: { h: number; s: number; l: number; score: number } | null = null;
+  for (const bucket of buckets.values()) {
+    const score = bucket.score / Math.sqrt(bucket.n);
+    if (!best || score > best.score) {
+      best = { h: bucket.h / bucket.n, s: bucket.s / bucket.n, l: bucket.l / bucket.n, score };
+    }
+  }
+
+  if (!best) {
+    return { primary: '#0f4c5c', primarySoft: hsl(0.52, 0.55, 0.42), pastel: hsl(0.52, 0.6, 0.9), ink: INK, muted: MUTED };
+  }
+
+  const h = best.h;
+  const s = Math.min(0.9, Math.max(0.45, best.s));
+  const l = Math.min(0.55, Math.max(0.34, best.l));
+  return {
+    primary: hsl(h, s, l),
+    primarySoft: hsl(h, s * 0.85, Math.min(0.68, l + 0.16)),
+    pastel: hsl(h, Math.min(0.55, s * 0.7), 0.92),
+    ink: INK,
+    muted: MUTED,
+  };
+}
+
+export function paletteFromImage(img: HTMLImageElement): Palette {
+  const size = 48;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return paletteFromPixels(new Uint8ClampedArray(0));
+  ctx.drawImage(img, 0, 0, size, size);
+  return paletteFromPixels(ctx.getImageData(0, 0, size, size).data);
+}

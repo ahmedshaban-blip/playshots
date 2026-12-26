@@ -31,7 +31,7 @@ export function geometry(size: PlaySize, shot: Shot, theme: StudioTheme): Geomet
     };
   }
 
-  const phoneW = Math.round(w * 0.58 * shot.phoneScale);
+  const phoneW = Math.round(w * 0.46 * shot.phoneScale);
   const phoneH = Math.round(phoneW / PHONE_RATIO);
   return {
     w,
@@ -42,8 +42,8 @@ export function geometry(size: PlaySize, shot: Shot, theme: StudioTheme): Geomet
     badgeY: 0,
     headline,
     phone: {
-      cx: Math.round(w / 2 + shot.offsetX * w),
-      cy: Math.round(h * 0.615 + shot.offsetY * h),
+      cx: Math.round(w * 0.55 + shot.offsetX * w),
+      cy: Math.round(h * 0.63 + shot.offsetY * h),
       w: phoneW,
       h: phoneH,
     },

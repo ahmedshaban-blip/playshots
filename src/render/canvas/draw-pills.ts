@@ -1,0 +1,79 @@
+import type { Palette } from '../palette.ts';
+import { roundRect } from './draw-brand.ts';
+
+export interface PillsOpts {
+  left: number;
+  top: number;
+  width: number;
+  items: string[];
+  palette: Palette;
+  font: string;
+  rtl: boolean;
+}
+
+/** Glassmorphic feature pills stacked along the left edge, tilted against the phone. */
+export function paintFeaturePills(ctx: CanvasRenderingContext2D, o: PillsOpts): void {
+  const items = o.items.map((t) => t.trim()).filter(Boolean).slice(0, 5);
+  if (!items.length) return;
+  const cardH = o.width * 0.26;
+  const gap = cardH * 0.22;
+
+  ctx.save();
+  ctx.translate(o.left, o.top);
+  ctx.rotate((6 * Math.PI) / 180);
+  items.forEach((text, index) => {
+    const y = index * (cardH + gap);
+    ctx.save();
+    ctx.shadowColor = 'rgba(15,23,42,0.16)';
+    ctx.shadowBlur = cardH * 0.5;
+    ctx.shadowOffsetY = cardH * 0.14;
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    roundRect(ctx, 0, y, o.width, cardH, cardH * 0.28);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 2;
+    roundRect(ctx, 1, y + 1, o.width - 2, cardH - 2, cardH * 0.28);
+    ctx.stroke();
+
+    const dotR = cardH * 0.19;
+    const dotX = o.rtl ? o.width - cardH * 0.34 : cardH * 0.34;
+    ctx.fillStyle = o.palette.primary;
+    ctx.beginPath();
+    ctx.arc(dotX, y + cardH / 2, dotR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    roundRect(ctx, cardH * 0.16, y + cardH * 0.1, o.width - cardH * 0.32, cardH * 0.8, cardH * 0.2);
+    ctx.clip();
+    ctx.fillStyle = o.palette.ink;
+    ctx.font = `700 ${Math.round(cardH * 0.26)}px "${o.font}", system-ui, sans-serif`;
+    ctx.textAlign = o.rtl ? 'right' : 'left';
+    ctx.textBaseline = 'middle';
+    ctx.direction = o.rtl ? 'rtl' : 'ltr';
+    const textX = o.rtl ? o.width - cardH * 0.62 : cardH * 0.62;
+    const line = wrapText(ctx, text, o.width - cardH * 1.05)[0] ?? text;
+    ctx.fillText(line, textX, y + cardH / 2);
+    ctx.restore();
+  });
+  ctx.restore();
+}
+
+function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  let line = '';
+  for (const word of words) {
+    const probe = line ? `${line} ${word}` : word;
+    if (ctx.measureText(probe).width > maxWidth && line) {
+      out.push(line);
+      line = word;
+    } else {
+      line = probe;
+    }
+  }
+  if (line) out.push(line);
+  return out;
+}

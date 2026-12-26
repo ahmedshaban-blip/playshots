@@ -2,6 +2,7 @@ import type { Studio } from '../../state/use-studio.ts';
 import { sizeByKey } from '../../../domain/model/sizes.ts';
 import { ensureImage, getImage } from '../../../render/image-cache.ts';
 import { useStageView } from './use-stage-view.ts';
+import { FRAME_SRC, usePalette } from '../../state/use-palette.ts';
 import { CanvasStage } from './canvas-stage.tsx';
 import { StageToolbar } from './stage-toolbar.tsx';
 import type { SizeKey } from '../../../domain/model/types.ts';
@@ -18,6 +19,7 @@ export function StagePanel({
   const size = sizeByKey(studio.sizeKey);
   const active = studio.active;
   const theme = studio.theme;
+  const palette = usePalette(studio.settings.icon);
   const buildArgs = () =>
     active
       ? {
@@ -26,6 +28,9 @@ export function StagePanel({
           theme,
           screen: getImage(active.src),
           background: getImage(active.bg),
+          icon: getImage(studio.settings.icon),
+          frame: getImage(FRAME_SRC),
+          palette,
           safeZone,
         }
       : null;
@@ -42,12 +47,16 @@ export function StagePanel({
     theme,
     studio.sizeKey,
     safeZone,
+    palette,
+    studio.settings.icon,
   ]);
 
   if (active) {
     const bump = () => stage.invalidate(1);
     ensureImage(active.src, bump);
     ensureImage(active.bg, bump);
+    ensureImage(studio.settings.icon, bump);
+    ensureImage(FRAME_SRC, bump);
   }
 
   return (
