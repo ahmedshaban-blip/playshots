@@ -148,4 +148,10 @@ export const AR: Record<string, string> = {
     previewClose: "إغلاق",
     previewFootNote: "التصدير مفتوح — المشاكل دي تنبيهات مش حواجز.",
     previewShown: "معروض 68% — الشاشة كاملة",
+    iconColors: "ألوان الأيقونة",
+    iconMissing: "مفيش أيقونة متحمّلة — الألوان بترجع للـ preset",
+    swPrimary: "الأساسي",
+    swSoft: "الأفتح",
+    swPastel: "الخلفية",
+    swAccent: "لون تاني من الأيقونة",
 };

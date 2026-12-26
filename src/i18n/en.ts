@@ -148,4 +148,10 @@ export const EN: Record<string, string> = {
     previewClose: "Close",
     previewFootNote: "Export is never blocked — these are warnings, not gates.",
     previewShown: "Shown at 68% — the full screen",
+    iconColors: "Colours from your icon",
+    iconMissing: "No icon loaded - the colours fall back to the preset",
+    swPrimary: "primary",
+    swSoft: "soft",
+    swPastel: "background",
+    swAccent: "second colour in the icon",
 };

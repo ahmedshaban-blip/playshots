@@ -110,3 +110,9 @@
 .notice.is-block b {
   color: var(--error);
 }
+
+/* The icon's own colours, with the hex, so the derivation can be checked by eye */
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+.swatch { display: flex; align-items: center; gap: 6px; padding: 5px 9px 5px 5px; border: 1px solid var(--border-subtle); border-radius: 999px; background: var(--surface); }
+.swatch-chip { width: 18px; height: 18px; border-radius: 999px; border: 1px solid #0003; flex: 0 0 auto; }
+.swatch b { font: 600 11px/1 var(--mono); }
