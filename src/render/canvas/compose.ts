@@ -8,6 +8,7 @@ import { paintShowcaseHeadline } from './draw-showcase-headline.ts';
 import { paintFeaturePills } from './draw-pills.ts';
 import { paintDevice } from './draw-device.ts';
 import { analyzeCapture } from './capture-profile.ts';
+import { grain } from './shading.ts';
 
 export interface ComposeArgs {
   size: PlaySize;
@@ -19,7 +20,6 @@ export interface ComposeArgs {
   frame: HTMLImageElement | null;
   device?: { aspect: number; inset: number; radius: number; cutout: 'island' | 'hole' | 'none'; screenAspect: number; cutoutBottom: number; homeBottom: number; cutoutSpan: [number, number] };
   palette: Palette;
-  safeZone?: boolean;
   /** Layout direction follows the copy-language setting, not the detected script. */
   rtl?: boolean;
 }
@@ -38,6 +38,8 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   } else {
     paintWaves(ctx, geo.w, geo.h, palette);
   }
+
+  grain(ctx, geo.w, geo.h, 0.03);
 
   paintBrand(ctx, {
     padX: geo.padX,
@@ -104,7 +106,6 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     rtl,
   });
 
-  if (a.safeZone) paintSafeZone(ctx, geo.w, geo.h);
 }
 
 export function renderToCanvas(a: ComposeArgs): HTMLCanvasElement {
@@ -114,14 +115,4 @@ export function renderToCanvas(a: ComposeArgs): HTMLCanvasElement {
   const ctx = canvas.getContext('2d');
   if (ctx) compose(ctx, a);
   return canvas;
-}
-
-function paintSafeZone(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-  const inset = Math.round(w * 0.06);
-  ctx.save();
-  ctx.setLineDash([w * 0.018, w * 0.014]);
-  ctx.strokeStyle = 'rgba(15,23,42,0.35)';
-  ctx.lineWidth = Math.max(2, w * 0.003);
-  ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
-  ctx.restore();
 }
