@@ -70,9 +70,9 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   });
 
   paintFeaturePills(ctx, {
-    left: Math.round(geo.w * 0.015),
-    top: Math.round(geo.h * 0.54),
-    width: Math.round(geo.w * 0.31),
+    left: Math.round(geo.w * 0.075),
+    top: Math.round(geo.h * 0.47),
+    width: Math.round(geo.w * 0.34),
     items: shot.pills,
     palette,
     font: theme.font,

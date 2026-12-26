@@ -39,7 +39,12 @@ export function useSuggest({ shots, settings, updateShot, pushLog, notify }: Dep
             usedBadges: usedBadges.filter((b) => b && b !== shot.badge),
           },
         });
-        updateShot(id, { caption: result.headline, accent: result.accent, badge: result.badge });
+        updateShot(id, {
+          caption: result.headline,
+          accent: result.accent,
+          badge: result.badge,
+          pills: result.pills.length ? result.pills : shot.pills,
+        });
         pushLog(`✨ ${result.headline} · ${result.accent} · ${result.badge}`, 'ok');
         return result.badge;
       } catch (error) {

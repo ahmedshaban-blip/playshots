@@ -54,8 +54,11 @@ export function paintFeaturePills(ctx: CanvasRenderingContext2D, o: PillsOpts): 
     ctx.textBaseline = 'middle';
     ctx.direction = o.rtl ? 'rtl' : 'ltr';
     const textX = o.rtl ? o.width - cardH * 0.62 : cardH * 0.62;
-    const line = wrapText(ctx, text, o.width - cardH * 1.05)[0] ?? text;
-    ctx.fillText(line, textX, y + cardH / 2);
+    const lines = wrapText(ctx, text, o.width - cardH * 1.05).slice(0, 2);
+    lines.forEach((line, i) => {
+      const offset = lines.length === 1 ? 0 : i === 0 ? -cardH * 0.15 : cardH * 0.17;
+      ctx.fillText(line, textX, y + cardH / 2 + offset);
+    });
     ctx.restore();
   });
   ctx.restore();

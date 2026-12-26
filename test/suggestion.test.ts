@@ -33,7 +33,7 @@ test('badge keeps at most two words', () => {
 
 test('parses JSON inside fences and prose', () => {
   const raw = '```json\n{"headline":"Read faster","accent":"faster","badge":"offline"}\n```';
-  assert.deepEqual(parseSuggestion(raw), { headline: 'Read faster', accent: 'faster', badge: 'offline' });
+  assert.deepEqual(parseSuggestion(raw), { headline: 'Read faster', accent: 'faster', badge: 'offline', pills: [] });
 });
 
 test('repairs an accent the model invented', () => {

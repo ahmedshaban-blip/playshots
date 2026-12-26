@@ -31,7 +31,7 @@ export function geometry(size: PlaySize, shot: Shot, theme: StudioTheme): Geomet
     };
   }
 
-  const phoneW = Math.round(w * 0.46 * shot.phoneScale);
+  const phoneW = Math.round(w * 0.54 * shot.phoneScale);
   const phoneH = Math.round(phoneW / PHONE_RATIO);
   return {
     w,
@@ -43,7 +43,7 @@ export function geometry(size: PlaySize, shot: Shot, theme: StudioTheme): Geomet
     headline,
     phone: {
       cx: Math.round(w * 0.55 + shot.offsetX * w),
-      cy: Math.round(h * 0.63 + shot.offsetY * h),
+      cy: Math.round(h * 0.55 + shot.offsetY * h),
       w: phoneW,
       h: phoneH,
     },

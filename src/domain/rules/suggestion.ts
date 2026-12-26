@@ -2,6 +2,7 @@ export interface Suggestion {
   headline: string;
   accent: string;
   badge: string;
+  pills: string[];
 }
 
 export interface PromptInput {
@@ -59,16 +60,26 @@ export function clampBadge(badge: string, maxWords = 2): string {
     .join(' ');
 }
 
+export function clampPills(raw: unknown): string[] {
+  const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split('\n') : [];
+  return list
+    .map((item) => cleanLine(String(item ?? ''), 44))
+    .filter(Boolean)
+    .slice(0, 4)
+    .map((item) => item.split(/\s+/).slice(0, 5).join(' '));
+}
+
 export function buildSuggestionPrompt(input: PromptInput): string {
   const language = input.arabic ? 'Arabic' : 'English';
   const used = input.usedBadges.filter(Boolean).slice(0, 8);
   return [
     `You are writing the text that sits above a phone screenshot on a Google Play listing for "${input.appName || 'this app'}".`,
     'Look at the screenshot and say what the user can actually do on it.',
-    `Answer with JSON only: {"headline": string, "accent": string, "badge": string}. No prose, no markdown.`,
+    `Answer with JSON only: {"headline": string, "accent": string, "badge": string, "pills": string[]}. No prose, no markdown.`,
     `- headline: ONE line in ${language}, at most 40 characters, no ending punctuation.`,
     `- accent: the single word or two-word phrase copied EXACTLY from the headline that deserves the highlight colour.`,
     `- badge: one or two words in ${language} that add a fact, not a slogan.`,
+    `- pills: 3 short benefit lines in ${language}, 3 to 5 words each, one per feature visible in the screen.`,
     'Be concrete: name the action or the object visible on screen.',
     'Banned words: seamless, powerful, easy to use, experience, effortless, revolutionary, unlock, elevate, تجربة سلسة, قوية وسهلة, بكل سهولة, تجربة فريدة, اكتشف, استمتع.',
     used.length ? `Do not reuse these badges, they are already on other shots: ${used.join(' / ')}.` : '',
@@ -95,7 +106,8 @@ export function parseSuggestion(raw: string): Suggestion | null {
   if (!headline) return null;
   const accent = ensureAccent(headline, String(obj.accent ?? obj.highlight ?? ''));
   const badge = clampBadge(String(obj.badge ?? ''));
-  return { headline, accent, badge };
+  const pills = clampPills(obj.pills);
+  return { headline, accent, badge, pills };
 }
 
 export function splitDataUrl(dataUrl: string): { mime: string; data: string } {

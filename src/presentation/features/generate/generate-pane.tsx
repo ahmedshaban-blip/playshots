@@ -20,15 +20,6 @@ export function GeneratePane({ studio, onOpenSettings }: { studio: Studio; onOpe
         </div>
       ) : null}
 
-      <Field label={t('appName')}>
-        <input
-          className="input"
-          value={studio.settings.appName}
-          placeholder="Quvlox Reader"
-          onChange={(e) => studio.patchSettings({ appName: e.target.value })}
-        />
-      </Field>
-
       <Field label={t('textModel')} value={t('textModelHint')}>
         <input
           className="input"

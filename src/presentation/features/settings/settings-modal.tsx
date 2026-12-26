@@ -9,6 +9,7 @@ import { GeminiFields } from './gemini-fields.tsx';
 import { OpenAiFields } from './openai-fields.tsx';
 import { CompatibleFields } from './compatible-fields.tsx';
 import { ConnectionTest } from './connection-test.tsx';
+import { BrandFields } from './brand-fields.tsx';
 
 export function SettingsModal({ studio, onClose }: { studio: Studio; onClose: () => void }) {
   const { t } = useI18n();
@@ -26,6 +27,8 @@ export function SettingsModal({ studio, onClose }: { studio: Studio; onClose: ()
         </div>
         <div className="modal-body">
           <p className="muted small">{t('keyPrivacy')}</p>
+
+          <BrandFields settings={settings} onChange={patchSettings} />
 
           <Field label={t('provider')}>
             <Segmented

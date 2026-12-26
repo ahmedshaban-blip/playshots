@@ -53,6 +53,13 @@ export function ShotCard({ index, shot, active, suggesting, onSelect, onPatch, o
             onChange={(e) => onPatch({ badge: e.target.value })}
           />
         </div>
+        <textarea
+          className="textarea pills-input"
+          rows={3}
+          value={shot.pills.join('\n')}
+          placeholder={t('pills')}
+          onChange={(e) => onPatch({ pills: e.target.value.split('\n').map((line) => line.trimStart()) })}
+        />
         <div className="shot-head">
           <Button size="sm" onClick={onGenerate} disabled={status === 'busy'}>
             {t('genThis')}

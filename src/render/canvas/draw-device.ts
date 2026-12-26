@@ -75,27 +75,43 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
 
 function paintPodium(ctx: CanvasRenderingContext2D, o: DeviceOpts, w: number, h: number): void {
   const rx = w * 0.62;
-  const ry = h * 0.035;
-  const cy = o.cy + h * 0.47;
+  const ry = w * 0.085;
+  const depth = w * 0.055;
+  const topY = o.cy + h * 0.5 - w * 0.045;
+
   ctx.save();
-  ctx.filter = `blur(${Math.round(w * 0.03)}px)`;
+  ctx.filter = `blur(${Math.round(w * 0.035)}px)`;
   ctx.fillStyle = 'rgba(15,23,42,0.22)';
   ctx.beginPath();
-  ctx.ellipse(o.cx, cy + ry * 1.4, rx, ry, 0, 0, Math.PI * 2);
+  ctx.ellipse(o.cx, topY + depth + ry * 0.5, rx * 1.02, ry * 0.55, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.filter = 'none';
 
-  const g = ctx.createLinearGradient(o.cx - rx, cy - ry, o.cx + rx, cy + ry);
-  g.addColorStop(0, 'rgba(255,255,255,0.92)');
-  g.addColorStop(1, o.palette.primarySoft);
-  ctx.fillStyle = g;
+  const side = ctx.createLinearGradient(o.cx - rx, 0, o.cx + rx, 0);
+  side.addColorStop(0, '#ffffff');
+  side.addColorStop(0.35, o.palette.pastel);
+  side.addColorStop(0.75, o.palette.primarySoft);
+  side.addColorStop(1, o.palette.primary);
+  ctx.fillStyle = side;
   ctx.beginPath();
-  ctx.ellipse(o.cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.ellipse(o.cx, topY + depth, rx, ry, 0, 0, Math.PI);
+  ctx.lineTo(o.cx - rx, topY);
+  ctx.ellipse(o.cx, topY, rx, ry, 0, Math.PI, 0, true);
+  ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  const cap = ctx.createLinearGradient(o.cx - rx, topY - ry, o.cx + rx, topY + ry);
+  cap.addColorStop(0, '#ffffff');
+  cap.addColorStop(1, o.palette.pastel);
+  ctx.fillStyle = cap;
   ctx.beginPath();
-  ctx.ellipse(o.cx - rx * 0.2, cy - ry * 0.35, rx * 0.55, ry * 0.42, 0, 0, Math.PI * 2);
+  ctx.ellipse(o.cx, topY, rx, ry, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+  ctx.lineWidth = Math.max(2, w * 0.004);
+  ctx.beginPath();
+  ctx.ellipse(o.cx, topY, rx * 0.995, ry * 0.995, 0, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.restore();
 }
