@@ -1,0 +1,20 @@
+import puppeteer from 'puppeteer-core';
+import fs from 'node:fs';
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
+const page = await browser.newPage();
+page.on('pageerror', (e) => console.log('pageerror:', e.message));
+page.on('console', (m) => console.log('console:', m.type(), m.text()));
+await page.goto('http://localhost:5173/', { waitUntil: 'networkidle2', timeout: 30000 });
+const data = await page.evaluate(async () => {
+  const { sampleShots } = await import('/src/presentation/state/sample-shots.ts');
+  const { renderToCanvas } = await import('/src/render/canvas/compose.ts');
+  const { sizeByKey } = await import('/src/domain/model/sizes.ts');
+  const { DEFAULT_THEME } = await import('/src/domain/model/defaults.ts');
+  const shots = sampleShots();
+  const img = new Image(); img.src = shots[0].src; await img.decode();
+  const canvas = renderToCanvas({ size: sizeByKey('phone'), shot: shots[0], theme: DEFAULT_THEME, screen: img, background: null });
+  return canvas.toDataURL('image/png');
+});
+fs.writeFileSync('/tmp/design.png', Buffer.from(data.split(',')[1], 'base64'));
+console.log('saved', fs.statSync('/tmp/design.png').size);
+await browser.close();
