@@ -129,7 +129,11 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
     const drawW = inner.w * fit.scale;
     const drawH = inner.w * o.profile.aspect * (1 - fit.cropTop) * fit.scale;
     const dx = inner.x + inner.w * fit.gutter;
-    const dy = inner.y + bandH;
+    // The capture starts at the top of the glass, not below the chrome band: the
+    // band is the capture's own top rows, drawn at their true scale. A synthesised
+    // fill (a stretched, blurred copy of the top strip) can never equal the
+    // capture's own pixels, so it left a hairline seam at the band's bottom edge.
+    const dy = inner.y;
     const sy = Math.round(o.screen.naturalHeight * fit.cropTop);
 
     pctx.save();
@@ -137,7 +141,6 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
     pctx.clip();
 
     // band and gutters come from the capture's own edge strip, never a colour
-    if (bandH > 0) fillFromStrip(pctx, o.screen, inner.x, inner.y, inner.w, bandH, 'top');
     if (fit.gutter > 0) {
       fillFromStrip(pctx, o.screen, inner.x, dy, inner.w * fit.gutter, drawH, 'left');
       fillFromStrip(pctx, o.screen, dx + drawW, dy, inner.w * fit.gutter, drawH, 'right');
