@@ -32,6 +32,7 @@ export const DEFAULT_THEME: StudioTheme = {
   showBadge: true,
   showShadow: true,
   preset: 'quvlox',
+  paletteSource: 'icon',
   appName: 'Quvlox Reader',
   tagline: 'أخبارك في مكان واحد',
 };

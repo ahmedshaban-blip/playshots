@@ -20,7 +20,7 @@ export function StagePanel({
   const size = sizeByKey(studio.sizeKey);
   const active = studio.active;
   const theme = brandTheme(studio.theme, studio.settings);
-  const palette = usePalette(studio.settings.icon);
+  const palette = usePalette(studio.settings.icon, studio.theme);
   const buildArgs = () =>
     active
       ? {

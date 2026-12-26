@@ -5,14 +5,14 @@ import { canvasToPng, downloadBytes, slug } from '../../render/export/download.t
 import { makeZip, type ZipEntry } from '../../render/export/zip.ts';
 import { getImage } from '../../render/image-cache.ts';
 import { loadImage } from '../../data/image/generate.ts';
-import { FALLBACK, FRAME_SRC } from '../state/use-palette.ts';
-import { paletteFromImage } from '../../render/palette.ts';
+import { FRAME_SRC } from '../state/use-palette.ts';
+import { paletteFor } from '../../render/palette.ts';
 
 const PORTRAIT = SIZES.filter((s) => !s.landscape);
 
 export async function buildZip(shots: Shot[], theme: StudioTheme, activeId: string, iconSrc = ''): Promise<Uint8Array> {
   const icon = iconSrc ? await loadImage(iconSrc) : null;
-  const palette = icon ? paletteFromImage(icon) : FALLBACK;
+  const palette = paletteFor(theme, icon);
   const frame = await loadImage(FRAME_SRC);
   const entries: ZipEntry[] = [];
   for (let i = 0; i < shots.length; i++) {
@@ -60,7 +60,7 @@ export async function exportOne(shot: Shot, theme: StudioTheme, sizeKey: string,
     background: getImage(shot.bg),
     icon,
     frame: getImage(FRAME_SRC),
-    palette: icon ? paletteFromImage(icon) : FALLBACK,
+    palette: paletteFor(theme, icon),
   });
   const data = await canvasToPng(canvas);
   downloadBytes(`${size.key}-${size.w}x${size.h}.png`, data, 'image/png');

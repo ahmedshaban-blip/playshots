@@ -1,8 +1,9 @@
 import { PRESETS } from '../../../domain/model/defaults.ts';
-import type { PropsMode } from '../../../domain/model/types.ts';
+import type { PaletteSource } from '../../../domain/model/types.ts';
 import { useI18n } from '../../../i18n/use-i18n.ts';
 import type { Studio } from '../../state/use-studio.ts';
 import { Field, Slider, Toggle } from '../../ui/field.tsx';
+import { Segmented } from '../../ui/segmented.tsx';
 import { PresetGrid } from './preset-grid.tsx';
 
 export function StylePane({ studio }: { studio: Studio }) {
@@ -14,6 +15,7 @@ export function StylePane({ studio }: { studio: Studio }) {
     if (!preset) return;
     patchTheme({
       preset: id,
+      paletteSource: 'preset',
       bg1: preset.bg1,
       bg2: preset.bg2,
       accent: preset.accent,
@@ -23,30 +25,46 @@ export function StylePane({ studio }: { studio: Studio }) {
 
   return (
     <div className="pane">
+      <Field label={t('paletteSource')} value={t('paletteHint')}>
+        <Segmented
+          value={theme.paletteSource}
+          onChange={(v: PaletteSource) => patchTheme({ paletteSource: v })}
+          options={[
+            { value: 'icon', label: t('fromIcon') },
+            { value: 'preset', label: t('fromPreset') },
+            { value: 'manual', label: t('manualColors') },
+          ]}
+        />
+      </Field>
+
       <Field label={t('preset')}>
         <PresetGrid current={theme.preset} onPick={applyPreset} />
       </Field>
 
-      <div className="row2">
-        <Field label={t('bg1')}>
-          <input type="color" value={theme.bg1} onChange={(e) => patchTheme({ bg1: e.target.value, preset: 'custom' })} />
-        </Field>
-        <Field label={t('bg2')}>
-          <input type="color" value={theme.bg2} onChange={(e) => patchTheme({ bg2: e.target.value, preset: 'custom' })} />
-        </Field>
-      </div>
-      <div className="row2">
-        <Field label={t('accentColor')}>
-          <input type="color" value={theme.accent} onChange={(e) => patchTheme({ accent: e.target.value, preset: 'custom' })} />
-        </Field>
-        <Field label={t('textColor')}>
-          <input
-            type="color"
-            value={theme.textColor}
-            onChange={(e) => patchTheme({ textColor: e.target.value, preset: 'custom' })}
-          />
-        </Field>
-      </div>
+      {theme.paletteSource === 'manual' ? (
+        <>
+          <div className="row2">
+            <Field label={t('bg1')}>
+              <input type="color" value={theme.bg1} onChange={(e) => patchTheme({ bg1: e.target.value, preset: 'custom' })} />
+            </Field>
+            <Field label={t('bg2')}>
+              <input type="color" value={theme.bg2} onChange={(e) => patchTheme({ bg2: e.target.value, preset: 'custom' })} />
+            </Field>
+          </div>
+          <div className="row2">
+            <Field label={t('accentColor')}>
+              <input type="color" value={theme.accent} onChange={(e) => patchTheme({ accent: e.target.value, preset: 'custom' })} />
+            </Field>
+            <Field label={t('textColor')}>
+              <input
+                type="color"
+                value={theme.textColor}
+                onChange={(e) => patchTheme({ textColor: e.target.value, preset: 'custom' })}
+              />
+            </Field>
+          </div>
+        </>
+      ) : null}
 
       <Field label={t('font')}>
         <select className="select" value={theme.font} onChange={(e) => patchTheme({ font: e.target.value })}>
@@ -83,18 +101,6 @@ export function StylePane({ studio }: { studio: Studio }) {
         suffix="%"
         onChange={(v) => active && updateShot(active.id, { phoneScale: v / 100 })}
       />
-
-      <Field label={t('props')}>
-        <select
-          className="select"
-          value={theme.props}
-          onChange={(e) => patchTheme({ props: e.target.value as PropsMode })}
-        >
-          <option value="local">{t('propsLocal')}</option>
-          <option value="ai">{t('propsAi')}</option>
-          <option value="none">{t('propsNone')}</option>
-        </select>
-      </Field>
 
       <Toggle checked={theme.showBadge} onChange={(v) => patchTheme({ showBadge: v })} label={t('showBadge')} />
       <Toggle checked={theme.showShadow} onChange={(v) => patchTheme({ showShadow: v })} label={t('showShadow')} />

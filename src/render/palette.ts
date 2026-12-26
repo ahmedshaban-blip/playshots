@@ -86,3 +86,39 @@ export function paletteFromImage(img: HTMLImageElement): Palette {
   ctx.drawImage(img, 0, 0, size, size);
   return paletteFromPixels(ctx.getImageData(0, 0, size, size).data);
 }
+
+function hexToRgb(color: string): [number, number, number] {
+  const s = color.replace('#', '');
+  const n = s.length === 3 ? s.split('').map((c) => c + c).join('') : s;
+  return [parseInt(n.slice(0, 2), 16), parseInt(n.slice(2, 4), 16), parseInt(n.slice(4, 6), 16)];
+}
+
+function mixHex(a: string, b: string, t: number): string {
+  const pa = hexToRgb(a);
+  const pb = hexToRgb(b);
+  const c = pa.map((v, i) => Math.round(v + (pb[i] - v) * t));
+  return `#${c.map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Preset or hand-picked colours expressed as the same palette the icon produces. */
+export function paletteFromColors(bg1: string, bg2: string, accent: string, textColor: string): Palette {
+  return {
+    primary: accent,
+    primarySoft: bg2,
+    pastel: mixHex(accent, '#ffffff', 0.74),
+    ink: textColor,
+    muted: mixHex(textColor, bg1, 0.42),
+  };
+}
+
+/**
+ * Where the colours come from is a choice, not a guess: the icon's pixels, the
+ * chosen preset, or the four colours typed by hand.
+ */
+export function paletteFor(
+  theme: { paletteSource: string; bg1: string; bg2: string; accent: string; textColor: string },
+  icon: HTMLImageElement | null,
+): Palette {
+  if (theme.paletteSource === 'icon' && icon) return paletteFromImage(icon);
+  return paletteFromColors(theme.bg1, theme.bg2, theme.accent, theme.textColor);
+}
