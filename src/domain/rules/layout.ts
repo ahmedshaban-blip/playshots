@@ -43,7 +43,7 @@ export function geometry(size: PlaySize, shot: Shot, theme: StudioTheme): Geomet
     headline,
     phone: {
       cx: Math.round(w * 0.55 + shot.offsetX * w),
-      cy: Math.round(h * 0.55 + shot.offsetY * h),
+      cy: Math.round(h * 0.532 + shot.offsetY * h),
       w: phoneW,
       h: phoneH,
     },

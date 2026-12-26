@@ -42,6 +42,13 @@ export function paintShowcaseHeadline(ctx: CanvasRenderingContext2D, o: Headline
   ctx.save();
   if (o.rtl) ctx.beginPath(), ctx.rect(o.right - o.maxWidth, o.top - size, o.maxWidth, size * 4), ctx.clip();
   else ctx.beginPath(), ctx.rect(o.right - o.maxWidth, o.top - size, o.maxWidth, size * 4), ctx.clip();
+  const fits = wrap(ctx, line1, o.maxWidth).length + (line2 ? wrap(ctx, line2, o.maxWidth).length : 0);
+  if (fits > 2) {
+    const smaller = Math.round(size * 0.86);
+    ctx.font = `${weight} ${smaller}px "${o.font}", system-ui, sans-serif`;
+  }
+  const step = ctx.font.includes(`${size}px`) ? size : Math.round(size * 0.86);
+
   let y = o.top;
   for (const [text, color] of [
     [line1, o.palette.ink],
@@ -51,13 +58,13 @@ export function paintShowcaseHeadline(ctx: CanvasRenderingContext2D, o: Headline
     ctx.fillStyle = color;
     for (const piece of wrap(ctx, text, o.maxWidth)) {
       ctx.fillText(piece, anchor, y);
-      y += size * 1.12;
+      y += step * 1.12;
     }
   }
 
   ctx.restore();
   burst(ctx, o, size);
-  if (o.badge.trim()) subPill(ctx, o, y + size * 0.1);
+  if (o.badge.trim()) subPill(ctx, o, y + step * 0.1);
   ctx.restore();
 }
 
