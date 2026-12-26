@@ -140,11 +140,15 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     radiusRatio: a.device?.radius ?? 0.14286,
     screen: a.screen,
     frame: a.frame,
-    tiltZ: shot.tilt,
-    tiltY: -6,
+    // The tilt control is a real rotation about the vertical axis: the plate is
+    // projected through deviceQuad's perspective, so the body turns and the
+    // screen turns with it. 0 is straight on; there is no decorative starting
+    // tilt. tiltZ (in-plane roll) is left at 0.
+    tiltZ: 0,
+    tiltY: 0,
     screenInset: theme.screenInset ?? 0,
     chrome: theme.chrome ?? 'auto',
-    yaw: showcase ? 12 : 0,
+    yaw: shot.tilt,
     showcase,
     profile,
     cutout: a.device?.cutout ?? 'island',
