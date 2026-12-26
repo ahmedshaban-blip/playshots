@@ -35,6 +35,7 @@ export const AR: Record<string, string> = {
     bg2: 'لون ٢',
     accentColor: 'لون التمييز',
     textColor: 'لون العنوان',
+    screenInset: 'داخل الشاشة',
     font: 'الخط',
     headlineSize: 'حجم العنوان',
     tilt: 'ميل الموبايل',

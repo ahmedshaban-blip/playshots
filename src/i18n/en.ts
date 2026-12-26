@@ -35,6 +35,7 @@ export const EN: Record<string, string> = {
     bg2: 'Colour 2',
     accentColor: 'Accent colour',
     textColor: 'Headline colour',
+    screenInset: 'Screen inset',
     font: 'Font',
     headlineSize: 'Headline size',
     tilt: 'Phone tilt',

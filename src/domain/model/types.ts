@@ -36,6 +36,8 @@ export interface StudioTheme {
   textColor: string;
   font: string;
   headlineScale: number;
+  /** Gap between the screenshot and the bezel, as a fraction of the screen width. */
+  screenInset: number;
   props: PropsMode;
   showBadge: boolean;
   showShadow: boolean;

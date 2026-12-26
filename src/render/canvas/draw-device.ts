@@ -10,6 +10,7 @@ export interface DeviceOpts {
   frame: HTMLImageElement | null;
   tiltZ: number;
   tiltY: number;
+  screenInset: number;
   palette: Palette;
   podium: boolean;
   shadow: boolean;
@@ -34,18 +35,34 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
 
   const inset = w * INSET;
   const radius = w * (120 / 1240);
+  const iw = w - inset * 2;
+  const ih = h - inset * 2;
+
   pctx.save();
-  roundRect(pctx, inset, inset, w - inset * 2, h - inset * 2, radius);
+  roundRect(pctx, inset, inset, iw, ih, radius);
   pctx.clip();
-  pctx.fillStyle = '#05070a';
+  pctx.fillStyle = '#04060a';
   pctx.fillRect(0, 0, w, h);
-  if (o.screen && o.screen.naturalWidth) {
+
+  // The screenshot sits inside the glass by a margin, so it reads as a screen
+  // with a bezel rather than a picture pasted edge to edge.
+  const margin = iw * Math.min(0.08, Math.max(0, o.screenInset));
+  if (o.screen && o.screen.naturalWidth && iw - margin * 2 > 8 && ih - margin * 2 > 8) {
     const sw = o.screen.naturalWidth;
     const sh = o.screen.naturalHeight;
-    const iw = w - inset * 2;
-    const ih = h - inset * 2;
-    const scale = Math.max(iw / sw, ih / sh);
-    pctx.drawImage(o.screen, inset + (iw - sw * scale) / 2, inset, sw * scale, sh * scale);
+    const gw = iw - margin * 2;
+    const gh = ih - margin * 2;
+    const scale = Math.max(gw / sw, gh / sh);
+    const inner = Math.max(4, radius - margin * 0.6);
+    pctx.save();
+    roundRect(pctx, inset + margin, inset + margin, gw, gh, inner);
+    pctx.clip();
+    pctx.drawImage(o.screen, inset + margin + (gw - sw * scale) / 2, inset + margin, sw * scale, sh * scale);
+    pctx.restore();
+    pctx.strokeStyle = 'rgba(0,0,0,0.32)';
+    pctx.lineWidth = Math.max(1, w * 0.0022);
+    roundRect(pctx, inset + margin, inset + margin, gw, gh, inner);
+    pctx.stroke();
   }
   pctx.restore();
 

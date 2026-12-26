@@ -28,6 +28,7 @@ export const DEFAULT_THEME: StudioTheme = {
   textColor: PRESETS[0].textColor,
   font: 'Cairo',
   headlineScale: 1,
+  screenInset: 0.02,
   props: 'local',
   showBadge: true,
   showShadow: true,

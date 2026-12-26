@@ -66,6 +66,16 @@ export function StylePane({ studio }: { studio: Studio }) {
         </>
       ) : null}
 
+      <Slider
+        label={t('screenInset')}
+        value={Math.round((theme.screenInset ?? 0.02) * 1000) / 10}
+        min={0}
+        max={8}
+        step={0.5}
+        suffix="%"
+        onChange={(v) => patchTheme({ screenInset: v / 100 })}
+      />
+
       <Field label={t('font')}>
         <select className="select" value={theme.font} onChange={(e) => patchTheme({ font: e.target.value })}>
           <option value="Cairo">Cairo — عربي</option>
