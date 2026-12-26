@@ -7,7 +7,14 @@ import { paintGlyph } from './glyphs.ts';
  * Showcase preset: a lit studio set instead of a flat plate. Layered backdrop,
  * a real cylinder podium and glossy floating chips, all on one light rig.
  */
-export function paintShowcaseBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number, p: Palette): void {
+export function paintShowcaseBackdrop(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  p: Palette,
+  /** a banner keeps one whole column clear for the copy, so the decor moves aside */
+  banner?: { rtl: boolean },
+): void {
   const rig = lightRig(p);
   const sky = ctx.createLinearGradient(0, 0, w * 0.25, h);
   sky.addColorStop(0, '#ffffff');
@@ -33,6 +40,14 @@ export function paintShowcaseBackdrop(ctx: CanvasRenderingContext2D, w: number, 
   ctx.restore();
 
   // glossy spheres at three depths, rim light from the key side
+  if (banner) {
+    // On a banner the copy owns one half of the canvas, so the spheres sit on the
+    // phone's side and in the far bottom corner instead of behind the headline.
+    const away = (frac: number) => (banner.rtl ? frac : 1 - frac);
+    glossySphere(ctx, w * away(0.1), h * 0.8, w * 0.11, p, rig);
+    glossySphere(ctx, w * away(1.02), h * 1.06, w * 0.09, p, rig);
+    return;
+  }
   glossySphere(ctx, w * 0.905, h * 0.63, w * 0.13, p, rig);
   glossySphere(ctx, w * 0.085, h * 0.87, w * 0.1, p, rig);
   glossySphere(ctx, w * 0.95, h * 0.95, w * 0.055, p, rig);

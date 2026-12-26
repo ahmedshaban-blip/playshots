@@ -36,54 +36,63 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   ctx.clearRect(0, 0, geo.w, geo.h);
 
   const showcase = theme.preset === 'showcase';
+  // A landscape canvas gives the copy its own column, so the drawn decor has to
+  // keep clear of it; a portrait one has the copy in the bright band above.
+  const banner = geo.landscape ? { rtl } : undefined;
   if (a.background) {
     ctx.drawImage(a.background, 0, 0, geo.w, geo.h);
   } else if (showcase) {
-    paintShowcaseBackdrop(ctx, geo.w, geo.h, palette);
+    paintShowcaseBackdrop(ctx, geo.w, geo.h, palette, banner);
   } else {
-    paintWaves(ctx, geo.w, geo.h, palette);
+    paintWaves(ctx, geo.w, geo.h, palette, banner);
   }
 
   grain(ctx, geo.w, geo.h, 0.03);
 
-  // The top band is two columns: the lockup on the left, the copy on the right.
-  // Each block is measured and kept inside its own column, so neither can run over
-  // the other whatever the app name or the caption turns out to be.
+  // The band comes from the geometry, because a portrait canvas and a landscape one
+  // put it together differently: portrait shares one row between the lockup and the
+  // copy, landscape stacks them in a column beside the phone.
   const gutter = Math.round(geo.w * 0.028);
-  // The lockup takes what its own text needs, up to a ceiling; the copy takes the
-  // rest of the band. Measuring first is what keeps the two from sharing a column.
-  const brandMax = Math.round(geo.w * 0.38);
   const brandBox = paintBrand(ctx, {
     padX: geo.padX,
     canvasW: geo.w,
-    maxWidth: brandMax,
+    left: geo.brand.left,
+    top: geo.brand.top,
+    scale: geo.brand.scale,
+    maxWidth: geo.brand.width,
     name: theme.appName,
     tagline: theme.tagline,
     icon: a.icon,
     palette,
     latinFont: theme.latinFont ?? 'Plus Jakarta Sans',
     arabicFont: theme.arabicFont ?? 'Cairo',
-    rtl: false,
+    rtl: geo.brand.rtl,
   });
 
-  // The copy has to clear the lockup and stop above the phone, so the size is the
-  // largest that still fits its column in at most three runs. It is never clipped.
+  // Portrait: the copy clears the measured lockup and stops above the phone, so the
+  // size is the largest that still fits its column in at most three runs.
+  // Landscape: the column is fixed, and its floor is the canvas, not the phone's top.
   const deviceAspect = a.device?.aspect ?? 2.086;
-  const ceiling = Math.round(geo.phone.cy - (geo.phone.w * deviceAspect) / 2 - geo.w * 0.012);
-  const baseSize = Math.round(geo.w * 0.073 * theme.headlineScale);
-  const minSize = Math.round(geo.w * 0.046);
+  const column = geo.copy ?? {
+    left: brandBox.right + gutter,
+    width: Math.max(1, geo.w - geo.padX - (brandBox.right + gutter)),
+    top: Math.round(geo.h * 0.052),
+    bottom: Math.round(geo.phone.cy - (geo.phone.w * deviceAspect) / 2 - geo.w * 0.012),
+  };
+  const ceiling = column.bottom;
+  const baseSize = Math.round(geo.w * (geo.landscape ? 0.062 : 0.073) * theme.headlineScale);
+  const minSize = Math.round(geo.w * (geo.landscape ? 0.04 : 0.046));
   const badge = theme.showBadge ? shot.badge : '';
-  const columns = { headline: { left: brandBox.right + gutter, width: Math.max(1, geo.w - geo.padX - (brandBox.right + gutter)) } };
   const runsFor = (size: number) =>
     headlineRuns(ctx, {
       caption: shot.caption,
       accent: shot.accent,
-      width: columns.headline.width,
+      width: column.width,
       size,
       font: theme.arabicFont ?? theme.font,
       rtl,
     });
-  const headTop = Math.round(geo.h * 0.052);
+  const headTop = column.top;
   const badgeH = (size: number) => (badge.trim() ? size * 0.76 : 0);
   const lineBudget = (size: number) =>
     Math.max(1, Math.floor((ceiling - headTop - badgeH(size)) / (size * 1.12)));
@@ -102,8 +111,8 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     runs[runs.length - 1] = { ...last, text: `${last.text.replace(/[\s,.;:]+$/, '')}…` };
   }
   const headlineBox = paintShowcaseHeadline(ctx, {
-    left: columns.headline.left,
-    width: columns.headline.width,
+    left: column.left,
+    width: column.width,
     top: headTop,
     size: headSize,
     runs,
@@ -148,24 +157,28 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     shadow: theme.showShadow,
   });
 
-  if (showcase) {
+  if (showcase && !geo.landscape) {
     const chip = Math.round(geo.w * 0.115);
     paintChip(ctx, 'clock', geo.w * 0.882, geo.h * 0.275, chip * 0.9, palette);
     paintChip(ctx, 'link', geo.w * 0.898, geo.h * 0.435, chip * 0.78, palette);
     paintChip(ctx, 'mail', geo.w * 0.1, geo.h * 0.7, chip, palette);
   }
 
-  paintFeaturePills(ctx, {
-    left: Math.round(geo.w * 0.052),
-    top: Math.round(geo.h * 0.47),
-    width: Math.round(geo.w * 0.295),
-    items: shot.pills,
-    icons: shot.pillIcons,
-    appIcon: a.icon,
-    palette,
-    font: theme.arabicFont ?? theme.font,
-    rtl,
-  });
+  // The pills are a portrait device: a stacked column beside the phone. A banner has
+  // no column left for them, so they are not drawn there.
+  if (geo.pills) {
+    paintFeaturePills(ctx, {
+      left: geo.pills.left,
+      top: geo.pills.top,
+      width: geo.pills.width,
+      items: shot.pills,
+      icons: shot.pillIcons,
+      appIcon: a.icon,
+      palette,
+      font: theme.arabicFont ?? theme.font,
+      rtl,
+    });
+  }
 
 }
 

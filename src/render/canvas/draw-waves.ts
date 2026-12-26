@@ -2,7 +2,14 @@ import type { Palette } from '../palette.ts';
 import { lightRig } from './shading.ts';
 
 /** Bright studio top, layered 3D waves and spheres underneath. */
-export function paintWaves(ctx: CanvasRenderingContext2D, w: number, h: number, p: Palette): void {
+export function paintWaves(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  p: Palette,
+  /** a banner keeps one whole column clear for the copy, so the decor moves aside */
+  banner?: { rtl: boolean },
+): void {
   const sky = ctx.createLinearGradient(0, 0, 0, h * 0.62);
   sky.addColorStop(0, '#ffffff');
   sky.addColorStop(0.55, mix(p.pastel, '#ffffff', 0.55));
@@ -14,9 +21,16 @@ export function paintWaves(ctx: CanvasRenderingContext2D, w: number, h: number, 
   ribbon(ctx, w, h, p, 0.66, 0.55, p.primary, 0.3);
   ribbon(ctx, w, h, p, 0.84, 0.7, p.primarySoft, 0.42);
 
-  sphere(ctx, w * 0.82, h * 0.62, w * 0.16, p.primarySoft);
-  sphere(ctx, w * 0.12, h * 0.86, w * 0.12, p.primary);
-  sphere(ctx, w * 0.9, h * 0.9, w * 0.08, p.primarySoft);
+  if (banner) {
+    // the copy owns one half of a banner, so the spheres stay on the phone's side
+    const away = (frac: number) => (banner.rtl ? frac : 1 - frac);
+    sphere(ctx, w * away(0.12), h * 0.78, w * 0.13, p.primarySoft);
+    sphere(ctx, w * away(1.02), h * 1.05, w * 0.09, p.primary);
+  } else {
+    sphere(ctx, w * 0.82, h * 0.62, w * 0.16, p.primarySoft);
+    sphere(ctx, w * 0.12, h * 0.86, w * 0.12, p.primary);
+    sphere(ctx, w * 0.9, h * 0.9, w * 0.08, p.primarySoft);
+  }
 
   const vignette = ctx.createLinearGradient(0, h * 0.72, 0, h);
   vignette.addColorStop(0, 'rgba(255,255,255,0)');

@@ -9,6 +9,11 @@ import { ellipsize, sizeToFit } from '../../domain/rules/copy-layout.ts';
 export interface BrandOpts {
   padX: number;
   canvasW: number;
+  /** where the tile sits; omitted means the portrait corner at `padX` */
+  left?: number;
+  top?: number;
+  /** multiplier on the lockup's own type and tile sizes; 1 is the portrait spec */
+  scale?: number;
   /** the column the lockup owns: the name and tagline are shrunk to fit it */
   maxWidth: number;
   name: string;
@@ -29,9 +34,13 @@ export interface BrandBox {
 }
 
 export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): BrandBox {
-  const side = Math.round(o.canvasW * 0.1444);
-  const x = o.rtl ? o.canvasW - o.padX - side : o.padX;
-  const y = o.padX;
+  const scale = o.scale ?? 1;
+  // every size in the lockup is a fraction of the canvas width, so one factor
+  // shrinks the whole block for a short, wide canvas
+  const frac = (v: number) => Math.round(o.canvasW * v * scale);
+  const side = Math.round(o.canvasW * 0.1444 * scale);
+  const x = o.left ?? (o.rtl ? o.canvasW - o.padX - side : o.padX);
+  const y = o.top ?? o.padX;
   const ink = '#0F172A';
 
   ctx.save();
@@ -66,8 +75,8 @@ export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): BrandBo
   // Latin name: one weight up from the body, tracked to the reference ratio. The
   // lockup owns a column, so the name shrinks (then truncates) rather than running
   // into the headline's column.
-  const tracking = Math.round(o.canvasW * 0.0012);
-  const baseName = Math.round(o.canvasW * 0.0611);
+  const tracking = frac(0.0012);
+  const baseName = frac(0.0611);
   const name = o.name.trim() || 'App name';
   const nameFont = (size: number) => `800 ${size}px "${o.latinFont}", system-ui, sans-serif`;
   ctx.save();
@@ -76,14 +85,14 @@ export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): BrandBo
     ctx.font = nameFont(size);
     return ctx.measureText(text).width + tracking * text.length;
   };
-  const nameSize = sizeToFit(baseName, o.maxWidth, Math.round(o.canvasW * 0.042), (size) =>
+  const nameSize = sizeToFit(baseName, o.maxWidth, frac(0.042), (size) =>
     trackedWidth(size, name),
   );
   const nameText = ellipsize(name, o.maxWidth, (text) => trackedWidth(nameSize, text));
   // The baseline has to clear the name's own cap height, or the wordmark sits on
   // the icon's bottom edge. The gap is a fraction of the canvas, so it holds at any
   // icon size, and it is vertical, so LTR and RTL share it.
-  const baseline = y + side + Math.round(o.canvasW * 0.030) + Math.round(nameSize * 0.72);
+  const baseline = y + side + frac(0.030) + Math.round(nameSize * 0.72);
   ctx.fillStyle = ink;
   ctx.font = nameFont(nameSize);
   ctx.textAlign = o.rtl ? 'right' : 'left';
@@ -101,11 +110,11 @@ export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): BrandBo
   };
   if (!o.tagline.trim()) return box;
 
-  const baseTag = Math.round(o.canvasW * 0.0315);
+  const baseTag = frac(0.0315);
   const tagFont = (size: number) => `600 ${size}px "${o.arabicFont}", system-ui, sans-serif`;
   ctx.save();
   ctx.font = tagFont(baseTag);
-  const tagSize = sizeToFit(baseTag, o.maxWidth, Math.round(o.canvasW * 0.022), (size) => {
+  const tagSize = sizeToFit(baseTag, o.maxWidth, frac(0.022), (size) => {
     ctx.font = tagFont(size);
     return ctx.measureText(o.tagline.trim()).width;
   });
@@ -115,7 +124,7 @@ export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): BrandBo
     return ctx.measureText(text).width;
   });
   const tagWidth = ctx.measureText(tagText).width;
-  const tagTop = baseline + Math.round(o.canvasW * 0.0204);
+  const tagTop = baseline + frac(0.0204);
   ctx.fillStyle = '#475467';
   ctx.textAlign = o.rtl ? 'right' : 'left';
   ctx.direction = o.rtl ? 'rtl' : 'ltr';

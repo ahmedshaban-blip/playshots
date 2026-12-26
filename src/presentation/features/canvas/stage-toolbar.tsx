@@ -19,6 +19,7 @@ export function StageToolbar({ sizeKey, onSize, zoomPct, onReset }: Props) {
         ariaLabel={t('size')}
         value={sizeKey}
         onChange={onSize}
+        optionDir="ltr"
         options={SIZES.map((s) => ({ value: s.key, label: `${s.w}×${s.h}` }))}
       />
       <div className="spacer" />

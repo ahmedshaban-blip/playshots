@@ -79,6 +79,33 @@ export interface Settings {
   copyLang: Lang;
 }
 
+/** Where the app lockup (icon, name, tagline) is drawn, and the column it owns. */
+export interface BrandBand {
+  left: number;
+  top: number;
+  side: number;
+  width: number;
+  rtl: boolean;
+  /** multiplier on the lockup's own type and tile sizes; 1 is the portrait spec */
+  scale: number;
+}
+
+/** The copy column: the headline and its badge live inside it. */
+export interface CopyBand {
+  left: number;
+  top: number;
+  width: number;
+  /** the lowest row the copy may reach */
+  bottom: number;
+}
+
+/** The stacked feature pills' column. */
+export interface PillsBand {
+  left: number;
+  top: number;
+  width: number;
+}
+
 export interface Geometry {
   w: number;
   h: number;
@@ -89,4 +116,11 @@ export interface Geometry {
   phone: { cx: number; cy: number; w: number; h: number };
   radius: number;
   headline: number;
+  /** A landscape canvas puts the phone beside the copy; a portrait one stacks it under. */
+  landscape: boolean;
+  brand: BrandBand;
+  /** null when the copy column has to be measured against the lockup first (portrait) */
+  copy: CopyBand | null;
+  /** null when the canvas is too short to carry the pills beside the copy */
+  pills: PillsBand | null;
 }
