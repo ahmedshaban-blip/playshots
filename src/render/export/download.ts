@@ -14,9 +14,19 @@ export function downloadBytes(filename: string, bytes: Uint8Array, type: string)
   downloadBlob(filename, new Blob([bytes as unknown as BlobPart], { type }));
 }
 
+/** Both stores reject alpha, so exports are flattened onto an opaque sheet. */
 export function canvasToPng(canvas: HTMLCanvasElement): Promise<Uint8Array> {
+  const flat = document.createElement('canvas');
+  flat.width = canvas.width;
+  flat.height = canvas.height;
+  const ctx = flat.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, flat.width, flat.height);
+    ctx.drawImage(canvas, 0, 0);
+  }
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
+    (ctx ? flat : canvas).toBlob((blob) => {
       if (!blob) {
         reject(new Error('canvas could not be encoded'));
         return;

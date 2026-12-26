@@ -16,6 +16,7 @@ export interface ComposeArgs {
   background: HTMLImageElement | null;
   icon: HTMLImageElement | null;
   frame: HTMLImageElement | null;
+  device?: { aspect: number; inset: number; radius: number };
   palette: Palette;
   safeZone?: boolean;
   /** Layout direction follows the copy-language setting, not the detected script. */
@@ -65,6 +66,9 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     cx: geo.phone.cx,
     cy: geo.phone.cy,
     width: geo.phone.w,
+    aspect: a.device?.aspect ?? 2.086,
+    insetRatio: a.device?.inset ?? 0.03687,
+    radiusRatio: a.device?.radius ?? 0.14286,
     screen: a.screen,
     frame: a.frame,
     tiltZ: shot.tilt,

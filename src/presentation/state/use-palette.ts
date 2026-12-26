@@ -35,4 +35,3 @@ export function usePalette(iconSrc: string, theme: StudioTheme): Palette {
   );
 }
 
-export const FRAME_SRC = 'device-frame.png';

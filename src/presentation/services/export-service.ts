@@ -5,7 +5,7 @@ import { canvasToPng, downloadBytes, slug } from '../../render/export/download.t
 import { makeZip, type ZipEntry } from '../../render/export/zip.ts';
 import { getImage } from '../../render/image-cache.ts';
 import { loadImage } from '../../data/image/generate.ts';
-import { FRAME_SRC } from '../state/use-palette.ts';
+import { DEVICE_FRAMES, frameForShot } from '../../render/canvas/frames.ts';
 import { paletteFor } from '../../render/palette.ts';
 
 const PORTRAIT = SIZES.filter((s) => !s.landscape);
@@ -13,14 +13,17 @@ const PORTRAIT = SIZES.filter((s) => !s.landscape);
 export async function buildZip(shots: Shot[], theme: StudioTheme, activeId: string, iconSrc = ''): Promise<Uint8Array> {
   const icon = iconSrc ? await loadImage(iconSrc) : null;
   const palette = paletteFor(theme, icon);
-  const frame = await loadImage(FRAME_SRC);
+  const frames = new Map<string, HTMLImageElement>();
+  for (const f of DEVICE_FRAMES) frames.set(f.id, await loadImage(f.src));
   const entries: ZipEntry[] = [];
   for (let i = 0; i < shots.length; i++) {
     const shot = shots[i];
     const screen = await loadImage(shot.src);
     const background = shot.bg ? await loadImage(shot.bg) : null;
     for (const size of PORTRAIT) {
-      const canvas = renderToCanvas({ size, shot, theme, screen, background, icon, frame, palette });
+      const device = frameForShot(screen);
+      const frame = frames.get(device.id) ?? null;
+      const canvas = renderToCanvas({ size, shot, theme, screen, background, icon, frame, palette, device });
       const data = await canvasToPng(canvas);
       entries.push({ name: `${String(i + 1).padStart(2, '0')}-${size.key}-${size.w}x${size.h}.png`, data });
     }
@@ -36,7 +39,8 @@ export async function buildZip(shots: Shot[], theme: StudioTheme, activeId: stri
       screen: await loadImage(hero.src),
       background: hero.bg ? await loadImage(hero.bg) : null,
       icon,
-      frame,
+      frame: frames.get(frameForShot(await loadImage(hero.src)).id) ?? null,
+      device: frameForShot(await loadImage(hero.src)),
       palette,
     });
     entries.push({ name: 'feature-graphic-1024x500.png', data: await canvasToPng(canvas) });
@@ -52,14 +56,17 @@ export async function exportAll(shots: Shot[], theme: StudioTheme, activeId: str
 export async function exportOne(shot: Shot, theme: StudioTheme, sizeKey: string, iconSrc = ''): Promise<void> {
   const icon = iconSrc ? await loadImage(iconSrc) : null;
   const size = SIZES.find((s) => s.key === sizeKey) ?? SIZES[0];
+  const screen = getImage(shot.src);
+  const device = frameForShot(screen);
   const canvas = renderToCanvas({
     size,
     shot,
     theme,
-    screen: getImage(shot.src),
+    screen,
     background: getImage(shot.bg),
     icon,
-    frame: getImage(FRAME_SRC),
+    frame: getImage(device.src),
+    device,
     palette: paletteFor(theme, icon),
   });
   const data = await canvasToPng(canvas);

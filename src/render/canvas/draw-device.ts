@@ -7,6 +7,12 @@ export interface DeviceOpts {
   cx: number;
   cy: number;
   width: number;
+  /** body height / body width */
+  aspect: number;
+  /** screen inset / body width */
+  insetRatio: number;
+  /** screen corner radius / body width */
+  radiusRatio: number;
   screen: HTMLImageElement | null;
   frame: HTMLImageElement | null;
   tiltZ: number;
@@ -18,13 +24,10 @@ export interface DeviceOpts {
   shadow: boolean;
 }
 
-const FRAME_ASPECT = 2680 / 1240;
-const INSET = 36 / 1240;
-
 /** Screenshot + device frame composited into one plate, then warped in 3D. */
 export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void {
   const w = o.width;
-  const h = w * FRAME_ASPECT;
+  const h = w * o.aspect;
 
   if (o.podium) paintPodiumBack(ctx, o, w, h);
 
@@ -35,8 +38,8 @@ export function paintDevice(ctx: CanvasRenderingContext2D, o: DeviceOpts): void 
   if (!pctx) return;
   pctx.scale(1.6, 1.6);
 
-  const inset = w * INSET;
-  const radius = w * (108 / 1240);
+  const inset = w * o.insetRatio;
+  const radius = w * o.radiusRatio;
   const iw = w - inset * 2;
   const ih = h - inset * 2;
 

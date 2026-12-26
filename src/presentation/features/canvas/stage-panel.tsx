@@ -2,7 +2,8 @@ import type { Studio } from '../../state/use-studio.ts';
 import { sizeByKey } from '../../../domain/model/sizes.ts';
 import { ensureImage, getImage } from '../../../render/image-cache.ts';
 import { useStageView } from './use-stage-view.ts';
-import { FRAME_SRC, usePalette } from '../../state/use-palette.ts';
+import { usePalette } from '../../state/use-palette.ts';
+import { DEVICE_FRAMES, frameForShot } from '../../../render/canvas/frames.ts';
 import { brandTheme } from '../../../domain/rules/brand.ts';
 import { CanvasStage } from './canvas-stage.tsx';
 import { StageToolbar } from './stage-toolbar.tsx';
@@ -21,16 +22,19 @@ export function StagePanel({
   const active = studio.active;
   const theme = brandTheme(studio.theme, studio.settings);
   const palette = usePalette(studio.settings.icon, studio.theme);
+  const screenImage = getImage(active?.src ?? null);
+  const device = frameForShot(screenImage);
   const buildArgs = () =>
     active
       ? {
           size,
           shot: active,
           theme,
-          screen: getImage(active.src),
+          screen: screenImage,
           background: getImage(active.bg),
           icon: getImage(studio.settings.icon),
-          frame: getImage(FRAME_SRC),
+          frame: getImage(device.src),
+          device,
           palette,
           safeZone,
           rtl: studio.settings.copyLang !== 'en',
@@ -59,7 +63,7 @@ export function StagePanel({
     ensureImage(active.src, bump);
     ensureImage(active.bg, bump);
     ensureImage(studio.settings.icon, bump);
-    ensureImage(FRAME_SRC, bump);
+    for (const f of DEVICE_FRAMES) ensureImage(f.src, bump);
   }
 
   return (
