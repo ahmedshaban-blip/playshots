@@ -305,13 +305,19 @@ function paintPlate(
     glassPath(pctx, inner);
     pctx.clip();
 
-    // The band is one flat colour, averaged from a small patch of the capture's
-    // own background just inside the glass. It is never a stretched row: a row of
-    // an app's header smeared down the band and drew its icons as streaks, which is
-    // exactly what a band must not do. One colour cannot streak.
+    // The band inherits the capture's top edge row by row: each band row takes the
+    // median colour across one of the capture's own top rows. Median, not a sample
+    // and not a stretched row - an icon or a line of text in those rows is a
+    // minority of the pixels, so it cannot become a streak, while a gradient keeps
+    // running and a flat capture stays flat.
     if (bandH > 0) {
-      pctx.fillStyle = topPatchColour(o.screen, sy);
-      pctx.fillRect(inner.x, inner.y, inner.w, bandH);
+      const cols = topRowColours(o.screen, sy, bandSourceRows(o.screen, sy, drawH, bandH));
+      const n = cols.length;
+      for (let i = 0; i < Math.ceil(bandH); i++) {
+        const t = n > 1 ? i / Math.max(1, bandH - 1) : 0;
+        pctx.fillStyle = cols[Math.min(n - 1, Math.round(t * (n - 1)))];
+        pctx.fillRect(inner.x, inner.y + i, inner.w, 1);
+      }
     }
 
     // gutters come from the capture's own edge strip, never a colour
@@ -544,34 +550,51 @@ function paintPodiumFront(ctx: CanvasRenderingContext2D, o: DeviceOpts, w: numbe
 }
 
 /**
- * The capture's background colour at the top of the screen: an 8x8 patch about 4%
- * in from the left edge, averaged to one colour. Averaging a patch rather than
- * sampling a pixel keeps a glyph or an icon edge from deciding the band's colour.
+ * How many of the capture's own rows the band stands for: the band's height in the
+ * capture's pixel scale, so a gradient continues at the same rate through it.
  */
-const patchCache = new WeakMap<HTMLImageElement, Map<number, string>>();
+function bandSourceRows(img: HTMLImageElement, sy: number, drawH: number, bandH: number): number {
+  const rows = Math.max(1, img.naturalHeight - sy);
+  const perRow = drawH / rows;
+  return Math.min(rows, Math.max(1, Math.round(bandH / Math.max(0.0001, perRow))));
+}
 
-function topPatchColour(img: HTMLImageElement, sy: number): string {
-  let perImage = patchCache.get(img);
+/**
+ * The median colour of each of the capture's top rows, cached per image and start
+ * row. A median ignores the minority of pixels that a glyph or an icon occupies,
+ * which is what makes the band safe to fill from rows that contain UI.
+ */
+const rowColourCache = new WeakMap<HTMLImageElement, Map<string, string[]>>();
+
+function topRowColours(img: HTMLImageElement, sy: number, count: number): string[] {
+  let perImage = rowColourCache.get(img);
   if (!perImage) {
     perImage = new Map();
-    patchCache.set(img, perImage);
+    rowColourCache.set(img, perImage);
   }
-  const known = perImage.get(sy);
+  const key = `${sy}:${count}`;
+  const known = perImage.get(key);
   if (known) return known;
-  const w = img.naturalWidth;
-  const h = img.naturalHeight;
-  const px = Math.round(w * 0.04);
-  const pw = Math.max(4, Math.round(w * 0.06));
-  const py = Math.min(h - 1, sy + Math.max(1, Math.round(h * 0.004)));
-  const ph = Math.max(4, Math.round(h * 0.012));
-  const small = document.createElement('canvas');
-  small.width = 1;
-  small.height = 1;
-  const sctx = small.getContext('2d');
-  if (!sctx) return '#ffffff';
-  sctx.drawImage(img, px, py, pw, ph, 0, 0, 1, 1);
-  const d = sctx.getImageData(0, 0, 1, 1).data;
-  const colour = `rgb(${d[0]}, ${d[1]}, ${d[2]})`;
-  perImage.set(sy, colour);
-  return colour;
+  const canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return ['#ffffff'];
+  ctx.drawImage(img, 0, 0);
+  const out: string[] = [];
+  const step = Math.max(1, Math.round(img.naturalWidth / 64));
+  for (let r = 0; r < count; r++) {
+    const y = Math.min(img.naturalHeight - 1, sy + r);
+    const row = ctx.getImageData(0, y, img.naturalWidth, 1).data;
+    const px: [number, number, number][] = [];
+    for (let x = 0; x < img.naturalWidth; x += step) {
+      const i = x * 4;
+      px.push([row[i], row[i + 1], row[i + 2]]);
+    }
+    px.sort((a, b) => a[0] * 0.2126 + a[1] * 0.7152 + a[2] * 0.0722 - (b[0] * 0.2126 + b[1] * 0.7152 + b[2] * 0.0722));
+    const m = px[Math.floor(px.length / 2)] ?? [255, 255, 255];
+    out.push(`rgb(${m[0]}, ${m[1]}, ${m[2]})`);
+  }
+  perImage.set(key, out);
+  return out;
 }
