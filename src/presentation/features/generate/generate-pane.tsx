@@ -33,7 +33,7 @@ export function GeneratePane({ studio, onOpenSettings }: { studio: Studio; onOpe
       <Field label={t('copyLang')} value={t('copyLangHint')}>
         <select
           className="select"
-          value={studio.settings.copyLang ?? 'ar'}
+          value={studio.settings.copyLang}
           onChange={(e) => studio.patchSettings({ copyLang: e.target.value === 'en' ? 'en' : 'ar' })}
         >
           <option value="ar">عربي — Arabic</option>

@@ -47,11 +47,12 @@ export function useStudio() {
       appName: settings.appName.trim() || theme.appName,
       tagline: settings.tagline.trim() || theme.tagline,
       theme,
+      copyLang: settings.copyLang,
       shots,
       createdAt: createdRef.current,
       updatedAt: Date.now(),
     }),
-    [projectId, projectName, settings.icon, settings.appName, settings.tagline, theme, shots],
+    [projectId, projectName, settings.icon, settings.appName, settings.tagline, settings.copyLang, theme, shots],
   );
 
   const loadIntoState = useCallback((p: Project) => {
@@ -62,7 +63,14 @@ export function useStudio() {
     setTheme(migrateTheme({ ...DEFAULT_THEME, ...p.theme }));
     setActiveId(p.shots?.[0]?.id ?? '');
     setSettings((prev) => {
-      const next = { ...prev, icon: p.icon ?? '', appName: p.appName ?? '', tagline: p.tagline ?? '' };
+      const next = {
+        ...prev,
+        icon: p.icon ?? '',
+        appName: p.appName ?? '',
+        tagline: p.tagline ?? '',
+        // the project's language is the single source for every generated text
+        copyLang: p.copyLang ?? prev.copyLang,
+      };
       saveSettings(next);
       return next;
     });
@@ -109,13 +117,14 @@ export function useStudio() {
         appName: settings.appName.trim() || theme.appName,
         tagline: settings.tagline.trim() || theme.tagline,
         theme,
+        copyLang: settings.copyLang,
         shots,
         createdAt: createdRef.current,
         updatedAt: Date.now(),
       });
     }, 700);
     return () => clearTimeout(timer);
-  }, [hydrated, projectId, projectName, settings.icon, settings.appName, settings.tagline, theme, shots]);
+  }, [hydrated, projectId, projectName, settings.icon, settings.appName, settings.tagline, settings.copyLang, theme, shots]);
 
   const active = useMemo(() => shots.find((s) => s.id === activeId) ?? shots[0] ?? null, [shots, activeId]);
 

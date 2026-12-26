@@ -8,6 +8,8 @@ export interface Project {
   appName: string;
   tagline: string;
   theme: StudioTheme;
+  /** the one language every generated text reads; stored with the project */
+  copyLang?: 'ar' | 'en';
   shots: Shot[];
   updatedAt: number;
   createdAt: number;

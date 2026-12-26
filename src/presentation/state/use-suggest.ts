@@ -34,7 +34,7 @@ export function useSuggest({ shots, settings, updateShot, pushLog, notify }: Dep
             caption: shot.caption,
             accent: shot.accent,
             badge: shot.badge,
-            lang: settings.copyLang ?? 'ar',
+            lang: settings.copyLang,
             usedBadges: usedBadges.filter((b) => b && b !== shot.badge),
           },
         });
