@@ -86,8 +86,6 @@ export const EN: Record<string, string> = {
     brandHint: 'The icon is the palette source — real pixel analysis picks the primary colour.',
     pickIcon: 'Pick icon',
     pills: 'Feature pills',
-    fitHeaderClear: 'header kept clear',
-    fitOwnBar: 'its own status bar kept',
     copyLang: 'Copy language',
     copyLangHint: 'Every generated line and the layout direction follow this.',
     textModel: 'Text model',

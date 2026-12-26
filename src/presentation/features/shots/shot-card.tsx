@@ -2,11 +2,6 @@ import type { Shot } from '../../../domain/model/types.ts';
 import { useI18n } from '../../../i18n/use-i18n.ts';
 import { GLYPHS } from '../../../render/canvas/glyphs.ts';
 import { Button } from '../../ui/button.tsx';
-import { useEffect, useState } from 'react';
-import { analyzeCapture } from '../../../render/canvas/capture-profile.ts';
-import { fitScreen } from '../../../domain/rules/screen-fit.ts';
-import { frameForShot } from '../../../render/canvas/frames.ts';
-import { getImage } from '../../../render/image-cache.ts';
 
 interface Props {
   index: number;
@@ -23,22 +18,6 @@ interface Props {
 export function ShotCard({ index, shot, active, suggesting, onSelect, onPatch, onGenerate, onSuggest, onRemove }: Props) {
   const { t } = useI18n();
   const status = shot.bgStatus;
-  const [fitNote, setFitNote] = useState('');
-
-  // One plain line, only when the screen fit did something visible.
-  useEffect(() => {
-    const image = getImage(shot.src);
-    if (!image) {
-      setFitNote('');
-      return;
-    }
-    const device = frameForShot(image);
-    const profile = analyzeCapture(image, device.cutoutSpan);
-    const fit = fitScreen(profile, device, 'auto');
-    if (profile.ownBar) setFitNote(t('fitOwnBar'));
-    else if (fit.bandTop > 0.002) setFitNote(t('fitHeaderClear'));
-    else setFitNote('');
-  }, [shot.src, t]);
   return (
     <div className={`shot-card${active ? ' is-active' : ''}`}>
       <img className="shot-thumb" src={shot.src} alt="" onClick={onSelect} draggable={false} />
@@ -67,7 +46,6 @@ export function ShotCard({ index, shot, active, suggesting, onSelect, onPatch, o
             ))}
           </div>
         )}
-        {fitNote && <p className="muted small fit-note">{fitNote}</p>}
         <div className="shot-head">
           <span className="mono">#{index + 1}</span>
           <span className="status-pill" data-s={status} title={shot.bgError ?? ''}>
@@ -131,7 +109,6 @@ export function ShotCard({ index, shot, active, suggesting, onSelect, onPatch, o
             ))}
           </div>
         )}
-        {fitNote && <p className="muted small fit-note">{fitNote}</p>}
         <div className="shot-head">
           <Button size="sm" onClick={onGenerate} disabled={status === 'busy'}>
             {t('genThis')}

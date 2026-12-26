@@ -18,12 +18,12 @@ export interface LightRig {
 }
 
 export function lightRig(p: Palette): LightRig {
-  const base = mix(p.primary, '#ffffff', 0.52);
+  const base = mix(p.primary, '#ffffff', 0.62);
   return {
     kx: -0.55,
     ky: -0.83,
     base,
-    shade: mix(p.primary, '#0b1a20', 0.42),
+    shade: mix(p.primary, '#0b1a20', 0.34),
     highlight: mix(p.primary, '#ffffff', 0.92),
     bounce: mix(p.primary, '#ffffff', 0.2),
     ambient: 0.28,
