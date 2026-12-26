@@ -4,6 +4,7 @@ import { warpPlate } from './warp.ts';
 import { roundRect } from './draw-brand.ts';
 import { paintHomeBar, paintStatusBar } from './draw-status-bar.ts';
 import { fitScreen, type Chrome } from '../../domain/rules/screen-fit.ts';
+import { baseGradient, bounce, highlight, lightRig, occlusion, type Box } from './shading.ts';
 import type { CaptureProfile } from './capture-profile.ts';
 
 export interface DeviceOpts {
@@ -181,13 +182,12 @@ function podiumGeometry(o: DeviceOpts, w: number, h: number) {
   // The phone's base sits slightly above the cap centre, so the cap's front rim
   // crosses it a little and the device reads as standing on the podium.
   const capY = o.cy + h * 0.5 + ry * 0.34;
-  const base = mix(o.palette.primary, '#ffffff', 0.66);
-  const lip = mix(o.palette.primary, '#ffffff', 0.5);
-  return { rx, ry, depth, capY, base, lip };
+  const rig = lightRig(o.palette);
+  return { rx, ry, depth, capY, rig };
 }
 
 function paintPodiumBack(ctx: CanvasRenderingContext2D, o: DeviceOpts, w: number, h: number): void {
-  const { rx, ry, depth, capY, base, lip } = podiumGeometry(o, w, h);
+  const { rx, ry, depth, capY, rig } = podiumGeometry(o, w, h);
 
   ctx.save();
   ctx.filter = `blur(${Math.round(w * 0.05)}px)`;
@@ -197,11 +197,8 @@ function paintPodiumBack(ctx: CanvasRenderingContext2D, o: DeviceOpts, w: number
   ctx.fill();
   ctx.filter = 'none';
 
-  // Cylinder wall: light at the rim, settling toward the base.
-  const wall = ctx.createLinearGradient(0, capY, 0, capY + depth + ry);
-  wall.addColorStop(0, lip);
-  wall.addColorStop(0.55, base);
-  wall.addColorStop(1, shade(base, 0.88));
+  // Cylinder wall: the rig's base gradient, settling toward the base.
+  const wall = baseGradient(ctx, { x: o.cx - rx, y: capY, w: rx * 2, h: depth + ry }, rig);
   ctx.fillStyle = wall;
   ctx.beginPath();
   ctx.ellipse(o.cx, capY + depth, rx, ry, 0, 0, Math.PI);
@@ -211,10 +208,7 @@ function paintPodiumBack(ctx: CanvasRenderingContext2D, o: DeviceOpts, w: number
   ctx.fill();
 
   // The cap, visibly a surface the phone can sit on.
-  const cap = ctx.createLinearGradient(o.cx - rx, capY - ry, o.cx + rx, capY + ry);
-  cap.addColorStop(0, mix(base, '#ffffff', 0.42));
-  cap.addColorStop(0.6, base);
-  cap.addColorStop(1, mix(base, '#ffffff', 0.16));
+  const cap = baseGradient(ctx, { x: o.cx - rx, y: capY - ry, w: rx * 2, h: ry * 2 }, rig);
   ctx.fillStyle = cap;
   ctx.beginPath();
   ctx.ellipse(o.cx, capY, rx, ry, 0, 0, Math.PI * 2);
@@ -223,22 +217,19 @@ function paintPodiumBack(ctx: CanvasRenderingContext2D, o: DeviceOpts, w: number
   ctx.lineWidth = Math.max(1, w * 0.0022);
   ctx.stroke();
 
-  // Contact shadow where the phone meets the cap: wide, soft, and under the base.
-  ctx.filter = `blur(${Math.round(w * 0.035)}px)`;
-  ctx.fillStyle = 'rgba(23,58,54,0.6)';
-  ctx.beginPath();
-  ctx.ellipse(o.cx, capY - ry * 0.04, w * 0.52, ry * 0.8, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // Contact shadow where the phone meets the cap: the rig's occlusion layer.
+  const baseBox: Box = { x: o.cx - w * 0.52, y: capY - ry * 1.4, w: w * 1.04, h: ry * 2.6 };
+  occlusion(ctx, baseBox, 0.72);
+  bounce(ctx, baseBox, rig);
+  highlight(ctx, { x: o.cx - rx, y: capY - ry, w: rx * 2, h: ry * 2 }, rig, 0.42);
   ctx.restore();
 }
 
 /** The front rim of the cap, drawn over the phone so its base sits behind it. */
 function paintPodiumFront(ctx: CanvasRenderingContext2D, o: DeviceOpts, w: number, h: number): void {
-  const { rx, ry, capY, base } = podiumGeometry(o, w, h);
+  const { rx, ry, capY, rig } = podiumGeometry(o, w, h);
   ctx.save();
-  const lip = ctx.createLinearGradient(0, capY, 0, capY + ry);
-  lip.addColorStop(0, mix(base, '#ffffff', 0.28));
-  lip.addColorStop(1, shade(base, 0.94));
+  const lip = baseGradient(ctx, { x: o.cx - rx, y: capY, w: rx * 2, h: ry }, rig);
   ctx.fillStyle = lip;
   ctx.beginPath();
   ctx.ellipse(o.cx, capY, rx, ry, 0, 0, Math.PI);
@@ -250,31 +241,4 @@ function paintPodiumFront(ctx: CanvasRenderingContext2D, o: DeviceOpts, w: numbe
   ctx.ellipse(o.cx, capY, rx, ry, 0, 0, Math.PI);
   ctx.stroke();
   ctx.restore();
-}
-
-/** Blends two CSS colours through a throwaway context so hsl() and hex both work. */
-function mix(a: string, b: string, t: number): string {
-  const probe = document.createElement('canvas').getContext('2d');
-  if (!probe) return a;
-  const toHex = (color: string): string => {
-    probe.fillStyle = color;
-    return probe.fillStyle as string;
-  };
-  const pa = toHex(a);
-  const pb = toHex(b);
-  if (!pa.startsWith('#') || !pb.startsWith('#') || pa.length !== 7 || pb.length !== 7) return a;
-  const ch = (c: string, i: number) => parseInt(c.slice(i, i + 2), 16);
-  const out = [1, 3, 5].map((i) => Math.round(ch(pa, i) + (ch(pb, i) - ch(pa, i)) * t));
-  return `rgb(${out[0]},${out[1]},${out[2]})`;
-}
-
-function shade(color: string, factor: number): string {
-  const probe = document.createElement('canvas').getContext('2d');
-  if (!probe) return color;
-  probe.fillStyle = color;
-  const resolved = probe.fillStyle as string;
-  if (!resolved.startsWith('#')) return color;
-  const n = resolved.slice(1);
-  const parts = [0, 2, 4].map((i) => Math.min(255, Math.round(parseInt(n.slice(i, i + 2), 16) * factor)));
-  return `rgb(${parts[0]},${parts[1]},${parts[2]})`;
 }

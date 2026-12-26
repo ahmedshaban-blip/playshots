@@ -1,4 +1,5 @@
 import type { Palette } from '../palette.ts';
+import { lightRig } from './shading.ts';
 
 /** Bright studio top, layered 3D waves and spheres underneath. */
 export function paintWaves(ctx: CanvasRenderingContext2D, w: number, h: number, p: Palette): void {
@@ -54,10 +55,12 @@ function ribbon(
 }
 
 function sphere(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, color: string): void {
-  const g = ctx.createRadialGradient(cx - r * 0.42, cy - r * 0.46, r * 0.06, cx, cy, r * 1.02);
+  const rig = lightRig({ primary: color, primarySoft: color, pastel: color, ink: color, muted: color });
+  const g = ctx.createRadialGradient(cx + rig.kx * r * 0.5, cy + rig.ky * r * 0.5, r * 0.05, cx, cy, r * 1.04);
   g.addColorStop(0, 'rgba(255,255,255,0.85)');
-  g.addColorStop(0.45, mix(color, '#ffffff', 0.25));
-  g.addColorStop(1, color);
+  g.addColorStop(0.42, mix(color, '#ffffff', 0.3));
+  g.addColorStop(0.82, color);
+  g.addColorStop(1, mix(color, '#0b1a20', 0.18));
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);

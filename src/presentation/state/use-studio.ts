@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { migrateTheme } from '../../domain/model/migrate.ts';
 import { DEFAULT_THEME } from '../../domain/model/defaults.ts';
 import { brandTheme } from '../../domain/rules/brand.ts';
 import { exportProjectFile, parseProjectFile, saveProject } from '../../data/storage/project-store.ts';
@@ -57,7 +58,7 @@ export function useStudio() {
     setProjectName(p.name ?? '');
     createdRef.current = p.createdAt ?? Date.now();
     setShots((p.shots ?? []).map((s) => ({ ...s, bgStatus: s.bg ? 'done' : 'idle' })));
-    setTheme({ ...DEFAULT_THEME, ...p.theme });
+    setTheme(migrateTheme({ ...DEFAULT_THEME, ...p.theme }));
     setActiveId(p.shots?.[0]?.id ?? '');
     setSettings((prev) => {
       const next = { ...prev, icon: p.icon ?? '', appName: p.appName ?? '', tagline: p.tagline ?? '' };

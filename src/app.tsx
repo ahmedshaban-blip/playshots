@@ -20,7 +20,6 @@ export function App() {
   const { t } = useI18n();
   const [tab, setTab] = useState<TabKey>('shots');
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [safeZone, setSafeZone] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
@@ -37,7 +36,7 @@ export function App() {
       <TopBar mode={mode} onMenu={() => setSidebarOpen((v) => !v)} onTheme={toggle} settings={studio.settings} onSettings={() => setSettingsOpen(true)} />
       <div className="workspace">
         <div className="stage-col">
-          <StagePanel studio={studio} safeZone={safeZone} onSafeZone={setSafeZone} />
+          <StagePanel studio={studio} />
         </div>
         <aside className="rail">
           <div className="rail-tabs">
