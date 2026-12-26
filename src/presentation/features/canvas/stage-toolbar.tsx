@@ -7,13 +7,11 @@ import { Button } from '../../ui/button.tsx';
 interface Props {
   sizeKey: SizeKey;
   onSize: (key: SizeKey) => void;
-  safeZone: boolean;
-  onSafeZone: (next: boolean) => void;
   zoomPct: number;
   onReset: () => void;
 }
 
-export function StageToolbar({ sizeKey, onSize, safeZone, onSafeZone, zoomPct, onReset }: Props) {
+export function StageToolbar({ sizeKey, onSize, zoomPct, onReset }: Props) {
   const { t } = useI18n();
   return (
     <div className="stage-toolbar">
@@ -25,8 +23,6 @@ export function StageToolbar({ sizeKey, onSize, safeZone, onSafeZone, zoomPct, o
       />
       <div className="spacer" />
       <label className="check">
-        <input type="checkbox" checked={safeZone} onChange={(e) => onSafeZone(e.target.checked)} />
-        <span>{t('safeZone')}</span>
       </label>
       <span className="zoom-readout mono">{zoomPct}%</span>
       <span className="stage-fit">
