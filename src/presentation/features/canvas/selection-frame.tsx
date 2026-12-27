@@ -29,6 +29,12 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
   // not the ink: the ink does not move when a short line gets a wider column, so a
   // frame on the ink gives the finger no feedback at all and reads as a dead handle.
   const [resizing, setResizing] = useState(false);
+  // The edge the finger is on, in stage px, while it is dragging. The painted
+  // record is one compose behind the pointer - state, then render, then a paint
+  // that writes the boxes - so a frame read from it trails the finger by a step.
+  // While a handle is down the dragged edge is pinned to the pointer instead, and
+  // the frame cannot lag the finger at any zoom.
+  const [live, setLive] = useState<{ edge: 'left' | 'right' | 'bottom'; x: number; y: number } | null>(null);
   const below = useRef(false);
   const block = studio.selected;
   const record = readCopy();
@@ -59,7 +65,10 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
       )
     : b;
 
-  const shown = resizing && col ? columnBox : b;
+  const painted = resizing && col ? columnBox : b;
+  const shown = live
+    ? { ...painted, ...(live.edge === 'left' ? { left: live.x } : live.edge === 'right' ? { right: live.x } : { bottom: live.y }) }
+    : painted;
   // the block's own turn: the frame, every dot and the hit test all read it, so
   // the chrome can never sit at a different angle from the glyphs
   const deg = record?.rotate ?? 0;
@@ -116,6 +125,8 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     // so while the finger is still on it - not after the drag has ended
     tell(wanted < minShare - 0.001);
     const share = Math.min(maxShare, Math.max(minShare, wanted));
+    const rect = wrap.getBoundingClientRect();
+    setLive({ edge: d.edge, x: e.clientX - rect.left, y: 0 });
     studio.updateShot(active.id, { columnWidth: Math.round(share * 1000) / 1000 });
   };
 
@@ -162,6 +173,8 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     const next = d.height + (e.clientY - d.startY) / tr.scale;
     // a box is at least one line tall, and never taller than the room it has
     const floor = Math.max(8, layout?.lineHeight ?? 8);
+    const rect = wrap.getBoundingClientRect();
+    setLive({ edge: 'bottom', x: 0, y: e.clientY - rect.top });
     studio.updateShot(active.id, { textHeight: Math.round(Math.max(floor, next)) });
   };
 
@@ -188,6 +201,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     heightDrag.current = null;
     rotateDrag.current = null;
     setResizing(false);
+    setLive(null);
   };
 
   // A pointerup can be missed when the element under the finger is re-rendered
