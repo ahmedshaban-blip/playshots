@@ -35,6 +35,9 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
   // While a handle is down the dragged edge is pinned to the pointer instead, and
   // the frame cannot lag the finger at any zoom.
   const [live, setLive] = useState<{ edge: 'left' | 'right' | 'bottom'; x: number; y: number } | null>(null);
+  // the same for the turn: while the rotate handle is down the chrome turns with
+  // the finger, not one paint behind it
+  const [liveDeg, setLiveDeg] = useState<number | null>(null);
   const below = useRef(false);
   const block = studio.selected;
   const record = readCopy();
@@ -71,7 +74,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     : painted;
   // the block's own turn: the frame, every dot and the hit test all read it, so
   // the chrome can never sit at a different angle from the glyphs
-  const deg = record?.rotate ?? 0;
+  const deg = liveDeg ?? record?.rotate ?? 0;
   const pivot = record?.pivot
     ? boxToStage({ left: record.pivot.x, right: record.pivot.x, top: record.pivot.y, bottom: record.pivot.y }, tr)
     : { left: (shown.left + shown.right) / 2, top: (shown.top + shown.bottom) / 2 };
@@ -192,6 +195,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     const d = rotateDrag.current;
     if (!d) return;
     const next = Math.round(d.deg + (angleTo(e.clientX, e.clientY) - d.start));
+    setLiveDeg(next);
     studio.updateShot(active.id, { textRotate: next });
   };
 
@@ -202,6 +206,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     rotateDrag.current = null;
     setResizing(false);
     setLive(null);
+    setLiveDeg(null);
   };
 
   // A pointerup can be missed when the element under the finger is re-rendered

@@ -105,8 +105,13 @@ export function useStageEditing(studio: Studio, stage: StageApi, size: PlaySize,
     (e: React.PointerEvent, point: { x: number; y: number }, layout: HeadlineLayout, which: TextBlockId) => {
       const now = e.timeStamp || Date.now();
       const prev = lastTap.current;
-      const quick = prev !== null && now - prev.at < DOUBLE_TAP_MS;
-      const near = prev !== null && Math.abs(prev.x - e.clientX) < DOUBLE_TAP_SLOP_PX && Math.abs(prev.y - e.clientY) < DOUBLE_TAP_SLOP_PX;
+      // A tap on the block that is already selected opens it for editing, however
+      // long ago it was selected: that is the rule in the editor this follows, and
+      // a 320ms window made a deliberate second tap look ignored. The window still
+      // covers the other case, a tap on a block that was not selected yet.
+      const already = studio.selected === which;
+      const quick = already || (prev !== null && now - prev.at < DOUBLE_TAP_MS);
+      const near = already || (prev !== null && Math.abs(prev.x - e.clientX) < DOUBLE_TAP_SLOP_PX && Math.abs(prev.y - e.clientY) < DOUBLE_TAP_SLOP_PX);
       lastTap.current = { at: now, x: e.clientX, y: e.clientY };
       studio.setSelected(which);
       if (!quick || !near) {
