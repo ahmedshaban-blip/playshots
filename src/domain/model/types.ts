@@ -13,6 +13,22 @@ export interface PlaySize {
   landscape?: boolean;
 }
 
+/**
+ * One styled span of the headline.
+ *
+ * A shot keeps its headline as a list of these. A shot with no runs is the old
+ * shape (caption + accent) and is read through runsFromCopy(), so nothing has to
+ * be migrated on disk for the existing projects to open.
+ */
+export interface TextRun {
+  text: string;
+  /** 'ink' and 'accent' follow the palette; any other value pins the colour */
+  tone?: 'ink' | 'accent' | string;
+  weight?: number;
+  /** multiplier of the block's drawn size; unset is 1 */
+  scale?: number;
+}
+
 export interface Shot {
   id: string;
   src: string;
@@ -29,6 +45,8 @@ export interface Shot {
   cropTopPx?: number;
   /** share of the copy column the headline may use, 0.35-1; unset means all of it */
   columnWidth?: number;
+  /** the headline as styled spans; unset means it is still caption + accent */
+  runs?: TextRun[];
   offsetX: number;
   offsetY: number;
   phoneScale: number;
