@@ -80,6 +80,9 @@ export interface StudioTheme {
   paletteSource: PaletteSource;
   appName: string;
   tagline: string;
+  /** the same two texts as styled spans; unset means plain text from the fields */
+  appNameRuns?: TextRun[];
+  taglineRuns?: TextRun[];
 }
 
 export interface Settings {

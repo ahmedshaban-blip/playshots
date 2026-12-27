@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { brandBlocks, blockText, headlineBlock } from '../src/domain/rules/text-runs.ts';
+
+test('the headline block reads the shot, runs first', () => {
+  assert.equal(blockText(headlineBlock({ caption: 'كل أخبارك في مكان واحد', accent: 'مكان واحد' })), 'كل أخبارك في مكان واحد');
+  const withRuns = headlineBlock({ caption: 'ignored', accent: '', runs: [{ text: 'a' }, { text: 'b', tone: 'accent' }] });
+  assert.equal(blockText(withRuns), 'ab');
+  assert.equal(withRuns.runs.length, 2);
+});
+
+test('the brand blocks read the theme fields when they have no runs', () => {
+  const blocks = brandBlocks({ appName: 'Cv Builder', tagline: '' });
+  assert.deepEqual(blocks.map((b) => b.id), ['appName', 'tagline']);
+  assert.equal(blockText(blocks[0]), 'Cv Builder');
+  assert.deepEqual(blocks[1].runs, []);
+});
+
+test('brand runs win over the fields, and keep their styling', () => {
+  const blocks = brandBlocks({
+    appName: 'stale',
+    tagline: 'stale',
+    appNameRuns: [{ text: 'Cv ', tone: 'ink' }, { text: 'Builder', tone: '#1ed1a3', weight: 900 }],
+    taglineRuns: [{ text: 'أسرع', scale: 1.2 }],
+  });
+  assert.equal(blockText(blocks[0]), 'Cv Builder');
+  assert.equal(blocks[0].runs[1].weight, 900);
+  assert.equal(blockText(blocks[1]), 'أسرع');
+  assert.equal(blocks[1].runs[0].scale, 1.2);
+});
