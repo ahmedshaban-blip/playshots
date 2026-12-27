@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+
 import { useI18n } from '../../../i18n/use-i18n.ts';
 import type { PlaySize } from '../../../domain/model/types.ts';
 import { toHex } from '../../../render/palette.ts';
@@ -7,50 +7,29 @@ import { scaleForTarget, stepped } from '../../../domain/rules/text-scale.ts';
 import { measureInkHeight } from '../../../render/text-metrics.ts';
 import type { Studio } from '../../state/use-studio.ts';
 import { usePalette } from '../../state/use-palette.ts';
-import type { StageApi } from './use-stage-view.ts';
 import { readCopy, readHeadlineLayout } from './text-selection.ts';
 import { runsOf, runsText } from '../../../domain/rules/text-runs.ts';
 import { applyToRange, runAt, wordRange } from '../../../domain/rules/run-edits.ts';
 import type { TextRun } from '../../../domain/model/types.ts';
 
 /**
- * The editing dock: one compact bar at the bottom edge of the stage.
+ * The editing dock: one compact bar at the top edge of the stage.
  *
- * The floating bar it replaces was as wide as the design and covered the mockup
- * it was editing. This one is a fixed 44px row that scrolls sideways when it has
- * to, and it lifts itself when the keyboard covers the bottom of the stage, so
- * it is never under the thumb or off the screen.
+ * Canva keeps text properties in a bar at the top of the canvas, out of the way of
+ * the thumb and of the keyboard, and this is that bar: a fixed 44px row that
+ * scrolls sideways when it has to, sits above the design rather than over the
+ * bottom of it, and at phone width drops to the font's size, the overflow answer
+ * and Done.
  *
  * It shows one size: the size the glyphs are actually drawn at. The store
  * readability number lives in the store preview, where it belongs, and only
  * colours this value when it falls under the floor.
  */
-export function TextDock({ studio, stage, size, onDone }: { studio: Studio; stage: StageApi; size: PlaySize; onDone: () => void }) {
+export function TextDock({ studio, size, onDone }: { studio: Studio; size: PlaySize; onDone: () => void }) {
   const { t } = useI18n();
-  const [lift, setLift] = useState(0);
   const palette = usePalette(studio.settings.icon, studio.theme);
   const layout = readHeadlineLayout();
   const record = readCopy();
-
-  // visualViewport, not window.innerHeight: only the visual viewport knows how
-  // much of the stage the keyboard is sitting on.
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const measure = () => {
-      const wrap = stage.wrapRef.current;
-      if (!wrap) return;
-      const bottom = wrap.getBoundingClientRect().bottom;
-      setLift(Math.max(0, Math.round(bottom - (vv.height + vv.offsetTop))));
-    };
-    measure();
-    vv.addEventListener('resize', measure);
-    vv.addEventListener('scroll', measure);
-    return () => {
-      vv.removeEventListener('resize', measure);
-      vv.removeEventListener('scroll', measure);
-    };
-  }, [stage.wrapRef]);
 
   // the dock's controls are the headline's: size, weight, colour and the column
   if (!layout || !record || studio.selected !== 'headline' || !studio.active) return null;
@@ -96,7 +75,7 @@ export function TextDock({ studio, stage, size, onDone }: { studio: Studio; stag
   const current = (piece ? toneHex(pieceRun?.tone) : studio.theme.headlineColor || palette.ink).toLowerCase();
 
   return (
-    <div className="dock" style={{ bottom: 8 + lift }} onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}>
+    <div className="dock" style={{ top: 8 }} onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}>
       <button type="button" className="dock-done" onClick={onDone}>
         ✓ {t('tbDone')}
       </button>
@@ -108,7 +87,7 @@ export function TextDock({ studio, stage, size, onDone }: { studio: Studio; stag
       ) : null}
       <button
         type="button"
-        className={bold ? 'dock-btn on' : 'dock-btn'}
+        className={bold ? 'dock-btn dock-bold on' : 'dock-btn dock-bold'}
         title={t('tbBold')}
         onClick={() => (piece ? applyPiece({ weight: bold ? 500 : 900 }) : studio.patchTheme({ headlineWeight: bold ? 500 : 900 }))}
       >

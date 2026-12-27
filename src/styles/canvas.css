@@ -234,12 +234,15 @@
   background: #0d8169;
 }
 
-/* The editing dock: one compact row at the bottom edge of the stage, which lifts
-   itself clear when the keyboard covers the bottom of the stage. It scrolls
-   sideways rather than growing wider than the phone. */
+/* The editing dock: one compact row at the top edge of the stage, where Canva
+   keeps text properties. It scrolls sideways rather than growing wider than the
+   phone, and at phone width it keeps only the size, the overflow answer and Done. */
 .dock {
   position: absolute;
-  inset-inline: 8px;
+  inset-inline-start: 8px;
+  inset-inline-end: auto;
+  width: max-content;
+  max-width: calc(100% - 16px);
   height: 44px;
   z-index: 5;
   display: flex;
@@ -259,6 +262,17 @@
 
 .dock::-webkit-scrollbar {
   display: none;
+}
+
+/* a phone keeps the size, the overflow answer and Done: everything else is a
+   sideways scroll away, which is the one thing a thumb on a small bar cannot do */
+@media (max-width: 640px) {
+  .dock .dock-dot,
+  .dock .dock-bold,
+  .dock .dock-sep,
+  .dock .dock-note {
+    display: none;
+  }
 }
 
 .dock-done {

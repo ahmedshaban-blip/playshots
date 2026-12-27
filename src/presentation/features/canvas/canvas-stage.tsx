@@ -173,7 +173,7 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
       {active && (editingBlock === 'appName' || editingBlock === 'tagline') ? (
         <LineInput studio={studio} stage={stage} size={size} block={editingBlock} fieldRef={fieldRef} onDone={leave} />
       ) : null}
-      {active && selected ? <TextDock studio={studio} stage={stage} size={size} onDone={leave} /> : null}
+      {active && selected ? <TextDock studio={studio} size={size} onDone={leave} /> : null}
       {active && overflow ? (
         <span className="overflow-mark" title={t('tbShortenWhy')} style={{ left: overflow.left, top: overflow.top }}>
           !
