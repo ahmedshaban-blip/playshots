@@ -129,6 +129,39 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
   const editingNow = editing.mode === 'edit';
   const editingBlock = editingNow ? editing.block : null;
 
+  /**
+   * The stage gives way to the keyboard.
+   *
+   * On a phone the keyboard covers the bottom of the layout viewport, and the
+   * stage keeps its full height underneath it: the design stays fitted to a box
+   * the user cannot see, so the copy being edited sits behind the keyboard. The
+   * visual viewport is the only thing that knows how much is covered, so while it
+   * is shorter than the window the stage is pinned to the visible height, and the
+   * stage's own ResizeObserver re-fits the design into what is left.
+   */
+  useEffect(() => {
+    const wrap = stage.wrapRef.current;
+    const vv = window.visualViewport;
+    if (!wrap || !vv) return;
+    const apply = () => {
+      const covered = window.innerHeight - vv.height;
+      if (covered < 120) {
+        wrap.style.height = '';
+        return;
+      }
+      const top = wrap.getBoundingClientRect().top;
+      wrap.style.height = `${Math.max(240, Math.round(vv.height - Math.max(0, top)))}px`;
+    };
+    apply();
+    vv.addEventListener('resize', apply);
+    vv.addEventListener('scroll', apply);
+    return () => {
+      wrap.style.height = '';
+      vv.removeEventListener('resize', apply);
+      vv.removeEventListener('scroll', apply);
+    };
+  }, [stage.wrapRef]);
+
   // The canvas must stop drawing the glyphs while the field is the visible text,
   // and it must do that before the field appears, or one frame shows both.
   useEffect(() => {
