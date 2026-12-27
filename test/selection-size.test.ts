@@ -48,3 +48,11 @@ test('a corner mark sits outside the frame, not on its corner', async () => {
   const at = markBox({ x: 0, y: 0, sx: 1, sy: -1 }, mark);
   assert.ok(at.left >= 0 && at.top + mark <= 0);
 });
+
+test('the column handle sits outside the edge it grows', async () => {
+  const { pillLeft } = await import('../src/domain/rules/selection-size.ts');
+  // right edge: entirely to the right of the frame, with the same 2px gap
+  assert.equal(pillLeft('right', 200, 4), 202);
+  // left edge: entirely to the left
+  assert.equal(pillLeft('left', 100, 4), 94);
+});

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { PlaySize } from '../../../domain/model/types.ts';
 import { boxToStage, stageTransform } from '../../../domain/rules/stage-transform.ts';
-import { HANDLE_RING_PX, PILL_H_PX, PILL_TOUCH_H_PX, PILL_TOUCH_W_PX, PILL_W_PX, markBox, markSize, pillVisible } from '../../../domain/rules/selection-size.ts';
+import { HANDLE_RING_PX, PILL_H_PX, PILL_TOUCH_H_PX, PILL_TOUCH_W_PX, PILL_W_PX, markBox, markSize, pillLeft, pillVisible } from '../../../domain/rules/selection-size.ts';
 import type { Studio } from '../../state/use-studio.ts';
 import type { StageApi } from './use-stage-view.ts';
 import { readBlockBox, readCopy, readHeadlineLayout } from './text-selection.ts';
@@ -102,7 +102,8 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     { x: shown.left, y: shown.bottom, sx: -1, sy: 1 },
     { x: shown.right, y: shown.bottom, sx: 1, sy: 1 },
   ];
-  const pillLeft = edge === 'left' ? b.left - PILL_W_PX / 2 : b.right - PILL_W_PX / 2;
+  // the handle sits clear of the ink, on the outside of the edge it grows
+  const pillX = pillLeft(edge, edge === 'left' ? b.left : b.right, PILL_W_PX);
 
   return (
     <>
@@ -116,7 +117,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
           className="sel-pill-hit"
           role="separator"
           aria-label="column width"
-          style={{ left: pillLeft - PILL_TOUCH_W_PX / 2, top: b.top + height / 2 - PILL_TOUCH_H_PX / 2, width: PILL_TOUCH_W_PX, height: PILL_TOUCH_H_PX }}
+          style={{ left: pillX - PILL_TOUCH_W_PX / 2, top: b.top + height / 2 - PILL_TOUCH_H_PX / 2, width: PILL_TOUCH_W_PX, height: PILL_TOUCH_H_PX }}
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={onUp}

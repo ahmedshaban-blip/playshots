@@ -78,6 +78,14 @@ export function markBox(
   };
 }
 
+/**
+ * Where the column handle sits: outside the edge it grows, keeping the same gap
+ * the corner marks keep, so no part of the chrome touches the ink.
+ */
+export function pillLeft(edge: 'left' | 'right', edgeX: number, width: number, gap = MARK_GAP_PX): number {
+  return edge === 'left' ? edgeX - width - gap : edgeX + gap;
+}
+
 /** The pill hides when the design is too small for it to point at an edge. */
 export function pillVisible(zoom: number): boolean {
   return zoom >= TIGHT_ZOOM;
