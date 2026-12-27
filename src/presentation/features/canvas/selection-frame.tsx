@@ -71,8 +71,20 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
   // Canva's frame is the text box, not the ink inside it: it keeps a small pad
   // around the glyphs, so the frame, the corner dots and the side handles all sit
   // on one rectangle and a width drag no longer jumps the frame from the ink to
-  // the column the moment the finger goes down. PENDING the user's word.
-  const painted = col ? columnBox : b;
+  // the column the moment the finger goes down.
+  //
+  // The box is the column the copy was given, and a glyph's ink can reach above
+  // the line box it sits on - Cairo's ascenders do. A frame on the box alone then
+  // draws its top edge through the letters, so the frame is the box widened to
+  // hold the ink: it never cuts the text it is framing.
+  const painted = col
+    ? {
+        left: Math.min(columnBox.left, b.left),
+        top: Math.min(columnBox.top, b.top),
+        right: Math.max(columnBox.right, b.right),
+        bottom: Math.max(columnBox.bottom, b.bottom),
+      }
+    : b;
   const shown = live
     ? { ...painted, ...(live.edge === 'left' ? { left: live.x } : live.edge === 'right' ? { right: live.x } : { bottom: live.y }) }
     : painted;
