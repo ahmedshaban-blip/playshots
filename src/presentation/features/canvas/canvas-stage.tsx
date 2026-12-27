@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Studio } from '../../state/use-studio.ts';
 import { sizeByKey } from '../../../domain/model/sizes.ts';
 import { useI18n } from '../../../i18n/use-i18n.ts';
@@ -135,10 +136,10 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     const box = boxToStage(record.layout.tight ?? record.layout.box, tr);
     return { left: box.right - 9, top: box.bottom - 9 };
   })();
-  // On a phone the property bar gets its own row above the canvas instead of
-  // floating over it: with the design filling the stage the floating bar covered
-  // the copy it was styling. The canvas measures itself against the row below,
-  // because the ref the stage hands to everything is the canvas area itself.
+  // On a phone the property bar is a sheet over the bottom edge instead of a row
+  // in the stage: a row eats the stage permanently, and the design is the thing
+  // the user came for. The sheet rises when a text block is selected or edited
+  // and the canvas keeps the height it had before the bar existed.
   const [narrow, setNarrow] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 640px)');
@@ -150,6 +151,8 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
 
   const editingNow = editing.mode === 'edit';
   const editingBlock = editingNow ? editing.block : null;
+
+  const sheetOpen = narrow && !!active && studio.selected === 'headline';
 
   /**
    * The stage gives way to the keyboard.
@@ -166,18 +169,25 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     const vv = window.visualViewport;
     if (!wrap || !vv) return;
     const apply = () => {
-      const covered = window.innerHeight - vv.height;
+      const covered = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      // the phone sheet rides on the bottom edge of what the keyboard leaves visible
+      document.documentElement.style.setProperty('--kb-inset', `${covered}px`);
       if (covered < 120) {
         wrap.style.height = '';
         wrap.style.flex = '';
         return;
       }
       const top = wrap.getBoundingClientRect().top;
+      // The sheet sits over the bottom edge, so the canvas stops at its top edge
+      // rather than behind it: what is pinned is the height that is actually
+      // visible between the top of the canvas and the top of the sheet.
+      const sheet = document.querySelector('.dock-sheet');
+      const sheetH = sheet ? Math.round(sheet.getBoundingClientRect().height) : 0;
       // The canvas area is a growing flex item, so a height alone would be
       // overridden by flex-grow and the stage would keep its full height behind
       // the keyboard. Pinning the basis stops it growing back.
       wrap.style.flex = '0 0 auto';
-      wrap.style.height = `${Math.max(240, Math.round(vv.height - Math.max(0, top)))}px`;
+      wrap.style.height = `${Math.max(200, Math.round(vv.height - Math.max(0, top) - sheetH))}px`;
     };
     apply();
     vv.addEventListener('resize', apply);
@@ -185,10 +195,11 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     return () => {
       wrap.style.height = '';
       wrap.style.flex = '';
+      document.documentElement.style.removeProperty('--kb-inset');
       vv.removeEventListener('resize', apply);
       vv.removeEventListener('scroll', apply);
     };
-  }, [stage.wrapRef]);
+  }, [stage.wrapRef, sheetOpen]);
 
   // The canvas must stop drawing the glyphs while the field is the visible text,
   // and it must do that before the field appears, or one frame shows both.
@@ -203,7 +214,13 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     <div className="stage" data-drag={gestures.dragging} data-mode={editing.mode} onDoubleClick={() => {
         if (editing.modeRef.current !== 'edit') stage.reset();
       }}>
-      {narrow && dock ? <div className="dock-row">{dock}</div> : null}
+      {sheetOpen && dock ? createPortal(
+        <div className="dock-sheet">
+          <span className="dock-sheet-grip" />
+          {dock}
+        </div>,
+        document.body,
+      ) : null}
       <div className="stage-body" ref={stage.wrapRef}>
       <canvas
         ref={stage.canvasRef}
