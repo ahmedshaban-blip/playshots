@@ -27,11 +27,37 @@
 
 .stage {
   position: relative;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   touch-action: none;
   cursor: default;
   background-image: radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--text-secondary) 22%, transparent) 1px, transparent 0);
   background-size: 22px 22px;
+}
+
+/* The canvas area: everything the stage positions is measured against this, and on
+   a phone the property bar sits in its own row above it. */
+.stage-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* the property bar's own row on a phone: it never covers the design */
+.dock-row {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 8px 0;
+}
+
+.dock-row .dock {
+  position: static;
+  inset-inline-start: auto;
+  width: max-content;
+  max-width: 100%;
 }
 
 .stage[data-drag='true'] {

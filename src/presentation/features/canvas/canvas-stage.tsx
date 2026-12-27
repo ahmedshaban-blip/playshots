@@ -135,6 +135,19 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     const box = boxToStage(record.layout.tight ?? record.layout.box, tr);
     return { left: box.right - 9, top: box.bottom - 9 };
   })();
+  // On a phone the property bar gets its own row above the canvas instead of
+  // floating over it: with the design filling the stage the floating bar covered
+  // the copy it was styling. The canvas measures itself against the row below,
+  // because the ref the stage hands to everything is the canvas area itself.
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 640px)');
+    const apply = () => setNarrow(mq.matches);
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, []);
+
   const editingNow = editing.mode === 'edit';
   const editingBlock = editingNow ? editing.block : null;
 
@@ -156,9 +169,14 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
       const covered = window.innerHeight - vv.height;
       if (covered < 120) {
         wrap.style.height = '';
+        wrap.style.flex = '';
         return;
       }
       const top = wrap.getBoundingClientRect().top;
+      // The canvas area is a growing flex item, so a height alone would be
+      // overridden by flex-grow and the stage would keep its full height behind
+      // the keyboard. Pinning the basis stops it growing back.
+      wrap.style.flex = '0 0 auto';
       wrap.style.height = `${Math.max(240, Math.round(vv.height - Math.max(0, top)))}px`;
     };
     apply();
@@ -166,6 +184,7 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     vv.addEventListener('scroll', apply);
     return () => {
       wrap.style.height = '';
+      wrap.style.flex = '';
       vv.removeEventListener('resize', apply);
       vv.removeEventListener('scroll', apply);
     };
@@ -178,10 +197,14 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     stage.invalidate(1);
   }, [editingBlock, editingRef, stage]);
 
+  const dock = active && selected ? <TextDock studio={studio} size={size} onDone={leave} /> : null;
+
   return (
-    <div className="stage" ref={stage.wrapRef} data-drag={gestures.dragging} data-mode={editing.mode} onDoubleClick={() => {
+    <div className="stage" data-drag={gestures.dragging} data-mode={editing.mode} onDoubleClick={() => {
         if (editing.modeRef.current !== 'edit') stage.reset();
       }}>
+      {narrow && dock ? <div className="dock-row">{dock}</div> : null}
+      <div className="stage-body" ref={stage.wrapRef}>
       <canvas
         ref={stage.canvasRef}
         className="stage-canvas"
@@ -215,7 +238,7 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
       {active && (editingBlock === 'appName' || editingBlock === 'tagline') ? (
         <LineInput studio={studio} stage={stage} size={size} block={editingBlock} fieldRef={fieldRef} onDone={leave} />
       ) : null}
-      {active && selected ? <TextDock studio={studio} size={size} onDone={leave} /> : null}
+      {!narrow ? dock : null}
       {active && overflow ? (
         <span className="overflow-mark" title={t('tbShortenWhy')} style={{ left: overflow.left, top: overflow.top }}>
           !
@@ -234,6 +257,7 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
           <p>{t('emptyBody')}</p>
         </div>
       )}
+      </div>
     </div>
   );
 }
