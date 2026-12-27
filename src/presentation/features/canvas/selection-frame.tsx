@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PlaySize } from '../../../domain/model/types.ts';
 import { boxToStage, stageTransform } from '../../../domain/rules/stage-transform.ts';
 import { DOT_TOUCH_PX, HANDLE_RING_PX, PILL_H_PX, PILL_W_PX, markBox, markSize, pillVisible } from '../../../domain/rules/selection-size.ts';
@@ -21,6 +21,8 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
   // a corner drag scales the block: the type grows and the box grows with it, so
   // the copy keeps its wrap while everything about it gets bigger
   const scaleDrag = useRef<{ dist: number; scale: number; share: number } | null>(null);
+  // the height handle: the bottom edge of the box, dragged to say how many lines
+  const heightDrag = useRef<{ startY: number; height: number } | null>(null);
   // While the width handle is being dragged the frame shows the column being set,
   // not the ink: the ink does not move when a short line gets a wider column, so a
   // frame on the ink gives the finger no feedback at all and reads as a dead handle.
@@ -123,11 +125,44 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     studio.updateShot(active.id, { columnWidth: Math.round(nextShare * 1000) / 1000 });
   };
 
+  const onHeightDown = (e: React.PointerEvent<HTMLSpanElement>) => {
+    e.stopPropagation();
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    heightDrag.current = { startY: e.clientY, height: Math.max(1, columnBox.bottom - columnBox.top) };
+    setResizing(true);
+  };
+
+  const onHeightMove = (e: React.PointerEvent<HTMLSpanElement>) => {
+    const d = heightDrag.current;
+    if (!d) return;
+    const next = d.height + (e.clientY - d.startY) / tr.scale;
+    // a box is at least one line tall, and never taller than the room it has
+    const floor = Math.max(8, layout?.lineHeight ?? 8);
+    studio.updateShot(active.id, { textHeight: Math.round(Math.max(floor, next)) });
+  };
+
   const onUp = () => {
     drag.current = null;
     scaleDrag.current = null;
+    heightDrag.current = null;
     setResizing(false);
   };
+
+  // A pointerup can be missed when the element under the finger is re-rendered
+  // mid-drag (a height or width change repaints the block), and the frame would
+  // then stay on the box instead of going back to the ink. One window listener
+  // ends the drag whatever the element did.
+  useEffect(() => {
+    if (!resizing) return;
+    const end = () => onUp();
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    return () => {
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    };
+  });
 
   // the marks sit outside the frame, so they never cover the glyphs it hugs
   const corners: { x: number; y: number; sx: -1 | 1; sy: -1 | 1 }[] = [
@@ -161,6 +196,25 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
           </span>
         );
       })}
+      {col ? (
+        <span
+          className="sel-dot-hit"
+          role="separator"
+          aria-label="block height"
+          style={{
+            left: columnBox.left + (columnBox.right - columnBox.left) / 2 - DOT_TOUCH_PX / 2,
+            top: columnBox.bottom - DOT_TOUCH_PX / 2,
+            width: DOT_TOUCH_PX,
+            height: DOT_TOUCH_PX,
+          }}
+          onPointerDown={onHeightDown}
+          onPointerMove={onHeightMove}
+          onPointerUp={onUp}
+          onPointerCancel={onUp}
+        >
+          <span className="sel-pill sel-pill-h" style={{ width: PILL_H_PX, height: PILL_W_PX }} />
+        </span>
+      ) : null}
       {col && pillVisible(stage.view.zoom)
         ? (['left', 'right'] as const).map((side) => (
             <span

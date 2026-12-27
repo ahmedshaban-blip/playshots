@@ -118,7 +118,11 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   // offsets move that column without touching its width or the type size.
   const shiftX = Math.round(shot.textX ?? 0);
   const shiftY = Math.round(shot.textY ?? 0);
-  const ceiling = column.bottom + shiftY;
+  // The box's height is the user's too: the bottom handle sets how many lines the
+  // copy may use, and the rest is clipped rather than run over the design.
+  const roomHeight = Math.max(1, column.bottom - column.top);
+  const boxHeight = Math.max(1, Math.round(shot.textHeight ?? roomHeight));
+  const ceiling = Math.min(column.bottom + shiftY, column.top + shiftY + boxHeight);
   const badge = theme.showBadge ? shot.badge : '';
   const headTop = column.top + shiftY;
   // The shot owns its column width: the frame's handles write it, the composer and

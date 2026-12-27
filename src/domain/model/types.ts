@@ -48,6 +48,8 @@ export interface Shot {
   /** where the copy block sits, as an offset from the column the layout gives it */
   textX?: number;
   textY?: number;
+  /** how tall the copy's box is, in design px; unset means all the room there is */
+  textHeight?: number;
   /** the headline as styled spans; unset means it is still caption + accent */
   runs?: TextRun[];
   offsetX: number;
