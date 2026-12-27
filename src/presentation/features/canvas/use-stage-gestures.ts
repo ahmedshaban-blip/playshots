@@ -2,6 +2,9 @@ import { useCallback, useRef, useState } from 'react';
 import type { PlaySize, Shot, StudioTheme } from '../../../domain/model/types.ts';
 import { clampOffset, geometry } from '../../../domain/rules/layout.ts';
 import { pinchFactor, zoomAround } from '../../../domain/rules/zoom.ts';
+import { snapToGuides, type Guide } from '../../../domain/rules/align-guides.ts';
+import type { TextBlockId } from '../../../domain/rules/text-runs.ts';
+import { readCopy } from './text-selection.ts';
 import type { StageView } from './use-stage-view.ts';
 
 interface Args {
@@ -15,6 +18,8 @@ interface Args {
   onShot: (patch: Partial<Shot>) => void;
   invalidate: (quality?: number, interactive?: boolean) => void;
   reset: () => void;
+  /** the block a drag is moving, so the guides skip it when they look for peers */
+  block: TextBlockId | null;
 }
 
 type Mode = 'none' | 'phone' | 'pan' | 'pinch' | 'copy';
@@ -27,6 +32,8 @@ export function useStageGestures(a: Args) {
   const copyBox = useRef<{ left: number; top: number; right: number; bottom: number } | null>(null);
   const pinch = useRef({ dist: 1, view: { zoom: 1, panX: 0, panY: 0 }, midX: 0, midY: 0 });
   const [dragging, setDragging] = useState(false);
+  // the lines the dragged block is lined up with, drawn while the finger is down
+  const [guides, setGuides] = useState<Guide[]>([]);
 
   const toDesign = useCallback(
     (clientX: number, clientY: number) => {
@@ -137,10 +144,33 @@ export function useStageGestures(a: Args) {
         const box = copyBox.current;
         let nx = start.current.textX + dx / scale;
         let ny = start.current.textY + dy / scale;
+        let next: Guide[] = [];
         if (box) {
-          nx = Math.min(a.size.w - pad - box.right, Math.max(pad - box.left, nx));
-          ny = Math.min(a.size.h - pad - box.bottom, Math.max(pad - box.top, ny));
+          const clamp = () => {
+            nx = Math.min(a.size.w - pad - box.right, Math.max(pad - box.left, nx));
+            ny = Math.min(a.size.h - pad - box.bottom, Math.max(pad - box.top, ny));
+          };
+          clamp();
+          // the block lines up with the page and with the other text blocks: the
+          // pull is measured on the box where the finger put it, so the guide and
+          // the block agree, and the threshold is six screen pixels at any zoom
+          const moved = {
+            left: box.left + (nx - start.current.textX),
+            right: box.right + (nx - start.current.textX),
+            top: box.top + (ny - start.current.textY),
+            bottom: box.bottom + (ny - start.current.textY),
+          };
+          const peers = Object.entries(readCopy()?.blocks ?? {})
+            .filter(([id]) => id !== a.block)
+            .map(([, b]) => b)
+            .filter((b): b is { left: number; top: number; right: number; bottom: number } => !!b);
+          const snap = snapToGuides({ box: moved, others: peers, size: a.size, pad, threshold: 6 / scale });
+          nx += snap.left - moved.left;
+          ny += snap.top - moved.top;
+          next = snap.guides;
+          clamp();
         }
+        setGuides(next);
         a.onShot({ textX: Math.round(nx), textY: Math.round(ny) });
         a.invalidate(0.5, true);
         return;
@@ -168,6 +198,7 @@ export function useStageGestures(a: Args) {
       if (pointers.current.size >= 2) return beginPinch();
       mode.current = 'none';
       setDragging(false);
+      setGuides([]);
       a.invalidate(1, false);
     },
     [a, beginPinch],
@@ -191,5 +222,5 @@ export function useStageGestures(a: Args) {
     [a],
   );
 
-  return { onPointerDown, onPointerMove, onPointerUp, onWheel, beginCopy, dragging };
+  return { onPointerDown, onPointerMove, onPointerUp, onWheel, beginCopy, dragging, guides };
 }

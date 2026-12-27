@@ -156,6 +156,14 @@
 /* The selection chrome. It is drawn in CSS pixels over the canvas, not inside it:
    a 1px border has to read as one hairline at 35% zoom and at 300% alike, and a
    handle has to stay a dot. Nothing here takes the touch except the width pill. */
+.align-guide {
+  position: absolute;
+  background: #ff2e88;
+  opacity: 0.9;
+  pointer-events: none;
+  z-index: 6;
+}
+
 .sel-frame {
   position: absolute;
   z-index: 3;

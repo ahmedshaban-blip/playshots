@@ -36,6 +36,7 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     },
     invalidate: stage.invalidate,
     reset: stage.reset,
+    block: studio.selected,
   });
 
   /**
@@ -147,6 +148,26 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       />
+      {(() => {
+        // the lines a dragged block lines up with: the page's margins and centre,
+        // and the other text blocks' edges and centres
+        const wrap = stage.wrapRef.current;
+        if (!gestures.guides.length || !wrap) return null;
+        const tr = stageTransform({ cw: wrap.clientWidth, ch: wrap.clientHeight, size, zoom: stage.view.zoom, panX: stage.view.panX, panY: stage.view.panY });
+        const page = boxToStage({ left: 0, top: 0, right: size.w, bottom: size.h }, tr);
+        const s = (page.right - page.left) / size.w;
+        return gestures.guides.map((g) => (
+          <span
+            key={`${g.axis}${Math.round(g.at)}`}
+            className="align-guide"
+            style={
+              g.axis === 'x'
+                ? { left: page.left + g.at * s, top: page.top, width: 1, height: page.bottom - page.top }
+                : { left: page.left, top: page.top + g.at * s, width: page.right - page.left, height: 1 }
+            }
+          />
+        ));
+      })()}
       {active && selected ? <SelectionFrame studio={studio} stage={stage} size={size} onNotice={setNotice} /> : null}
       {active && editingBlock === 'headline' ? <TextInput studio={studio} stage={stage} size={size} fieldRef={fieldRef} /> : null}
       {active && (editingBlock === 'appName' || editingBlock === 'tagline') ? (
