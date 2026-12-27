@@ -100,6 +100,41 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
   };
 
   /**
+   * The selection grows to the words it touches.
+   *
+   * A finger on a phone, or a drag that starts in the middle of a word, leaves the
+   * browser with a range that cuts a word in half. Styling already works on whole
+   * words (wordRange), so a half-word band promises something the dock will not do:
+   * it highlights three letters and then paints four. The range is widened here to
+   * the word boundaries on both ends, inside the text node it starts and ends in, so
+   * what is highlighted is exactly what will be styled.
+   */
+  const snapWords = (range: Range): Range => {
+    const out = range.cloneRange();
+    const grow = (node: Node | null, offset: number, dir: -1 | 1): { node: Node; offset: number } | null => {
+      if (!node || node.nodeType !== Node.TEXT_NODE) return null;
+      const data = (node as Text).data;
+      const at = (i: number) => (i >= 0 && i < data.length ? data[i] : null);
+      const space = (c: string | null) => c === null || /\s/.test(c);
+      // a boundary that already sits between words has nothing to grow into
+      const inside = dir === -1 ? !space(at(offset - 1)) && !space(at(offset)) : !space(at(offset)) && !space(at(offset - 1));
+      if (!inside) return null;
+      let k = offset;
+      if (dir === -1) {
+        while (k > 0 && !space(at(k - 1))) k -= 1;
+      } else {
+        while (k < data.length && !space(at(k))) k += 1;
+      }
+      return { node, offset: k };
+    };
+    const start = grow(out.startContainer, out.startOffset, -1);
+    if (start) out.setStart(start.node, start.offset);
+    const end = grow(out.endContainer, out.endOffset, 1);
+    if (end) out.setEnd(end.node, end.offset);
+    return out;
+  };
+
+  /**
    * The browser paints a selection over the font's whole inline box, which for a
    * face like Cairo is taller than the line it sits on: the band bleeds into the
    * line above and below. The geometry still comes from the browser - the range's
@@ -127,9 +162,6 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
     let fontDesc = 0;
     if (ctx) {
       ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-      const word = ctx.measureText(sel.getRangeAt(0).toString().replace(/\s+/g, ' ').trim());
-      inkAsc = word.actualBoundingBoxAscent || 0;
-      inkDesc = word.actualBoundingBoxDescent || 0;
       const fm = ctx.measureText('\u0646');
       fontAsc = fm.fontBoundingBoxAscent || 0;
       fontDesc = fm.fontBoundingBoxDescent || 0;
@@ -152,7 +184,16 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
       return;
     }
     setCaret(null);
-    for (const r of [...tightRange(range).getClientRects()]) {
+    // the band is measured on the words it will show, not on the raw range: a
+    // selection that started mid-word grows to the whole word, so the ink has to
+    // be the whole word's ink too, or the band jumps height when it snaps
+    const shown = tightRange(snapWords(range));
+    if (ctx) {
+      const word = ctx.measureText(shown.toString().replace(/\s+/g, ' ').trim());
+      inkAsc = word.actualBoundingBoxAscent || 0;
+      inkDesc = word.actualBoundingBoxDescent || 0;
+    }
+    for (const r of [...shown.getClientRects()]) {
       if (r.width < 0.5) continue;
       // the browser's rect is taller than the line, so it overlaps both neighbours:
       // the line it belongs to is the one it covers the most of
