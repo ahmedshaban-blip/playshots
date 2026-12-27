@@ -33,6 +33,50 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
   const wrap = stage.wrapRef.current;
   const [runs] = useState(() => layout?.runs.map((r) => ({ text: r.text, ink: r.ink })) ?? []);
   const [bands, setBands] = useState<{ left: number; top: number; width: number; height: number }[]>([]);
+  const [caret, setCaret] = useState<{ left: number; top: number; height: number } | null>(null);
+
+  /**
+   * The selection's own glyphs. A word selection usually carries the space that
+   * follows it, and a space still has an advance width - in Arabic that advance
+   * reaches over the next word's ink, so the band ends on a neighbour's hamza.
+   * Trimming the whitespace off both ends of the range leaves the band on the
+   * word's own glyphs, at any zoom, because it is the same range the browser
+   * would have drawn.
+   */
+  const tightRange = (range: Range): Range => {
+    const out = range.cloneRange();
+    // the range usually lives inside one text node, and a text node has no
+    // descendants for the walker to find: start from the element that holds it
+    const container = range.commonAncestorContainer;
+    const root = container.nodeType === Node.TEXT_NODE ? container.parentNode ?? container : container;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (range.intersectsNode(n)) nodes.push(n as Text);
+    }
+    if (!nodes.length) return out;
+    const from = (i: number) => (nodes[i] === range.startContainer ? range.startOffset : 0);
+    const to = (i: number) => (nodes[i] === range.endContainer ? range.endOffset : nodes[i].data.length);
+    for (let i = 0; i < nodes.length; i += 1) {
+      let k = from(i);
+      const end = to(i);
+      while (k < end && /\s/.test(nodes[i].data[k])) k += 1;
+      if (k < end) {
+        out.setStart(nodes[i], k);
+        break;
+      }
+    }
+    for (let i = nodes.length - 1; i >= 0; i -= 1) {
+      let k = to(i);
+      const start = from(i);
+      while (k > start && /\s/.test(nodes[i].data[k - 1])) k -= 1;
+      if (k > start) {
+        out.setEnd(nodes[i], k);
+        break;
+      }
+    }
+    return out;
+  };
 
   /**
    * The browser paints a selection over the font's whole inline box, which for a
@@ -51,7 +95,24 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
     const origin = el.getBoundingClientRect();
     const lines = [...el.children].map((d) => d.getBoundingClientRect());
     const out: { left: number; top: number; width: number; height: number }[] = [];
-    for (const r of [...sel.getRangeAt(0).getClientRects()]) {
+    const range = sel.getRangeAt(0);
+    if (range.collapsed) {
+      setBands([]);
+      // the browser's own caret is as tall as the font's inline box, which is
+      // taller than the line: this one is the height of the glyphs it sits in
+      const focused = document.activeElement === el;
+      const r = range.getBoundingClientRect();
+      const fontPxNow = parseFloat(getComputedStyle(el).fontSize) || 16;
+      const height = Math.max(8, fontPxNow * 0.78);
+      setCaret(
+        focused && r.height > 0
+          ? { left: r.left - origin.left, top: r.top - origin.top + (r.height - height) / 2, height }
+          : null,
+      );
+      return;
+    }
+    setCaret(null);
+    for (const r of [...tightRange(range).getClientRects()]) {
       if (r.width < 0.5) continue;
       // the browser's rect is taller than the line, so it overlaps both neighbours:
       // the line it belongs to is the one it covers the most of
@@ -108,6 +169,9 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
         {bands.map((band, i) => (
           <span key={i} className="text-sel-band" style={{ left: band.left, top: band.top, width: band.width, height: band.height }} />
         ))}
+        {caret ? (
+          <span className="text-caret" style={{ left: caret.left, top: caret.top, height: caret.height, background: inkColor }} />
+        ) : null}
         {bands.length ? (
           <>
             <span
@@ -145,8 +209,9 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
         lineHeight: `${stepPx}px`,
         textAlign: rtl ? 'right' : 'left',
         color: inkColor,
-        // the caret is the reference's own: the ink's colour, one line tall
-        caretColor: inkColor,
+        // the native caret is as tall as the font's inline box; the one below is
+        // drawn at the glyphs' own height instead
+        caretColor: 'transparent',
         transformOrigin: 'top left',
       }}
     >
