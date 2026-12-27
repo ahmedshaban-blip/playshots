@@ -174,6 +174,7 @@ export const AR: Record<string, string> = {
     tbWidenWhy: "العمود أضيق من إن النص يتقرأ — دوس وسّع",
     tbMaxWhy: "الحجم واقف عند أقصى اللي بتسمحه المساحة",
     tbDone: "تم",
+    minWidth: "أضيق من كده النص مش هيتقرأ",
     textSelected: "النص محدد",
     swDeep: "الغامق",
 };

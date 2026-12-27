@@ -1,84 +1,266 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { PlaySize } from '../../../domain/model/types.ts';
-import { isArabic } from '../../../domain/rules/caption.ts';
 import { boxToStage, stageTransform } from '../../../domain/rules/stage-transform.ts';
 import type { Studio } from '../../state/use-studio.ts';
+import { headlineInk } from '../../../render/palette.ts';
+import { inkCtx } from './ink-canvas.ts';
+import { usePalette } from '../../state/use-palette.ts';
 import type { StageApi } from './use-stage-view.ts';
+import { SEL_DOT_PX } from '../../../domain/rules/selection-size.ts';
 import { readHeadlineLayout } from './text-selection.ts';
-import type { Caret } from './text-overlay.tsx';
 
 /**
- * The keyboard end of the inline editor.
+ * The editable text layer.
  *
- * The glyphs are the canvas's own, so this field is invisible: it holds the value,
- * the focus and the selection, and the caret and the highlight are painted from
- * the same layout the glyphs came from. That is why a tap can put the caret
- * exactly under the finger on any line - the field never has to guess where the
- * text is.
+ * While the copy is open for editing this element is the text: the canvas stops
+ * drawing the headline, and what the finger sees is the same DOM that owns the
+ * caret and the selection. That is the whole point - a native caret cannot be
+ * misaligned with glyphs that are the browser's own, and a native word selection
+ * highlights exactly the words it selected.
+ *
+ * Everything that decides where a glyph lands is copied from the render: the same
+ * face, the same drawn size, the same line step, the same direction and anchor,
+ * zero padding, and the same top-left corner. The only fudge is the half-leading
+ * a line box adds above the glyphs, which is taken back out of the top offset so
+ * the first line's ink starts where the canvas painted it.
+ *
+ * It is uncontrolled on purpose: the runs are captured once, on mount, and React
+ * never rewrites the text under the caret.
  */
-export function TextInput({
-  studio,
-  stage,
-  size,
-  caret,
-  onCaret,
-  fieldRef,
-}: {
-  studio: Studio;
-  stage: StageApi;
-  size: PlaySize;
-  caret: Caret;
-  onCaret: (next: Caret) => void;
-  fieldRef: React.RefObject<HTMLTextAreaElement | null>;
-}) {
-  const selected = studio.selected === 'headline';
+/**
+ * How far above its box top the field has to sit for its glyphs to land where the
+ * composer painted them, as a fraction of the font size.
+ *
+ * The composer draws with its top baseline on the layout's top, which for Cairo
+ * puts the ink 0.329em above the line's own top; the browser's line box puts the
+ * same ink 0.114em above the box top. The difference is what the field is moved
+ * by. It is a fraction of the font size rather than a number of pixels so it holds
+ * at every zoom, and it is measured, not derived: fontBoundingBox and Chrome's
+ * line box disagree by more than a pixel for this face.
+ */
+const INK_LEAD = 0.215;
+
+export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; stage: StageApi; size: PlaySize; fieldRef: React.RefObject<HTMLDivElement | null> }) {
   const active = studio.active;
   const layout = readHeadlineLayout();
+  const palette = usePalette(studio.settings.icon, studio.theme);
   const wrap = stage.wrapRef.current;
-  const last = useRef<{ left: number; top: number; width: number; height: number }>({ left: 0, top: 0, width: 1, height: 1 });
+  const [runs] = useState(() => layout?.runs.map((r) => ({ text: r.text, ink: r.ink })) ?? []);
+  const [bands, setBands] = useState<{ left: number; top: number; width: number; height: number }[]>([]);
+  const [caret, setCaret] = useState<{ left: number; top: number; height: number } | null>(null);
 
-  if (layout && wrap) {
-    const tr = stageTransform({
-      cw: wrap.clientWidth,
-      ch: wrap.clientHeight,
-      size,
-      zoom: stage.view.zoom,
-      panX: stage.view.panX,
-      panY: stage.view.panY,
-    });
-    const b = boxToStage(layout.box, tr);
-    last.current = { left: b.left, top: b.top, width: Math.max(2, b.right - b.left), height: Math.max(2, b.bottom - b.top) };
-  }
 
-  // keep the field's selection in step with the one the overlay draws
+  /**
+   * The selection's own glyphs. A word selection usually carries the space that
+   * follows it, and a space still has an advance width - in Arabic that advance
+   * reaches over the next word's ink, so the band ends on a neighbour's hamza.
+   * Trimming the whitespace off both ends of the range leaves the band on the
+   * word's own glyphs, at any zoom, because it is the same range the browser
+   * would have drawn.
+   */
+  const tightRange = (range: Range): Range => {
+    const out = range.cloneRange();
+    // the range usually lives inside one text node, and a text node has no
+    // descendants for the walker to find: start from the element that holds it
+    const container = range.commonAncestorContainer;
+    const root = container.nodeType === Node.TEXT_NODE ? container.parentNode ?? container : container;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (range.intersectsNode(n)) nodes.push(n as Text);
+    }
+    if (!nodes.length) return out;
+    const from = (i: number) => (nodes[i] === range.startContainer ? range.startOffset : 0);
+    const to = (i: number) => (nodes[i] === range.endContainer ? range.endOffset : nodes[i].data.length);
+    for (let i = 0; i < nodes.length; i += 1) {
+      let k = from(i);
+      const end = to(i);
+      while (k < end && /\s/.test(nodes[i].data[k])) k += 1;
+      if (k < end) {
+        out.setStart(nodes[i], k);
+        break;
+      }
+    }
+    for (let i = nodes.length - 1; i >= 0; i -= 1) {
+      let k = to(i);
+      const start = from(i);
+      while (k > start && /\s/.test(nodes[i].data[k - 1])) k -= 1;
+      if (k > start) {
+        out.setEnd(nodes[i], k);
+        break;
+      }
+    }
+    return out;
+  };
+
+  /**
+   * The browser paints a selection over the font's whole inline box, which for a
+   * face like Cairo is taller than the line it sits on: the band bleeds into the
+   * line above and below. The geometry still comes from the browser - the range's
+   * own client rects - but each band is clipped to the line it belongs to, so the
+   * highlight hugs exactly the glyphs that were selected and stops at the line box.
+   */
+  const readBands = useCallback(() => {
+    const el = fieldRef.current;
+    const sel = window.getSelection();
+    if (!el || !sel || !sel.rangeCount || !el.contains(sel.anchorNode)) {
+      setBands([]);
+      return;
+    }
+    const origin = el.getBoundingClientRect();
+    const lines = [...el.children].map((d) => d.getBoundingClientRect());
+    // The band is the word's ink, not its line box: a hamza rises above the line
+    // and an Arabic tail drops below it. The glyph extents come from the same
+    // face at the same size the field is drawn in, and the baseline from the
+    // line box's own half-leading, so the band reaches the ink at any zoom.
+    const cs = getComputedStyle(el);
+    const ctx = inkCtx();
+    let inkAsc = 0;
+    let inkDesc = 0;
+    let fontAsc = 0;
+    let fontDesc = 0;
+    if (ctx) {
+      ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const word = ctx.measureText(sel.getRangeAt(0).toString().replace(/\s+/g, ' ').trim());
+      inkAsc = word.actualBoundingBoxAscent || 0;
+      inkDesc = word.actualBoundingBoxDescent || 0;
+      const fm = ctx.measureText('\u0646');
+      fontAsc = fm.fontBoundingBoxAscent || 0;
+      fontDesc = fm.fontBoundingBoxDescent || 0;
+    }
+    const out: { left: number; top: number; width: number; height: number }[] = [];
+    const range = sel.getRangeAt(0);
+    if (range.collapsed) {
+      setBands([]);
+      // the browser's own caret is as tall as the font's inline box, which is
+      // taller than the line: this one is the height of the glyphs it sits in
+      const focused = document.activeElement === el;
+      const r = range.getBoundingClientRect();
+      const fontPxNow = parseFloat(getComputedStyle(el).fontSize) || 16;
+      const height = Math.max(8, fontPxNow * 0.78);
+      setCaret(
+        focused && r.height > 0
+          ? { left: r.left - origin.left, top: r.top - origin.top + (r.height - height) / 2, height }
+          : null,
+      );
+      return;
+    }
+    setCaret(null);
+    for (const r of [...tightRange(range).getClientRects()]) {
+      if (r.width < 0.5) continue;
+      // the browser's rect is taller than the line, so it overlaps both neighbours:
+      // the line it belongs to is the one it covers the most of
+      let line = lines[0];
+      let best = -Infinity;
+      for (const l of lines) {
+        const overlap = Math.min(r.bottom, l.bottom) - Math.max(r.top, l.top);
+        if (overlap > best) {
+          best = overlap;
+          line = l;
+        }
+      }
+      const lineTop = line?.top ?? r.top;
+      const lineH = line?.height ?? r.height;
+      // where the browser puts the baseline inside this line box
+      const baseline = lineTop + (lineH - (fontAsc + fontDesc)) / 2 + fontAsc;
+      const lead = Math.max(0, (fontAsc + fontDesc - lineH) / 2);
+      const top = Math.min(lineTop + lineH, Math.max(lineTop - lead, baseline - inkAsc));
+      const bottom = Math.max(lineTop, Math.min(lineTop + lineH + lead, baseline + inkDesc));
+      out.push({ left: r.left - origin.left, top: top - origin.top, width: r.width, height: Math.max(1, bottom - top) });
+    }
+    setBands(out);
+  }, [fieldRef]);
+
   useEffect(() => {
     const el = fieldRef.current;
-    if (!el || document.activeElement !== el) return;
-    if (el.selectionStart !== caret.start || el.selectionEnd !== caret.end) el.setSelectionRange(caret.start, caret.end);
-  }, [caret.start, caret.end, fieldRef]);
+    if (!el) return;
+    document.addEventListener('selectionchange', readBands);
+    el.addEventListener('pointerup', readBands);
+    el.addEventListener('keyup', readBands);
+    readBands();
+    return () => {
+      document.removeEventListener('selectionchange', readBands);
+      el.removeEventListener('pointerup', readBands);
+      el.removeEventListener('keyup', readBands);
+    };
+  }, [fieldRef, readBands]);
+  if (!active || !layout || !wrap) return null;
 
-  if (!selected || !active) return null;
+  const tr = stageTransform({
+    cw: wrap.clientWidth,
+    ch: wrap.clientHeight,
+    size,
+    zoom: stage.view.zoom,
+    panX: stage.view.panX,
+    panY: stage.view.panY,
+  });
+  const b = boxToStage(layout.box, tr);
+  const rtl = layout.rtl;
+  const weight = studio.theme.headlineWeight || (rtl ? 900 : 800);
+  const fontPx = layout.size * tr.scale;
+  const stepPx = layout.lineHeight * tr.scale;
+  const inkColor = studio.theme.headlineColor || headlineInk(palette, !!studio.active?.bg);
 
-  const at = last.current;
-  const rtl = isArabic(active.caption);
+  const accentColor = studio.theme.headlineColor || palette.primary;
 
   return (
-    <textarea
+    <>
+      <div className="text-sel-layer" style={{ left: b.left, top: b.top - INK_LEAD * fontPx, width: Math.max(2, b.right - b.left) }} aria-hidden="true">
+        {bands.map((band, i) => (
+          <span key={i} className="text-sel-band" style={{ left: band.left, top: band.top, width: band.width, height: band.height }} />
+        ))}
+        {caret ? (
+          <span className="text-caret" style={{ left: caret.left, top: caret.top, height: caret.height, background: inkColor }} />
+        ) : null}
+        {bands.length ? (
+          <>
+            <span
+              className="text-sel-dot"
+              style={{ left: bands[0].left - SEL_DOT_PX, top: bands[0].top + bands[0].height, width: SEL_DOT_PX, height: SEL_DOT_PX }}
+            />
+            <span
+              className="text-sel-dot"
+              style={{ left: bands[bands.length - 1].left + bands[bands.length - 1].width, top: bands[bands.length - 1].top + bands[bands.length - 1].height, width: SEL_DOT_PX, height: SEL_DOT_PX }}
+            />
+          </>
+        ) : null}
+      </div>
+      <div
+      key={`${active.id}-edit`}
       ref={fieldRef}
-      className="text-input"
+      className="text-edit"
+      contentEditable
+      suppressContentEditableWarning
+      role="textbox"
       aria-label="headline"
+      aria-multiline="true"
       dir={rtl ? 'rtl' : 'ltr'}
-      value={active.caption}
       spellCheck={false}
-      autoCorrect="off"
-      autoCapitalize="sentences"
-      onChange={(e) => studio.updateShot(active.id, { caption: e.target.value })}
-      onSelect={(e) => {
-        const el = e.currentTarget;
-        onCaret({ start: el.selectionStart, end: el.selectionEnd });
+      onInput={(e) => studio.updateShot(active.id, { caption: e.currentTarget.innerText.replace(/\u00a0/g, ' ') })}
+      style={{
+        left: b.left,
+        // the canvas puts the glyphs' em box top on the layout's top; a line box
+        // puts half the leading above them, so the box moves by that much
+        top: b.top - INK_LEAD * fontPx,
+        width: Math.max(2, b.right - b.left),
+        fontFamily: `"${studio.theme.arabicFont ?? studio.theme.font}", system-ui, sans-serif`,
+        fontSize: fontPx,
+        fontWeight: weight,
+        lineHeight: `${stepPx}px`,
+        textAlign: rtl ? 'right' : 'left',
+        color: inkColor,
+        // the native caret is as tall as the font's inline box; the one below is
+        // drawn at the glyphs' own height instead
+        caretColor: 'transparent',
+        transformOrigin: 'top left',
       }}
-      onDoubleClick={(e) => e.stopPropagation()}
-      style={{ left: at.left, top: at.top, width: at.width, height: at.height }}
-    />
+    >
+      {runs.map((r, i) => (
+        <div key={i} style={{ color: r.ink ? inkColor : accentColor }}>
+          {r.text}
+        </div>
+      ))}
+      </div>
+    </>
   );
 }
