@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { PlaySize } from '../../../domain/model/types.ts';
 import { boxToStage, stageTransform } from '../../../domain/rules/stage-transform.ts';
-import { HANDLE_RING_PX, PILL_H_PX, PILL_TOUCH_H_PX, PILL_TOUCH_W_PX, PILL_W_PX, markSize, pillVisible } from '../../../domain/rules/selection-size.ts';
+import { HANDLE_RING_PX, PILL_H_PX, PILL_TOUCH_H_PX, PILL_TOUCH_W_PX, PILL_W_PX, markBox, markSize, pillVisible } from '../../../domain/rules/selection-size.ts';
 import type { Studio } from '../../state/use-studio.ts';
 import type { StageApi } from './use-stage-view.ts';
 import { readBlockBox, readCopy, readHeadlineLayout } from './text-selection.ts';
@@ -95,24 +95,22 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     setResizing(false);
   };
 
-  const corners: [number, number][] = [
-    [shown.left, shown.top],
-    [shown.right, shown.top],
-    [shown.left, shown.bottom],
-    [shown.right, shown.bottom],
+  // the marks sit outside the frame, so they never cover the glyphs it hugs
+  const corners: { x: number; y: number; sx: -1 | 1; sy: -1 | 1 }[] = [
+    { x: shown.left, y: shown.top, sx: -1, sy: -1 },
+    { x: shown.right, y: shown.top, sx: 1, sy: -1 },
+    { x: shown.left, y: shown.bottom, sx: -1, sy: 1 },
+    { x: shown.right, y: shown.bottom, sx: 1, sy: 1 },
   ];
   const pillLeft = edge === 'left' ? b.left - PILL_W_PX / 2 : b.right - PILL_W_PX / 2;
 
   return (
     <>
       <div className={resizing ? 'sel-frame sel-frame-resizing' : 'sel-frame'} style={{ left: shown.left, top: shown.top, width, height }} />
-      {corners.map(([x, y], i) => (
-        <span
-          key={i}
-          className="sel-mark"
-          style={{ left: x - mark / 2, top: y - mark / 2, width: mark, height: mark, borderWidth: HANDLE_RING_PX }}
-        />
-      ))}
+      {corners.map((c, i) => {
+        const at = markBox(c, mark);
+        return <span key={i} className="sel-mark" style={{ left: at.left, top: at.top, width: mark, height: mark, borderWidth: HANDLE_RING_PX }} />;
+      })}
       {col && pillVisible(stage.view.zoom) ? (
         <div
           className="sel-pill-hit"

@@ -36,3 +36,15 @@ test('a corner mark shrinks to fit the box it marks', async () => {
   assert.ok(mark >= 3);
   assert.equal(markSize(0.3, 20, 3), 3);
 });
+
+test('a corner mark sits outside the frame, not on its corner', async () => {
+  const { markBox } = await import('../src/domain/rules/selection-size.ts');
+  const mark = 8;
+  // top-left: the mark is entirely above and left of the corner, with the gap
+  assert.deepEqual(markBox({ x: 100, y: 50, sx: -1, sy: -1 }, mark), { left: 100 - 8 - 2, top: 50 - 8 - 2 });
+  // bottom-right: entirely below and right
+  assert.deepEqual(markBox({ x: 100, y: 50, sx: 1, sy: 1 }, mark), { left: 102, top: 52 });
+  // and it never overlaps the frame's corner
+  const at = markBox({ x: 0, y: 0, sx: 1, sy: -1 }, mark);
+  assert.ok(at.left >= 0 && at.top + mark <= 0);
+});
