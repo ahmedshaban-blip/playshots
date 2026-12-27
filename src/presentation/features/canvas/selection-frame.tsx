@@ -294,7 +294,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
       {(() => {
         // Canva's rotate handle hangs under the block's centre, a little clear of
         // the frame, and turns with the block it belongs to
-        const at = turn(shown.left + (shown.right - shown.left) / 2, shown.bottom + 30);
+        const at = turn(shown.left + (shown.right - shown.left) / 2, shown.bottom + 45);
         return (
           <span
             className="sel-dot-hit"

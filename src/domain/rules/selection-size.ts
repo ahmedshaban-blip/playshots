@@ -20,14 +20,28 @@ export const FRAME_PX = 1;
  */
 export const HANDLE_PX = 14;
 
-/** The same mark when the design is small on screen: still a dot, never a blob. */
-export const HANDLE_TIGHT_PX = 10;
+/**
+ * The same mark when the design is small on screen.
+ *
+ * It used to shrink to 10px below 60% zoom, back when the frame hugged the ink and
+ * a full-size dot sat on the glyphs. Canva's dot does not change size with zoom,
+ * and now that the frame is the block's box there are no glyphs under it: the mark
+ * keeps its measured size at every zoom.
+ */
+export const HANDLE_TIGHT_PX = 14;
 
 /** The gap a corner mark keeps from the frame, in CSS px. */
 export const MARK_GAP_PX = 2;
 
-/** The ring that keeps a white mark visible on a white headline. */
-export const HANDLE_RING_PX = 2;
+/**
+ * The ring that keeps a white mark visible on a white headline.
+ *
+ * Measured off Canva at 1x: its corner dot is a white disc about 14px across with
+ * a 1px light-grey ring and a soft shadow, and the purple frame line passes
+ * behind it. The ring is grey, not purple - the purple impression comes from the
+ * line meeting the dot.
+ */
+export const HANDLE_RING_PX = 1;
 
 /** Every dot's hit area, in CSS px: six dots on a phone have to be catchable. */
 export const DOT_TOUCH_PX = 32;

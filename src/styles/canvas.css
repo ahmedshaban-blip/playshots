@@ -180,8 +180,8 @@
   border-radius: 50%;
   background: #ffffff;
   border-style: solid;
-  border-color: #8b3dff;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.18);
+  border-color: #b9bcc3;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
   pointer-events: none;
 }
 
@@ -225,8 +225,8 @@
   height: 24px;
   border-radius: 50%;
   background: #ffffff;
-  border: 2px solid #8b3dff;
-  color: #8b3dff;
+  border: 1px solid #b9bcc3;
+  color: #3d3d42;
   font: 700 14px/1 var(--ui);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
   pointer-events: none;
