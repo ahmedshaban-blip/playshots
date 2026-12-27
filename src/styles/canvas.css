@@ -181,6 +181,22 @@
   border-style: dashed;
 }
 
+/* The copy did not fit: a mark on the design itself, not only in the dock */
+.overflow-mark {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #f59e0b;
+  color: #1b1200;
+  font: 800 12px/1 var(--font-ui, system-ui), sans-serif;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+
 /* A dot's hit area: 32px of glass over the mark, so six dots are catchable */
 .sel-dot-hit {
   position: absolute;

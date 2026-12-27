@@ -11,9 +11,9 @@ import { SelectionFrame } from './selection-frame.tsx';
 import { TextDock } from './text-dock.tsx';
 import { StageNotice } from './stage-notice.tsx';
 import { useStageEditing } from './use-stage-editing.ts';
-import { blockUnder, readBlockBox, readHeadlineLayout } from './text-selection.ts';
+import { blockUnder, readBlockBox, readCopy, readHeadlineLayout } from './text-selection.ts';
 import type { TextBlockId } from '../../../domain/rules/text-runs.ts';
-import { pointToDesign, stageTransform, type Box } from '../../../domain/rules/stage-transform.ts';
+import { boxToStage, pointToDesign, stageTransform, type Box } from '../../../domain/rules/stage-transform.ts';
 
 export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; stage: StageApi; editingRef: React.RefObject<TextBlockId | null> }) {
   const { t } = useI18n();
@@ -114,6 +114,17 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
   }, [onWheel, stage.canvasRef]);
 
   const selected = studio.selected !== null;
+  // The copy is cut when the layout had to drop lines to fit the column. The dock
+  // says why; this mark says it on the design itself, so a clipped block cannot be
+  // exported without the user having seen it.
+  const overflow = (() => {
+    const record = readCopy();
+    const wrap = stage.wrapRef.current;
+    if (!(record?.cannotFit || record?.clipped) || !wrap || !record.layout) return null;
+    const tr = stageTransform({ cw: wrap.clientWidth, ch: wrap.clientHeight, size, zoom: stage.view.zoom, panX: stage.view.panX, panY: stage.view.panY });
+    const box = boxToStage(record.layout.tight ?? record.layout.box, tr);
+    return { left: box.right - 9, top: box.bottom - 9 };
+  })();
   const editingNow = editing.mode === 'edit';
   const editingBlock = editingNow ? editing.block : null;
 
@@ -142,6 +153,11 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
         <LineInput studio={studio} stage={stage} size={size} block={editingBlock} fieldRef={fieldRef} onDone={leave} />
       ) : null}
       {active && selected ? <TextDock studio={studio} stage={stage} size={size} onDone={leave} /> : null}
+      {active && overflow ? (
+        <span className="overflow-mark" title={t('tbShortenWhy')} style={{ left: overflow.left, top: overflow.top }}>
+          !
+        </span>
+      ) : null}
       <StageNotice text={notice} />
       {active && !selected ? (
         <div className="stage-hint">

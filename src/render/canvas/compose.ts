@@ -211,6 +211,8 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     floor: layout.floor,
     needsWider: layout.needsWider,
     cannotFit: layout.cannotFit,
+    // the copy had to lose lines to fit the column: it is being cut on screen
+    clipped: layout.runs.length > budget,
     widenTo: layout.widenTo,
     column: { left: columnLeft, width: columnWidth, share, baseWidth: column.width, maxShare, safeRight: geo.w - geo.padX },
     frame: { top: frameTop, height: frameH, width: frameW, gap: frameGap, brandBottom: Math.round(brand.box.bottom) },

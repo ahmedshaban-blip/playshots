@@ -17,6 +17,8 @@ export interface CopyRecord {
   floor?: number;
   needsWider?: boolean;
   cannotFit?: boolean;
+  /** the copy lost lines to fit the column, so what is drawn is cut */
+  clipped?: boolean;
   widenTo?: number;
   column?: { left: number; width: number; share: number; baseWidth: number; maxShare?: number; safeRight: number };
   runs?: string[];
