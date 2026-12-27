@@ -68,7 +68,11 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
       )
     : b;
 
-  const painted = resizing && col ? columnBox : b;
+  // Canva's frame is the text box, not the ink inside it: it keeps a small pad
+  // around the glyphs, so the frame, the corner dots and the side handles all sit
+  // on one rectangle and a width drag no longer jumps the frame from the ink to
+  // the column the moment the finger goes down. PENDING the user's word.
+  const painted = col ? columnBox : b;
   const shown = live
     ? { ...painted, ...(live.edge === 'left' ? { left: live.x } : live.edge === 'right' ? { right: live.x } : { bottom: live.y }) }
     : painted;
