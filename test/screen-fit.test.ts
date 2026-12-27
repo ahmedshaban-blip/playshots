@@ -31,11 +31,15 @@ test('his capture: header at 1.6% gets a 5.2% band, never zero', () => {
 test('a capture with its own bar never shows two bars, in any mode', () => {
   // Auto and Off leave the capture's own bar alone; On draws ours instead of it,
   // so the rows the capture used for its bar are replaced, never doubled up.
-  for (const chrome of ['auto', 'off'] as const) {
-    const fit = fitScreen(profile({ contentTop: 0.014, contentTopInCutout: 0.085, ownBar: true }), IPHONE, chrome);
-    assert.equal(fit.drawBar, false, chrome);
-    assert.equal(fit.bandTop, 0, chrome);
-  }
+  const autoFit = fitScreen(profile({ contentTop: 0.014, contentTopInCutout: 0.085, ownBar: true }), IPHONE, 'auto');
+  assert.equal(autoFit.drawBar, false);
+  assert.equal(autoFit.bandTop, 0, 'auto takes the capture as it is');
+  // off hides the bar but keeps the space the bar occupies, so the screen does
+  // not jump up under the notch
+  const offFit = fitScreen(profile({ contentTop: 0.014, contentTopInCutout: 0.085, ownBar: true }), IPHONE, 'off');
+  assert.equal(offFit.drawBar, false);
+  assert.equal(offFit.cropTop, 0);
+  assert.ok(Math.abs(offFit.bandTop - 0.044) < 0.0005, `off band ${offFit.bandTop}`);
   const on = fitScreen(profile({ contentTop: 0.014, contentTopInCutout: 0.085, ownBar: true }), IPHONE, 'on');
   assert.equal(on.drawBar, true, 'on draws the phone bar');
   assert.ok(on.cropTop > 0, 'and replaces the rows the capture used for its own bar');
