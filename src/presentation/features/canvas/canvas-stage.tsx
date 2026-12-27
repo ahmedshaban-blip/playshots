@@ -6,6 +6,7 @@ import { useStageGestures } from './use-stage-gestures.ts';
 import { emptyShot } from '../../state/shot-factory.ts';
 import type { StageApi } from './use-stage-view.ts';
 import { TextInput } from './text-input.tsx';
+import { LineInput } from './line-input.tsx';
 import { SelectionFrame } from './selection-frame.tsx';
 import { TextDock } from './text-dock.tsx';
 import { StageNotice } from './stage-notice.tsx';
@@ -14,7 +15,7 @@ import { blockUnder, readBlockBox, readHeadlineLayout } from './text-selection.t
 import type { TextBlockId } from '../../../domain/rules/text-runs.ts';
 import { pointToDesign, stageTransform, type Box } from '../../../domain/rules/stage-transform.ts';
 
-export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; stage: StageApi; editingRef: React.RefObject<boolean> }) {
+export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; stage: StageApi; editingRef: React.RefObject<TextBlockId | null> }) {
   const { t } = useI18n();
   const size = sizeByKey(studio.sizeKey);
   const active = studio.active;
@@ -110,13 +111,14 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
 
   const selected = studio.selected !== null;
   const editingNow = editing.mode === 'edit';
+  const editingBlock = editingNow ? editing.block : null;
 
   // The canvas must stop drawing the glyphs while the field is the visible text,
   // and it must do that before the field appears, or one frame shows both.
   useEffect(() => {
-    editingRef.current = editingNow;
+    editingRef.current = editingBlock;
     stage.invalidate(1);
-  }, [editingNow, editingRef, stage]);
+  }, [editingBlock, editingRef, stage]);
 
   return (
     <div className="stage" ref={stage.wrapRef} data-drag={gestures.dragging} data-mode={editing.mode} onDoubleClick={() => {
@@ -131,7 +133,10 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
         onPointerCancel={onPointerUp}
       />
       {active && selected ? <SelectionFrame studio={studio} stage={stage} size={size} onNotice={setNotice} /> : null}
-      {active && editingNow ? <TextInput studio={studio} stage={stage} size={size} fieldRef={fieldRef} /> : null}
+      {active && editingBlock === 'headline' ? <TextInput studio={studio} stage={stage} size={size} fieldRef={fieldRef} /> : null}
+      {active && (editingBlock === 'appName' || editingBlock === 'tagline') ? (
+        <LineInput studio={studio} stage={stage} size={size} block={editingBlock} fieldRef={fieldRef} onDone={leave} />
+      ) : null}
       {active && selected ? <TextDock studio={studio} stage={stage} size={size} onDone={leave} /> : null}
       <StageNotice text={notice} />
       {active && !selected ? (

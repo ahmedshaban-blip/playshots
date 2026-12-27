@@ -182,6 +182,23 @@ export function useStudio() {
     });
   }, []);
 
+  /**
+   * A lockup line edited on the canvas.
+   *
+   * The name and the tagline are the project's, not the shot's, and they live in
+   * the settings fields. An edit on the canvas writes the field and the theme's
+   * copy in one go, when the field closes - not on every keystroke - so the panel
+   * and the canvas never show two different names, and one edit is one change.
+   */
+  const commitBrand = useCallback(
+    (block: 'appName' | 'tagline', text: string) => {
+      const clean = text.replace(/\s+/g, ' ').trim();
+      patchSettings(block === 'appName' ? { appName: clean } : { tagline: clean });
+      patchTheme(block === 'appName' ? { appName: clean } : { tagline: clean });
+    },
+    [patchSettings, patchTheme],
+  );
+
   const suggest = useSuggest({ shots, settings, updateShot, pushLog, notify });
 
   const generateOne = useCallback(
@@ -265,6 +282,7 @@ export function useStudio() {
     updateShot,
     patchTheme,
     patchSettings,
+    commitBrand,
     generateOne,
     generateAll,
     runExportAll,

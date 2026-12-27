@@ -25,6 +25,12 @@ export interface BrandOpts {
   latinFont: string;
   arabicFont: string;
   rtl: boolean;
+  /**
+   * The line whose field is open on the stage: the canvas stops drawing its
+   * glyphs, because the editable element is then the one visible text layer. The
+   * boxes are still measured, so the frame and the field keep their place.
+   */
+  hidden?: 'appName' | 'tagline' | null;
 }
 
 /** The ink box the lockup actually covers, so the caller can reserve the rest. */
@@ -49,6 +55,10 @@ export interface BrandLine {
   weight: number;
   /** the em box's top: where a field's first line starts */
   top: number;
+  /** the alphabetic baseline the glyphs sit on, in design px */
+  baseline: number;
+  /** the colour the glyphs were drawn in */
+  color: string;
   /** the anchor the line is drawn from, in design px */
   x: number;
   align: 'left' | 'right';
@@ -130,7 +140,7 @@ export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): BrandPa
   ctx.textBaseline = 'alphabetic';
   const nameX = o.rtl ? o.canvasW - o.padX : o.padX;
   const nameWidth = trackedWidth(nameSize, nameText);
-  withTracking(ctx, tracking, () => ctx.fillText(nameText, nameX, baseline));
+  if (o.hidden !== 'appName') withTracking(ctx, tracking, () => ctx.fillText(nameText, nameX, baseline));
   const nameMetrics = ctx.measureText(nameText);
   ctx.restore();
   // The name's ink, measured by drawing it: a frame on the line box hangs above
@@ -155,6 +165,8 @@ export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): BrandPa
     size: nameSize,
     weight: 800,
     top: baseline - (nameMetrics.fontBoundingBoxAscent || nameSize),
+    baseline,
+    color: ink,
     x: nameX,
     align: o.rtl ? 'right' : 'left',
     font: o.latinFont,
@@ -192,7 +204,7 @@ export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): BrandPa
   ctx.textAlign = o.rtl ? 'right' : 'left';
   ctx.direction = o.rtl ? 'rtl' : 'ltr';
   ctx.textBaseline = 'top';
-  ctx.fillText(tagText, tagX, tagTop);
+  if (o.hidden !== 'tagline') ctx.fillText(tagText, tagX, tagTop);
   ctx.restore();
 
   // The tagline is drawn from the top of its em box, so the ink is measured from
@@ -214,6 +226,10 @@ export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): BrandPa
     size: tagSize,
     weight: tagWeight,
     top: tagTop,
+    // where the drawn glyphs sit: the field puts its own baseline here, so the
+    // text does not jump when the canvas hands it over
+    baseline: tagTop + (tagMetrics.fontBoundingBoxAscent || tagSize * 0.8),
+    color: o.taglineColor || ink,
     x: tagX,
     align: o.rtl ? 'right' : 'left',
     font: o.arabicFont,

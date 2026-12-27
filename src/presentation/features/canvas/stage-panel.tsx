@@ -12,6 +12,7 @@ import { useI18n } from '../../../i18n/use-i18n.ts';
 import { CanvasStage } from './canvas-stage.tsx';
 import { StageToolbar } from './stage-toolbar.tsx';
 import type { SizeKey } from '../../../domain/model/types.ts';
+import type { TextBlockId } from '../../../domain/rules/text-runs.ts';
 
 export function StagePanel({
   studio,
@@ -24,7 +25,7 @@ export function StagePanel({
   const theme = brandTheme(studio.theme, studio.settings);
   // The paint path reads this at paint time, so a mode change repaints without
   // the composer needing to be part of React's render.
-  const editingRef = useRef(false);
+  const editingRef = useRef<TextBlockId | null>(null);
   const palette = usePalette(studio.settings.icon, studio.theme);
   // The frame profile is chosen from the capture's own aspect, so it has to be
   // resolved at paint time too, not when this component last rendered.
