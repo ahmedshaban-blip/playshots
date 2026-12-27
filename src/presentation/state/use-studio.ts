@@ -12,6 +12,7 @@ import { exportAll, exportOne } from '../services/export-service.ts';
 import { shotsFromFiles } from './shot-factory.ts';
 import { sampleShots } from './sample-shots.ts';
 import { useSuggest } from './use-suggest.ts';
+import type { TextBlockId } from '../../domain/rules/text-runs.ts';
 
 export interface LogLine {
   id: string;
@@ -24,8 +25,10 @@ export function useStudio() {
   const [theme, setTheme] = useState<StudioTheme>(() => loadTheme(DEFAULT_THEME));
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
   const [sizeKey, setSizeKey] = useState<SizeKey>('phone');
-  // which element on the canvas is selected: the headline today, more later
-  const [selected, setSelected] = useState<'headline' | null>(null);
+  // which text element on the canvas is selected. Every element is a block id -
+  // the headline, the app name, the tagline - so the frame, the dock and the field
+  // ask the same question of any of them instead of knowing about one.
+  const [selected, setSelected] = useState<TextBlockId | null>(null);
   const [log, setLog] = useState<LogLine[]>([]);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');

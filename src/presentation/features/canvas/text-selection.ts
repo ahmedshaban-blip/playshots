@@ -1,9 +1,12 @@
 import type { Box } from '../../../domain/rules/stage-transform.ts';
 import type { HeadlineLayout } from '../../../render/canvas/headline-layout.ts';
+import type { TextBlockId } from '../../../domain/rules/text-runs.ts';
 
 export interface CopyRecord {
   brand?: Box;
   headline?: Box;
+  /** every text element's painted box, keyed by the block it belongs to */
+  blocks?: Partial<Record<TextBlockId, Box>>;
   layout?: HeadlineLayout;
   size?: number;
   base?: number;
@@ -23,14 +26,24 @@ export function readCopy(): CopyRecord | null {
 }
 
 /**
+ * The box a block was painted in. The record is keyed by block id so a new text
+ * element needs nothing but its own line in the composer: the frame, the hit test
+ * and the field all read the box the pixels came from.
+ */
+export function readBlockBox(id: TextBlockId): Box | null {
+  const record = readCopy();
+  const box = record?.blocks?.[id] ?? (id === 'headline' ? record?.headline : undefined);
+  if (!box || !Number.isFinite(box.left) || box.right <= box.left || box.bottom <= box.top) return null;
+  return box;
+}
+
+/**
  * The composer records the boxes it actually drew (compose.ts writes them to
  * `__copy`). Reading them back is what makes a click land on the text the eye
  * sees, instead of on a second guess at where the text should be.
  */
 export function readHeadlineBox(): Box | null {
-  const box = readCopy()?.headline;
-  if (!box || !Number.isFinite(box.left) || box.right <= box.left || box.bottom <= box.top) return null;
-  return box;
+  return readBlockBox('headline');
 }
 
 /**

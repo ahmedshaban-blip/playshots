@@ -23,11 +23,14 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
   // frame on the ink gives the finger no feedback at all and reads as a dead handle.
   const [resizing, setResizing] = useState(false);
   const below = useRef(false);
+  const block = studio.selected;
   const layout = readHeadlineLayout();
   const record = readCopy();
   const wrap = stage.wrapRef.current;
   const active = studio.active;
-  if (!layout || !record?.column || !wrap || !active) return null;
+  // The frame outlines whichever block is selected; the column handle is the
+  // headline's own, because the column is what the headline wraps in.
+  if (!block || !layout || !record?.column || !wrap || !active) return null;
 
   const tr = stageTransform({
     cw: wrap.clientWidth,

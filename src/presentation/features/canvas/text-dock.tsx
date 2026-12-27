@@ -49,6 +49,7 @@ export function TextDock({ studio, stage, size, onDone }: { studio: Studio; stag
     };
   }, [stage.wrapRef]);
 
+  // the dock's controls are the headline's: size, weight, colour and the column
   if (!layout || !record || studio.selected !== 'headline' || !studio.active) return null;
 
   const px = layout.size;

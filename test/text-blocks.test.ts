@@ -28,3 +28,16 @@ test('brand runs win over the fields, and keep their styling', () => {
   assert.equal(blockText(blocks[1]), 'أسرع');
   assert.equal(blocks[1].runs[0].scale, 1.2);
 });
+
+test('a block box is read from the record by block id', async () => {
+  const { readBlockBox } = await import('../src/presentation/features/canvas/text-selection.ts');
+  const box = { left: 10, top: 20, right: 90, bottom: 60 };
+  (globalThis as unknown as { __copy?: unknown[] }).__copy = [{ blocks: { headline: box }, headline: box }];
+  assert.deepEqual(readBlockBox('headline'), box);
+  assert.equal(readBlockBox('appName'), null);
+  // a record written before the block map existed still answers for the headline
+  (globalThis as unknown as { __copy?: unknown[] }).__copy = [{ headline: box }];
+  assert.deepEqual(readBlockBox('headline'), box);
+  (globalThis as unknown as { __copy?: unknown[] }).__copy = [];
+  assert.equal(readBlockBox('headline'), null);
+});

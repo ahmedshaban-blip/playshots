@@ -3,6 +3,7 @@ import type { PlaySize } from '../../../domain/model/types.ts';
 import { editView } from '../../../domain/rules/edit-view.ts';
 import type { HeadlineLayout } from '../../../render/canvas/headline-layout.ts';
 import { indexAt } from '../../../render/canvas/headline-layout.ts';
+import type { TextBlockId } from '../../../domain/rules/text-runs.ts';
 import type { Studio } from '../../state/use-studio.ts';
 import type { StageApi, StageView } from './use-stage-view.ts';
 
@@ -68,15 +69,15 @@ export function useStageEditing(studio: Studio, stage: StageApi, size: PlaySize,
     }
   }, [studio, stage, fieldRef]);
 
-  /** A press inside the copy: the first selects, the second opens the editor. */
+  /** A press inside a block: the first selects it, the second opens it for editing. */
   const press = useCallback(
-    (e: React.PointerEvent, point: { x: number; y: number }, layout: HeadlineLayout) => {
+    (e: React.PointerEvent, point: { x: number; y: number }, layout: HeadlineLayout, block: TextBlockId) => {
       const now = e.timeStamp || Date.now();
       const prev = lastTap.current;
       const quick = prev !== null && now - prev.at < DOUBLE_TAP_MS;
       const near = prev !== null && Math.abs(prev.x - e.clientX) < DOUBLE_TAP_SLOP_PX && Math.abs(prev.y - e.clientY) < DOUBLE_TAP_SLOP_PX;
       lastTap.current = { at: now, x: e.clientX, y: e.clientY };
-      studio.setSelected('headline');
+      studio.setSelected(block);
       if (!quick || !near) {
         modeRef.current = 'transform';
         setMode('transform');

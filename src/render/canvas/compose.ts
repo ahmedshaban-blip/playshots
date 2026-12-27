@@ -182,6 +182,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   dbg.push({
     brand: brandBox,
     headline: headlineBox,
+    blocks: { headline: headlineBox },
     layout: drawn,
     size: headSize,
     base: baseSize,

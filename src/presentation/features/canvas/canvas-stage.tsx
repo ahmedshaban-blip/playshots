@@ -72,7 +72,7 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
       gestures.onPointerDown(event);
       return;
     }
-    editing.press(event, at.point, at.layout);
+    editing.press(event, at.point, at.layout, 'headline');
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -93,7 +93,7 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     return () => canvas.removeEventListener('wheel', listener);
   }, [onWheel, stage.canvasRef]);
 
-  const selected = studio.selected === 'headline';
+  const selected = studio.selected !== null;
   const editingNow = editing.mode === 'edit';
 
   // The canvas must stop drawing the glyphs while the field is the visible text,
