@@ -11,6 +11,13 @@ export interface HeadlineOpts {
   runs: HeadlineRun[];
   /** the line step the wrap was measured with; the default is the same 1.12 */
   lineHeight?: number;
+  /**
+   * False while the copy is being edited: the glyphs are the editable element's
+   * job then, and the badge still has to sit under the lines the layout measured.
+   */
+  text?: boolean;
+  /** how many lines the layout measured, for when the glyphs are not drawn */
+  lines?: number;
   badge: string;
   palette: Palette;
   font: string;
@@ -83,7 +90,7 @@ export function paintShowcaseHeadline(ctx: CanvasRenderingContext2D, o: Headline
   ctx.direction = o.rtl ? 'rtl' : 'ltr';
   const anchor = o.rtl ? right : o.left;
 
-  let y = o.top;
+  let y = o.top + (o.text === false ? (o.lines ?? 0) * step : 0);
   for (const run of o.runs) {
     const at = run.y ?? y;
     ctx.fillStyle = o.color ? o.color : run.ink ? o.palette.ink : o.palette.primary;

@@ -33,7 +33,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     panX: stage.view.panX,
     panY: stage.view.panY,
   });
-  const b = boxToStage(layout.box, tr);
+  const b = boxToStage(layout.tight ?? layout.box, tr);
   const col = record.column;
   const edge: 'left' | 'right' = layout.rtl ? 'left' : 'right';
   const mark = handleSize(stage.view.zoom);

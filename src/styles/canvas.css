@@ -356,27 +356,48 @@
   backdrop-filter: blur(8px);
 }
 
-/* The inline editor. In edit mode this field is the text: it sits on the copy's
-   box at the drawn size, its text is transparent because the canvas keeps
-   drawing the glyphs, and the caret and the selection are the browser's own. */
-.text-input {
+/* The inline editor. While the copy is open, this element IS the text: the canvas
+   stops drawing the headline, so the caret and the selection the browser draws are
+   on the same pixels the finger sees. Everything that decides where a glyph lands
+   is set from the render (face, size, line step, direction, anchor), with no inner
+   padding, so the two layers cannot disagree. */
+.text-edit {
   position: absolute;
   z-index: 4;
   margin: 0;
   padding: 0;
   border: 0;
   outline: 0;
-  resize: none;
-  overflow: hidden;
   background: transparent;
-  color: transparent;
-  caret-color: #1ed1a3;
-  -webkit-text-fill-color: transparent;
   white-space: pre-wrap;
+  word-break: break-word;
   overflow-wrap: break-word;
+  overflow: visible;
   touch-action: auto;
   user-select: text;
   -webkit-user-select: text;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The native band is hidden: it is painted over the font's inline box, which is
+   taller than the line and bleeds into its neighbours. The band below is drawn
+   from the same range, clipped to the line box. */
+.text-edit::selection,
+.text-edit *::selection {
+  background: transparent;
+}
+
+.text-sel-layer {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.text-sel-band {
+  position: absolute;
+  display: block;
+  background: rgba(30, 209, 163, 0.34);
+  border-radius: 2px;
 }
 
 .stage[data-mode='edit'] {

@@ -44,7 +44,10 @@ export interface HeadlineLayout {
   cannotFit: boolean;
   runs: LayoutRun[];
   lineHeight: number;
+  /** the column the copy owns: the width the field and the wrap use */
   box: { left: number; top: number; right: number; bottom: number };
+  /** the box the glyphs themselves fill: what a selection frame should hug */
+  tight: { left: number; top: number; right: number; bottom: number };
   rtl: boolean;
 }
 
@@ -213,11 +216,22 @@ export function layoutHeadline(o: LayoutInput): HeadlineLayout {
   const bottom = o.top + placed.length * lineHeight(size) + badgeH(size);
   // the box is the column the copy owns, whichever way it reads
   const column = { left: o.left, right: o.left + o.width, top: o.top, bottom };
+  // and the tight box is the ink: the column's full width is where the copy may
+  // wrap, not where it reaches, so a frame drawn on the column leaves a gap on
+  // the short side. The frame hugs these edges instead.
+  const inkLeft = placed.map((r) => (o.rtl ? column.right - r.width : column.left));
+  const inkRight = placed.map((r) => (o.rtl ? column.right : column.left + r.width));
+  const tight = {
+    left: placed.length ? Math.min(...inkLeft) : column.left,
+    right: placed.length ? Math.max(...inkRight) : column.right,
+    top: o.top,
+    bottom: placed.length ? placed[placed.length - 1].y + lineHeight(size) : bottom,
+  };
 
   // widening is only the answer if a wider column can actually reach the floor
   const cannotFit = needsWider && widenTo >= o.maxWidth - 1 && !fits(floor, o.maxWidth);
 
-  return { size, base: o.base, maxFit, floor, needsWider, widenTo, minWidth, cannotFit, runs: placed, lineHeight: lineHeight(size), box: column, rtl };
+  return { size, base: o.base, maxFit, floor, needsWider, widenTo, minWidth, cannotFit, runs: placed, lineHeight: lineHeight(size), box: column, tight, rtl };
 }
 
 /** Where the caret sits for a caption index, in design px. */

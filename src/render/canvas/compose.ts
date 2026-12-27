@@ -31,6 +31,13 @@ export interface ComposeArgs {
    * leave it unset and take the rebuild path.
    */
   interactive?: boolean;
+  /**
+   * Set while the copy is open for editing: the canvas stops drawing the
+   * headline glyphs, because the editable element is then the one and only
+   * visible text layer. The layout is still measured, so the field and the frame
+   * still know where the copy is.
+   */
+  editing?: boolean;
 }
 
 export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
@@ -160,6 +167,8 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     size: headSize,
     runs: drawn.runs,
     lineHeight: layout.lineHeight,
+    text: !a.editing,
+    lines: drawn.runs.length,
     badge,
     palette,
     font: theme.arabicFont ?? theme.font,

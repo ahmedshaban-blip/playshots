@@ -8,6 +8,29 @@ import type { StageApi, StageView } from './use-stage-view.ts';
 
 export type StageMode = 'idle' | 'transform' | 'edit';
 
+/**
+ * Puts the caret at a caption index inside the editable layer.
+ *
+ * The caption's index space counts a line break once; the editable layer holds
+ * one block per drawn line, so the index is resolved to its line and then to an
+ * offset inside that line's text node.
+ */
+function placeCaret(field: HTMLElement, layout: HeadlineLayout, index: number): void {
+  const run = layout.runs.find((r) => index >= r.from && index <= r.to) ?? layout.runs[layout.runs.length - 1];
+  if (!run) return;
+  const line = field.children[layout.runs.indexOf(run)] as HTMLElement | undefined;
+  if (!line) return;
+  const offset = Math.max(0, Math.min(run.text.length, index - run.from));
+  const node = line.firstChild;
+  const range = document.createRange();
+  if (node && node.nodeType === Node.TEXT_NODE) range.setStart(node, Math.min(offset, (node as Text).length));
+  else range.setStart(line, Math.min(offset, line.childNodes.length));
+  range.collapse(true);
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+}
+
 const DOUBLE_TAP_MS = 320;
 const DOUBLE_TAP_SLOP_PX = 32;
 
@@ -20,13 +43,14 @@ const DOUBLE_TAP_SLOP_PX = 32;
  * where the finger is. Tapping outside leaves both and puts the stage back where
  * it was, so editing never costs the user their view of the design.
  */
-export function useStageEditing(studio: Studio, stage: StageApi, size: PlaySize, fieldRef: React.RefObject<HTMLTextAreaElement | null>) {
+export function useStageEditing(studio: Studio, stage: StageApi, size: PlaySize, fieldRef: React.RefObject<HTMLDivElement | null>) {
   const [mode, setMode] = useState<StageMode>('idle');
   // the mode a handler can trust inside the gesture that changed it
   const modeRef = useRef<StageMode>('idle');
   const lastTap = useRef<{ at: number; x: number; y: number } | null>(null);
   const caretAsk = useRef<number | null>(null);
   const before = useRef<StageView | null>(null);
+  const lastLayout = useRef<HeadlineLayout | null>(null);
 
   const clear = useCallback(() => {
     modeRef.current = 'idle';
@@ -59,6 +83,7 @@ export function useStageEditing(studio: Studio, stage: StageApi, size: PlaySize,
         return;
       }
       caretAsk.current = indexAt(layout, point.x, point.y);
+      lastLayout.current = layout;
       before.current = stage.view;
       const wrap = stage.wrapRef.current;
       if (wrap) {
@@ -80,9 +105,10 @@ export function useStageEditing(studio: Studio, stage: StageApi, size: PlaySize,
     if (at === null) return;
     caretAsk.current = null;
     const field = fieldRef.current;
-    if (!field) return;
+    const layout = lastLayout.current;
+    if (!field || !layout) return;
     field.focus({ preventScroll: true });
-    field.setSelectionRange(at, at);
+    placeCaret(field, layout, at);
   }, [fieldRef]);
 
   return { mode, modeRef, press, release, clear };

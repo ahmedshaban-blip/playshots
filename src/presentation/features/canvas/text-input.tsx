@@ -1,26 +1,87 @@
+import { useCallback, useEffect, useState } from 'react';
 import type { PlaySize } from '../../../domain/model/types.ts';
 import { boxToStage, stageTransform } from '../../../domain/rules/stage-transform.ts';
 import type { Studio } from '../../state/use-studio.ts';
+import { usePalette } from '../../state/use-palette.ts';
 import type { StageApi } from './use-stage-view.ts';
 import { readHeadlineLayout } from './text-selection.ts';
 
 /**
- * The keyboard end of the inline editor.
+ * The editable text layer.
  *
- * In edit mode this field is the text: it sits exactly on the copy's box, at the
- * drawn size, in the drawn face, so the native caret and the native selection
- * handles land on the glyphs the canvas painted. Its text is transparent - the
- * canvas keeps drawing the headline - but the field itself is what a finger
- * touches, which is what makes word selection behave like every other text field
- * on the phone instead of fighting a canvas for the same touch.
+ * While the copy is open for editing this element is the text: the canvas stops
+ * drawing the headline, and what the finger sees is the same DOM that owns the
+ * caret and the selection. That is the whole point - a native caret cannot be
+ * misaligned with glyphs that are the browser's own, and a native word selection
+ * highlights exactly the words it selected.
  *
- * It is uncontrolled on purpose: a controlled field re-renders on every keystroke
- * and the browser then moves the caret to the end of the text.
+ * Everything that decides where a glyph lands is copied from the render: the same
+ * face, the same drawn size, the same line step, the same direction and anchor,
+ * zero padding, and the same top-left corner. The only fudge is the half-leading
+ * a line box adds above the glyphs, which is taken back out of the top offset so
+ * the first line's ink starts where the canvas painted it.
+ *
+ * It is uncontrolled on purpose: the runs are captured once, on mount, and React
+ * never rewrites the text under the caret.
  */
-export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; stage: StageApi; size: PlaySize; fieldRef: React.RefObject<HTMLTextAreaElement | null> }) {
+export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; stage: StageApi; size: PlaySize; fieldRef: React.RefObject<HTMLDivElement | null> }) {
   const active = studio.active;
   const layout = readHeadlineLayout();
+  const palette = usePalette(studio.settings.icon, studio.theme);
   const wrap = stage.wrapRef.current;
+  const [runs] = useState(() => layout?.runs.map((r) => ({ text: r.text, ink: r.ink })) ?? []);
+  const [bands, setBands] = useState<{ left: number; top: number; width: number; height: number }[]>([]);
+
+  /**
+   * The browser paints a selection over the font's whole inline box, which for a
+   * face like Cairo is taller than the line it sits on: the band bleeds into the
+   * line above and below. The geometry still comes from the browser - the range's
+   * own client rects - but each band is clipped to the line it belongs to, so the
+   * highlight hugs exactly the glyphs that were selected and stops at the line box.
+   */
+  const readBands = useCallback(() => {
+    const el = fieldRef.current;
+    const sel = window.getSelection();
+    if (!el || !sel || !sel.rangeCount || !el.contains(sel.anchorNode)) {
+      setBands([]);
+      return;
+    }
+    const origin = el.getBoundingClientRect();
+    const lines = [...el.children].map((d) => d.getBoundingClientRect());
+    const out: { left: number; top: number; width: number; height: number }[] = [];
+    for (const r of [...sel.getRangeAt(0).getClientRects()]) {
+      if (r.width < 0.5) continue;
+      // the browser's rect is taller than the line, so it overlaps both neighbours:
+      // the line it belongs to is the one it covers the most of
+      let line = lines[0];
+      let best = -Infinity;
+      for (const l of lines) {
+        const overlap = Math.min(r.bottom, l.bottom) - Math.max(r.top, l.top);
+        if (overlap > best) {
+          best = overlap;
+          line = l;
+        }
+      }
+      const top = Math.max(r.top, line?.top ?? r.top);
+      const bottom = Math.min(r.bottom, line?.bottom ?? r.bottom);
+      out.push({ left: r.left - origin.left, top: top - origin.top, width: r.width, height: Math.max(1, bottom - top) });
+    }
+    setBands(out);
+  }, [fieldRef]);
+
+  useEffect(() => {
+    const el = fieldRef.current;
+    if (!el) return;
+    document.addEventListener('selectionchange', readBands);
+    el.addEventListener('pointerup', readBands);
+    el.addEventListener('keyup', readBands);
+    readBands();
+    return () => {
+      document.removeEventListener('selectionchange', readBands);
+      el.removeEventListener('pointerup', readBands);
+      el.removeEventListener('keyup', readBands);
+    };
+  }, [fieldRef, readBands]);
   if (!active || !layout || !wrap) return null;
 
   const tr = stageTransform({
@@ -34,39 +95,51 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
   const b = boxToStage(layout.box, tr);
   const rtl = layout.rtl;
   const weight = studio.theme.headlineWeight || (rtl ? 900 : 800);
-  // The lines the canvas drew are the lines the field has to hold, or the caret
-  // and the selection land on words that are somewhere else. The caption already
-  // understands an explicit break ("\n" or "|"), so the field is given the drawn
-  // lines and the canvas reads them back unchanged. When the copy was cut short
-  // with an ellipsis the two no longer agree, and the field keeps the plain
-  // caption instead of inventing lines.
-  const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
-  const lines = layout.runs.map((r) => r.text);
-  const kept = lines.length > 1 && flat(lines.join(' ')) === flat(active.caption);
+  const fontPx = layout.size * tr.scale;
+  const stepPx = layout.lineHeight * tr.scale;
+  const inkColor = studio.theme.headlineColor || palette.ink;
+  const accentColor = studio.theme.headlineColor || palette.primary;
 
   return (
-    <textarea
+    <>
+      <div className="text-sel-layer" style={{ left: b.left, top: b.top - (stepPx - fontPx) / 2, width: Math.max(2, b.right - b.left) }} aria-hidden="true">
+        {bands.map((band, i) => (
+          <span key={i} className="text-sel-band" style={{ left: band.left, top: band.top, width: band.width, height: band.height }} />
+        ))}
+      </div>
+      <div
       key={`${active.id}-edit`}
       ref={fieldRef}
-      className="text-input"
+      className="text-edit"
+      contentEditable
+      suppressContentEditableWarning
+      role="textbox"
       aria-label="headline"
+      aria-multiline="true"
       dir={rtl ? 'rtl' : 'ltr'}
-      defaultValue={kept ? lines.join('\n') : active.caption}
       spellCheck={false}
-      autoCorrect="off"
-      autoCapitalize="none"
-      onChange={(e) => studio.updateShot(active.id, { caption: e.target.value })}
+      onInput={(e) => studio.updateShot(active.id, { caption: e.currentTarget.innerText.replace(/\u00a0/g, ' ') })}
       style={{
         left: b.left,
-        top: b.top,
+        // a line box puts half the leading above the glyphs; the canvas paints the
+        // ink from the top, so the box moves up by exactly that much
+        top: b.top - (stepPx - fontPx) / 2,
         width: Math.max(2, b.right - b.left),
-        height: Math.max(2, b.bottom - b.top),
         fontFamily: `"${studio.theme.arabicFont ?? studio.theme.font}", system-ui, sans-serif`,
-        fontSize: layout.size * tr.scale,
+        fontSize: fontPx,
         fontWeight: weight,
-        lineHeight: `${layout.lineHeight * tr.scale}px`,
+        lineHeight: `${stepPx}px`,
         textAlign: rtl ? 'right' : 'left',
+        color: inkColor,
+        transformOrigin: 'top left',
       }}
-    />
+    >
+      {runs.map((r, i) => (
+        <div key={i} style={{ color: r.ink ? inkColor : accentColor }}>
+          {r.text}
+        </div>
+      ))}
+      </div>
+    </>
   );
 }

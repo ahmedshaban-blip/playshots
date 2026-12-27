@@ -13,11 +13,11 @@ import { useStageEditing } from './use-stage-editing.ts';
 import { readHeadlineLayout } from './text-selection.ts';
 import { inside, pointToDesign, stageTransform } from '../../../domain/rules/stage-transform.ts';
 
-export function CanvasStage({ studio, stage }: { studio: Studio; stage: StageApi }) {
+export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; stage: StageApi; editingRef: React.RefObject<boolean> }) {
   const { t } = useI18n();
   const size = sizeByKey(studio.sizeKey);
   const active = studio.active;
-  const fieldRef = useRef<HTMLTextAreaElement | null>(null);
+  const fieldRef = useRef<HTMLDivElement | null>(null);
   const editing = useStageEditing(studio, stage, size, fieldRef);
   const [notice, setNotice] = useState('');
 
@@ -95,6 +95,13 @@ export function CanvasStage({ studio, stage }: { studio: Studio; stage: StageApi
 
   const selected = studio.selected === 'headline';
   const editingNow = editing.mode === 'edit';
+
+  // The canvas must stop drawing the glyphs while the field is the visible text,
+  // and it must do that before the field appears, or one frame shows both.
+  useEffect(() => {
+    editingRef.current = editingNow;
+    stage.invalidate(1);
+  }, [editingNow, editingRef, stage]);
 
   return (
     <div className="stage" ref={stage.wrapRef} data-drag={gestures.dragging} data-mode={editing.mode} onDoubleClick={() => {

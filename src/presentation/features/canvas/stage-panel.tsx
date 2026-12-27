@@ -1,5 +1,5 @@
 import { copyLangOf } from '../../../domain/rules/copy-lang.ts';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Studio } from '../../state/use-studio.ts';
 import { sizeByKey } from '../../../domain/model/sizes.ts';
 import { ensureImage, getImage, subscribeImages } from '../../../render/image-cache.ts';
@@ -22,6 +22,9 @@ export function StagePanel({
   const size = sizeByKey(studio.sizeKey);
   const active = studio.active;
   const theme = brandTheme(studio.theme, studio.settings);
+  // The paint path reads this at paint time, so a mode change repaints without
+  // the composer needing to be part of React's render.
+  const editingRef = useRef(false);
   const palette = usePalette(studio.settings.icon, studio.theme);
   // The frame profile is chosen from the capture's own aspect, so it has to be
   // resolved at paint time too, not when this component last rendered.
@@ -43,6 +46,7 @@ export function StagePanel({
           frame: imgs.frame,
           device,
           palette,
+          editing: editingRef.current,
                   rtl: copyLangOf(studio.settings.copyLang, lang) !== 'en',
         }
       : null;
@@ -93,7 +97,7 @@ export function StagePanel({
         zoomPct={stage.zoomPct}
         onReset={stage.reset}
       />
-      <CanvasStage studio={studio} stage={stage} />
+      <CanvasStage studio={studio} stage={stage} editingRef={editingRef} />
     </>
   );
 }
