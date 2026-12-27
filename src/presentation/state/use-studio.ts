@@ -29,6 +29,9 @@ export function useStudio() {
   // the headline, the app name, the tagline - so the frame, the dock and the field
   // ask the same question of any of them instead of knowing about one.
   const [selected, setSelected] = useState<TextBlockId | null>(null);
+  // the characters selected inside the open field, in the block's own index space:
+  // the dock styles this piece instead of the whole block
+  const [runRange, setRunRange] = useState<{ from: number; to: number } | null>(null);
   const [log, setLog] = useState<LogLine[]>([]);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
@@ -274,6 +277,8 @@ export function useStudio() {
     setSizeKey,
     selected,
     setSelected,
+    runRange,
+    setRunRange,
     setToast,
     notify,
     addFiles,

@@ -12,6 +12,16 @@ import { runsFromCopy } from '../../domain/rules/text-runs.ts';
  * line above it.
  */
 
+/** One word of a line, with the style it is drawn in and its offset in the line. */
+export interface Piece {
+  text: string;
+  weight: number;
+  tone?: string;
+  scale: number;
+  /** offset from the line's start, in design px, in reading order */
+  x: number;
+}
+
 export interface LayoutRun {
   text: string;
   /** true = ink first line, false = primary second line */
@@ -30,6 +40,8 @@ export interface LayoutRun {
   weight?: number;
   tone?: string;
   scale?: number;
+  /** the words it is made of, each with its own style and place */
+  pieces?: Piece[];
 }
 
 export interface HeadlineLayout {
@@ -134,17 +146,30 @@ function wrapGroup(ctx: CanvasRenderingContext2D, words: Word[], maxWidth: numbe
     const text = line.map((w) => w.text).join(' ');
     const first = line[0];
     const mixed = line.some((w) => w.weight !== first.weight || w.scale !== first.scale || w.tone !== first.tone);
+    // Every word's own place inside the line, measured in its own face. This is
+    // what lets a line that mixes styles be painted word by word: a line with one
+    // style is one piece, so the common case costs nothing.
+    const pieces: Piece[] = [];
+    let at = 0;
+    line.forEach((w, i) => {
+      if (i) {
+        setFont(line[i - 1]);
+        at += ctx.measureText(' ').width;
+      }
+      setFont(w);
+      pieces.push({ text: w.text, weight: w.weight, tone: w.tone, scale: w.scale, x: at });
+      at += ctx.measureText(w.text).width;
+    });
     out.push({
       text,
       ink: first.ink,
       from: first.from,
       to: line[line.length - 1].to,
       width: widthOf(line),
-      // a line that mixes styles keeps the line's own style and its spans are
-      // drawn word by word from the cells the layout already keeps
       weight: mixed ? undefined : first.weight,
       tone: mixed ? undefined : first.tone,
       scale: mixed ? undefined : first.scale,
+      pieces,
     });
     line = [];
   };
@@ -216,6 +241,24 @@ export function layoutHeadline(o: LayoutInput): HeadlineLayout {
     ctx.font = `${weight} ${size}px "${font}", system-ui, sans-serif`;
     const out = runsAt(size, width).map((run) => {
       const cells = [0];
+      const pieces = run.pieces ?? [];
+      if (pieces.length > 1) {
+        // a mixed line is measured word by word, in the face each word is drawn
+        // in: measuring the whole line in one font puts the caret in the wrong
+        // place the moment one word is bigger than its neighbours
+        let cursor = 0;
+        pieces.forEach((p, i) => {
+          if (i) {
+            const prev = pieces[i - 1];
+            ctx.font = `${prev.weight} ${size * prev.scale}px "${font}", system-ui, sans-serif`;
+            cursor += ctx.measureText(' ').width;
+            cells.push(p.x);
+          }
+          ctx.font = `${p.weight} ${size * p.scale}px "${font}", system-ui, sans-serif`;
+          for (let k = 1; k <= p.text.length; k++) cells.push(p.x + ctx.measureText(p.text.slice(0, k)).width);
+        });
+        return { ...run, cells };
+      }
       for (let i = 1; i <= run.text.length; i++) cells.push(ctx.measureText(run.text.slice(0, i)).width);
       return { ...run, cells };
     });

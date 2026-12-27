@@ -21,7 +21,7 @@ for (let i = 0; i < 40; i += 1) {
 }
 const state = () => page.evaluate(() => {
   const last = (window.__copy||[]).slice(-1)[0];
-  const pill = document.querySelector('.sel-pill-hit');
+  const pill = document.querySelector('.sel-dot-hit[aria-label="column width"]');
   const frame = document.querySelector('.sel-frame');
   const pr = pill ? pill.getBoundingClientRect() : null;
   const fr = frame ? frame.getBoundingClientRect() : null;

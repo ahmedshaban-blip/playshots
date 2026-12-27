@@ -34,7 +34,7 @@ const geo = () => page.evaluate(() => {
 });
 const state = () => page.evaluate(() => {
   const last = (window.__copy||[]).slice(-1)[0];
-  const pill = document.querySelector('.sel-pill-hit');
+  const pill = document.querySelector('.sel-dot-hit[aria-label="column width"]');
   const marks = [...document.querySelectorAll('.sel-mark')];
   const frame = document.querySelector('.sel-frame');
   const zoom = document.querySelector('.zoom-readout')?.textContent;
