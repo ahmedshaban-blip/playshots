@@ -282,7 +282,8 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
   // draw the design's own size, so it is drawn at 16px and the box is scaled down
   // to the size on screen: the computed font-size stays 16 and nothing zooms.
   const FIELD_FONT_PX = 16;
-  const shrink = Math.min(1, fontPx / FIELD_FONT_PX);
+  const fontBase = Math.max(FIELD_FONT_PX, fontPx);
+  const shrink = fontPx / fontBase;
   const inkColor = studio.theme.headlineColor || headlineInk(palette, !!studio.active?.bg);
 
   const accentColor = studio.theme.headlineColor || palette.primary;
@@ -352,7 +353,7 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
         top: b.top - INK_LEAD * fontPx,
         width: Math.max(2, (b.right - b.left) / shrink),
         fontFamily: `"${studio.theme.arabicFont ?? studio.theme.font}", system-ui, sans-serif`,
-        fontSize: FIELD_FONT_PX,
+        fontSize: fontBase,
         fontWeight: weight,
         lineHeight: `${stepPx / shrink}px`,
         transform: shrink < 1 ? `scale(${shrink})` : undefined,
