@@ -90,11 +90,16 @@ export function paintShowcaseHeadline(ctx: CanvasRenderingContext2D, o: Headline
   ctx.direction = o.rtl ? 'rtl' : 'ltr';
   const anchor = o.rtl ? right : o.left;
 
-  let y = o.top + (o.text === false ? (o.lines ?? 0) * step : 0);
+  // While the copy is open for editing the DOM layer is the only visible text:
+  // the canvas still walks the runs so the badge below them lands where the
+  // layout reserved room for it, but it paints no glyphs.
+  let y = o.top;
   for (const run of o.runs) {
     const at = run.y ?? y;
-    ctx.fillStyle = o.color ? o.color : run.ink ? o.palette.ink : o.palette.primary;
-    ctx.fillText(run.text, anchor, at);
+    if (o.text !== false) {
+      ctx.fillStyle = o.color ? o.color : run.ink ? o.palette.ink : o.palette.primary;
+      ctx.fillText(run.text, anchor, at);
+    }
     y = at + step;
   }
   ctx.restore();

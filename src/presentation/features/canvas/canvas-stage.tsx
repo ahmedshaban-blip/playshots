@@ -115,7 +115,7 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       />
-      {active && selected && editing.mode === 'transform' ? <SelectionFrame studio={studio} stage={stage} size={size} onNotice={setNotice} /> : null}
+      {active && selected ? <SelectionFrame studio={studio} stage={stage} size={size} onNotice={setNotice} /> : null}
       {active && editingNow ? <TextInput studio={studio} stage={stage} size={size} fieldRef={fieldRef} /> : null}
       {active && selected ? <TextDock studio={studio} stage={stage} size={size} onDone={leave} /> : null}
       <StageNotice text={notice} />

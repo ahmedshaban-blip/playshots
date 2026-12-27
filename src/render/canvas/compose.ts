@@ -1,5 +1,5 @@
 import type { PlaySize, Shot, StudioTheme } from '../../domain/model/types.ts';
-import { readableInk, type Palette } from '../palette.ts';
+import { headlineInk, type Palette } from '../palette.ts';
 import { geometry } from '../../domain/rules/layout.ts';
 import { isArabic } from '../../domain/rules/caption.ts';
 import { layoutHeadline } from './headline-layout.ts';
@@ -44,7 +44,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   const { size, shot, theme } = a;
   // The drawn background puts a bright studio zone behind the headline, so the
   // ink is chosen from that zone rather than from the preset's own text colour.
-  const palette: Palette = a.background ? a.palette : { ...a.palette, ink: readableInk(a.palette.pastel) };
+  const palette: Palette = a.background ? a.palette : { ...a.palette, ink: headlineInk(a.palette, false) };
   const rtl = a.rtl ?? isArabic(shot.caption);
   const geo = geometry(size, shot, theme, rtl);
   ctx.clearRect(0, 0, geo.w, geo.h);

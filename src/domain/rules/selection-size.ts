@@ -18,14 +18,17 @@ export const HANDLE_PX = 8;
 export const HANDLE_TIGHT_PX = 6;
 
 /** The ring that keeps a white mark visible on a white headline. */
-export const HANDLE_RING_PX = 1.5;
+export const HANDLE_RING_PX = 1;
 
 /** The invisible area a finger has to hit - a mark can be small, a target cannot. */
 export const HANDLE_TOUCH_PX = 24;
 
 /** The column-width handle: a thin pill on the edge the column grows towards. */
 export const PILL_W_PX = 4;
-export const PILL_H_PX = 22;
+export const PILL_H_PX = 19;
+/** The selection's own handles: a filled dot at each end of the selected word. */
+export const SEL_DOT_PX = 16;
+
 export const PILL_TOUCH_W_PX = 24;
 export const PILL_TOUCH_H_PX = 44;
 

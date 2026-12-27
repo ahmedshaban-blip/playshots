@@ -221,3 +221,15 @@ export function accentInk(color: string): string {
 export function readableInk(background: string): string {
   return contrastRatio(INK_DARK, background) >= contrastRatio(INK_LIGHT, background) ? INK_DARK : INK_LIGHT;
 }
+
+/**
+ * The colour the headline is actually painted with.
+ *
+ * On a plain backdrop the composer swaps the palette's ink for the one that
+ * reads against the pastel field; without a background it keeps the palette's
+ * own ink. The editing layer has to make the same choice, or the text a finger
+ * types over is not the text that was drawn.
+ */
+export function headlineInk(palette: Palette, hasBackground: boolean): string {
+  return hasBackground ? palette.ink : readableInk(palette.pastel);
+}

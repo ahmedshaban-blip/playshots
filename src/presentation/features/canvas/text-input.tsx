@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import type { PlaySize } from '../../../domain/model/types.ts';
 import { boxToStage, stageTransform } from '../../../domain/rules/stage-transform.ts';
 import type { Studio } from '../../state/use-studio.ts';
+import { headlineInk } from '../../../render/palette.ts';
 import { usePalette } from '../../state/use-palette.ts';
 import type { StageApi } from './use-stage-view.ts';
+import { SEL_DOT_PX } from '../../../domain/rules/selection-size.ts';
 import { readHeadlineLayout } from './text-selection.ts';
 
 /**
@@ -97,7 +99,7 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
   const weight = studio.theme.headlineWeight || (rtl ? 900 : 800);
   const fontPx = layout.size * tr.scale;
   const stepPx = layout.lineHeight * tr.scale;
-  const inkColor = studio.theme.headlineColor || palette.ink;
+  const inkColor = studio.theme.headlineColor || headlineInk(palette, !!studio.active?.bg);
   const accentColor = studio.theme.headlineColor || palette.primary;
 
   return (
@@ -106,6 +108,18 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
         {bands.map((band, i) => (
           <span key={i} className="text-sel-band" style={{ left: band.left, top: band.top, width: band.width, height: band.height }} />
         ))}
+        {bands.length ? (
+          <>
+            <span
+              className="text-sel-dot"
+              style={{ left: bands[0].left - SEL_DOT_PX, top: bands[0].top + bands[0].height, width: SEL_DOT_PX, height: SEL_DOT_PX }}
+            />
+            <span
+              className="text-sel-dot"
+              style={{ left: bands[bands.length - 1].left + bands[bands.length - 1].width, top: bands[bands.length - 1].top + bands[bands.length - 1].height, width: SEL_DOT_PX, height: SEL_DOT_PX }}
+            />
+          </>
+        ) : null}
       </div>
       <div
       key={`${active.id}-edit`}
@@ -131,6 +145,8 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
         lineHeight: `${stepPx}px`,
         textAlign: rtl ? 'right' : 'left',
         color: inkColor,
+        // the caret is the reference's own: the ink's colour, one line tall
+        caretColor: inkColor,
         transformOrigin: 'top left',
       }}
     >
