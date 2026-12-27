@@ -175,10 +175,18 @@
   pointer-events: none;
 }
 
+/* while the width is being dragged the frame shows the column being set */
+.sel-frame-resizing {
+  border-color: #0d8169;
+  border-style: dashed;
+}
+
 /* the column-width handle: a thin pill with a finger-sized target around it */
 .sel-pill-hit {
   position: absolute;
-  z-index: 4;
+  /* above the editable layer: while the copy is open its field covers the whole
+     column, and at a shared z-index it swallowed the handle's touch */
+  z-index: 6;
   display: grid;
   place-items: center;
   touch-action: none;

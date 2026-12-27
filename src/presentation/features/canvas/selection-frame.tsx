@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import type { PlaySize } from '../../../domain/model/types.ts';
 import { boxToStage, stageTransform } from '../../../domain/rules/stage-transform.ts';
 import { HANDLE_RING_PX, PILL_H_PX, PILL_TOUCH_H_PX, PILL_TOUCH_W_PX, PILL_W_PX, handleSize, pillVisible } from '../../../domain/rules/selection-size.ts';
@@ -18,6 +18,10 @@ import { readCopy, readHeadlineLayout } from './text-selection.ts';
  */
 export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Studio; stage: StageApi; size: PlaySize; onNotice: (text: string) => void }) {
   const drag = useRef<{ startX: number; startShare: number; baseWidth: number; edge: 'left' | 'right' } | null>(null);
+  // While the width handle is being dragged the frame shows the column being set,
+  // not the ink: the ink does not move when a short line gets a wider column, so a
+  // frame on the ink gives the finger no feedback at all and reads as a dead handle.
+  const [resizing, setResizing] = useState(false);
   const below = useRef(false);
   const layout = readHeadlineLayout();
   const record = readCopy();
@@ -35,10 +39,16 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
   });
   const b = boxToStage(layout.tight ?? layout.box, tr);
   const col = record.column;
+  const columnBox = boxToStage(
+    { left: col.left, right: col.left + col.width, top: layout.box.top, bottom: layout.box.bottom },
+    tr,
+  );
+
   const edge: 'left' | 'right' = layout.rtl ? 'left' : 'right';
   const mark = handleSize(stage.view.zoom);
-  const width = Math.max(1, b.right - b.left);
-  const height = Math.max(1, b.bottom - b.top);
+  const shown = resizing ? columnBox : b;
+  const width = Math.max(1, shown.right - shown.left);
+  const height = Math.max(1, shown.bottom - shown.top);
 
   const tell = (min: boolean) => {
     if (min === below.current) return;
@@ -51,6 +61,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { startX: e.clientX, startShare: col.share, baseWidth: col.baseWidth, edge };
+    setResizing(true);
   };
 
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -70,19 +81,20 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
 
   const onUp = () => {
     drag.current = null;
+    setResizing(false);
   };
 
   const corners: [number, number][] = [
-    [b.left, b.top],
-    [b.right, b.top],
-    [b.left, b.bottom],
-    [b.right, b.bottom],
+    [shown.left, shown.top],
+    [shown.right, shown.top],
+    [shown.left, shown.bottom],
+    [shown.right, shown.bottom],
   ];
   const pillLeft = edge === 'left' ? b.left - PILL_W_PX / 2 : b.right - PILL_W_PX / 2;
 
   return (
     <>
-      <div className="sel-frame" style={{ left: b.left, top: b.top, width, height }} />
+      <div className={resizing ? 'sel-frame sel-frame-resizing' : 'sel-frame'} style={{ left: shown.left, top: shown.top, width, height }} />
       {corners.map(([x, y], i) => (
         <span
           key={i}
