@@ -221,11 +221,60 @@ export function layoutHeadline(o: LayoutInput): HeadlineLayout {
   // the short side. The frame hugs these edges instead.
   const inkLeft = placed.map((r) => (o.rtl ? column.right - r.width : column.left));
   const inkRight = placed.map((r) => (o.rtl ? column.right : column.left + r.width));
+  // Vertically the box is the glyphs' own ink, not their line boxes: a hamza
+  // rises above the line box and an Arabic tail drops below it, so a frame drawn
+  // on the line boxes cuts the hamza and leaves dead space under the last line.
+  // The ink comes from the same face at the same size the glyphs are drawn in,
+  // and it is padded evenly on both sides so the border clears every mark.
+  let inkTop = o.top;
+  let inkBottom = placed.length ? placed[placed.length - 1].y + lineHeight(size) : bottom;
+  // The ink is measured by drawing the runs exactly as the composer will and
+  // reading back where the pixels landed. Font metrics disagree with the glyphs
+  // by a few pixels for a face like Cairo (a hamza above the line, a tail below
+  // it), and a frame built on the metrics clips one and leaves dead space at the
+  // other. This is the same text, the same face and the same baseline, so the box
+  // is the ink by construction.
+  if (placed.length) {
+    const pad = 40;
+    const lh = lineHeight(size);
+    const w = Math.ceil(o.width + pad * 2);
+    const h = Math.ceil(placed.length * lh + size + pad * 2);
+    const scratch = document.createElement('canvas');
+    scratch.width = Math.max(2, w);
+    scratch.height = Math.max(2, h);
+    const c = scratch.getContext('2d', { willReadFrequently: true });
+    if (c) {
+      c.font = `${weight} ${size}px "${o.font}", system-ui, sans-serif`;
+      c.textBaseline = 'top';
+      c.textAlign = o.rtl ? 'right' : 'left';
+      c.direction = o.rtl ? 'rtl' : 'ltr';
+      c.fillStyle = '#000';
+      const anchor = o.rtl ? pad + o.width : pad;
+      for (const run of placed) c.fillText(run.text, anchor, pad + (run.y - o.top));
+      const data = c.getImageData(0, 0, scratch.width, scratch.height).data;
+      let top = Infinity;
+      let bot = -Infinity;
+      for (let y = 0; y < scratch.height; y += 1) {
+        for (let x = 0; x < scratch.width; x += 1) {
+          if (data[(y * scratch.width + x) * 4 + 3] > 8) {
+            if (y < top) top = y;
+            if (y > bot) bot = y;
+            break;
+          }
+        }
+      }
+      if (Number.isFinite(top) && Number.isFinite(bot)) {
+        inkTop = o.top + top - pad;
+        inkBottom = o.top + bot - pad;
+      }
+    }
+  }
+  const inkPad = size * 0.06;
   const tight = {
     left: placed.length ? Math.min(...inkLeft) : column.left,
     right: placed.length ? Math.max(...inkRight) : column.right,
-    top: o.top,
-    bottom: placed.length ? placed[placed.length - 1].y + lineHeight(size) : bottom,
+    top: inkTop - inkPad,
+    bottom: inkBottom + inkPad,
   };
 
   // widening is only the answer if a wider column can actually reach the floor

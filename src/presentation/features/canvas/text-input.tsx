@@ -3,6 +3,7 @@ import type { PlaySize } from '../../../domain/model/types.ts';
 import { boxToStage, stageTransform } from '../../../domain/rules/stage-transform.ts';
 import type { Studio } from '../../state/use-studio.ts';
 import { headlineInk } from '../../../render/palette.ts';
+import { inkCtx } from './ink-canvas.ts';
 import { usePalette } from '../../state/use-palette.ts';
 import type { StageApi } from './use-stage-view.ts';
 import { SEL_DOT_PX } from '../../../domain/rules/selection-size.ts';
@@ -26,12 +27,18 @@ import { readHeadlineLayout } from './text-selection.ts';
  * It is uncontrolled on purpose: the runs are captured once, on mount, and React
  * never rewrites the text under the caret.
  */
-/** One scratch context for measuring the selected word's ink. */
-let inkCanvas: HTMLCanvasElement | null = null;
-function inkCtx(): CanvasRenderingContext2D | null {
-  if (!inkCanvas) inkCanvas = document.createElement('canvas');
-  return inkCanvas.getContext('2d');
-}
+/**
+ * How far above its box top the field has to sit for its glyphs to land where the
+ * composer painted them, as a fraction of the font size.
+ *
+ * The composer draws with its top baseline on the layout's top, which for Cairo
+ * puts the ink 0.329em above the line's own top; the browser's line box puts the
+ * same ink 0.114em above the box top. The difference is what the field is moved
+ * by. It is a fraction of the font size rather than a number of pixels so it holds
+ * at every zoom, and it is measured, not derived: fontBoundingBox and Chrome's
+ * line box disagree by more than a pixel for this face.
+ */
+const INK_LEAD = 0.215;
 
 export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; stage: StageApi; size: PlaySize; fieldRef: React.RefObject<HTMLDivElement | null> }) {
   const active = studio.active;
@@ -41,6 +48,7 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
   const [runs] = useState(() => layout?.runs.map((r) => ({ text: r.text, ink: r.ink })) ?? []);
   const [bands, setBands] = useState<{ left: number; top: number; width: number; height: number }[]>([]);
   const [caret, setCaret] = useState<{ left: number; top: number; height: number } | null>(null);
+
 
   /**
    * The selection's own glyphs. A word selection usually carries the space that
@@ -192,11 +200,12 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
   const fontPx = layout.size * tr.scale;
   const stepPx = layout.lineHeight * tr.scale;
   const inkColor = studio.theme.headlineColor || headlineInk(palette, !!studio.active?.bg);
+
   const accentColor = studio.theme.headlineColor || palette.primary;
 
   return (
     <>
-      <div className="text-sel-layer" style={{ left: b.left, top: b.top - (stepPx - fontPx) / 2, width: Math.max(2, b.right - b.left) }} aria-hidden="true">
+      <div className="text-sel-layer" style={{ left: b.left, top: b.top - INK_LEAD * fontPx, width: Math.max(2, b.right - b.left) }} aria-hidden="true">
         {bands.map((band, i) => (
           <span key={i} className="text-sel-band" style={{ left: band.left, top: band.top, width: band.width, height: band.height }} />
         ))}
@@ -230,9 +239,9 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
       onInput={(e) => studio.updateShot(active.id, { caption: e.currentTarget.innerText.replace(/\u00a0/g, ' ') })}
       style={{
         left: b.left,
-        // a line box puts half the leading above the glyphs; the canvas paints the
-        // ink from the top, so the box moves up by exactly that much
-        top: b.top - (stepPx - fontPx) / 2,
+        // the canvas puts the glyphs' em box top on the layout's top; a line box
+        // puts half the leading above them, so the box moves by that much
+        top: b.top - INK_LEAD * fontPx,
         width: Math.max(2, b.right - b.left),
         fontFamily: `"${studio.theme.arabicFont ?? studio.theme.font}", system-ui, sans-serif`,
         fontSize: fontPx,
