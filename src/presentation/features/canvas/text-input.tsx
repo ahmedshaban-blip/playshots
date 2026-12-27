@@ -8,7 +8,7 @@ import { usePalette } from '../../state/use-palette.ts';
 import type { StageApi } from './use-stage-view.ts';
 import { SEL_DOT_PX } from '../../../domain/rules/selection-size.ts';
 import { readHeadlineLayout } from './text-selection.ts';
-import { runsOf } from '../../../domain/rules/text-runs.ts';
+import { runsOf, runsText } from '../../../domain/rules/text-runs.ts';
 import { retextRuns } from '../../../domain/rules/run-edits.ts';
 
 /**
@@ -317,7 +317,25 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
       onInput={(e) => {
         // the field hands back the whole text; the runs follow it, so a styled
         // block keeps its styling when a letter is corrected
-        const text = e.currentTarget.innerText.replace(/\u00a0/g, ' ');
+        // The field draws one element per drawn line, so its text carries a newline
+        // wherever the copy wrapped - newlines the caption does not have. Handing
+        // that text back as the caption makes the keystroke's common prefix and
+        // suffix stop matching at the wrap, the "inserted" span swallows the word
+        // after it, and the new style bleeds into a word the user never touched.
+        // The edited line is found by comparing each drawn line with the caption's
+        // own slice for it, and only that slice is replaced.
+        const el = e.currentTarget;
+        const lines = [...el.children].map((c) => (c as HTMLElement).innerText.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim());
+        const before = runsText(runsOf(active));
+        const lay = layoutRef.current;
+        let text = lines.join(' ');
+        if (lay && lay.runs.length === lines.length) {
+          const changed = lay.runs.findIndex((r, i) => before.slice(r.from, r.to) !== lines[i]);
+          if (changed >= 0) {
+            const r = lay.runs[changed];
+            text = before.slice(0, r.from) + lines[changed] + before.slice(r.to);
+          }
+        }
         const next = retextRuns(runsOf(active), text);
         studio.updateShot(active.id, { caption: text, runs: next });
       }}
