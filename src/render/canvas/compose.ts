@@ -137,7 +137,14 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   const maxShare = Math.max(1, maxWidth / Math.max(1, column.width));
   const share = Math.min(maxShare, Math.max(0.3, shot.columnWidth ?? 1));
   const columnWidth = Math.max(80, Math.round(column.width * share));
-  const columnLeft = (rtl ? column.left + column.width - columnWidth : column.left) + shiftX;
+  // The column's start edge (right in RTL, left in LTR) is where the layout puts
+  // it unless the shot says otherwise: the side handle on that edge writes an
+  // offset, so the edge the user drags is the edge that stays, and the far edge
+  // is the one that moves. It is clamped to the canvas, not to the safe margin,
+  // so that edge has somewhere to go.
+  const columnBase = (rtl ? column.left + column.width - columnWidth : column.left) + shiftX;
+  const columnOffset = Math.round(shot.columnOffset ?? 0);
+  const columnLeft = Math.round(Math.min(Math.max(columnBase + columnOffset, 0), Math.max(0, geo.w - columnWidth)));
   // The column is a box, not a scale: the side handle changes how wide the copy
   // may run and the type keeps the size it was set to, so widening re-flows the
   // words instead of blowing them up. Scaling the type is the corners' job.
@@ -234,7 +241,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     // the copy had to lose lines to fit the column: it is being cut on screen
     clipped: layout.runs.length > budget,
     widenTo: layout.widenTo,
-    column: { left: columnLeft, width: columnWidth, share, baseWidth: column.width, maxShare, safeRight: geo.w - geo.padX },
+    column: { left: columnLeft, width: columnWidth, share, baseWidth: column.width, maxShare, safeRight: geo.w - geo.padX, pageW: geo.w, anchor: rtl ? column.left + column.width : column.left },
     frame: { top: frameTop, height: frameH, width: frameW, gap: frameGap, brandBottom: Math.round(brand.box.bottom) },
     runs: drawn.runs.map((r) => r.text),
     ceiling,

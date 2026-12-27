@@ -45,6 +45,12 @@ export interface Shot {
   cropTopPx?: number;
   /** share of the copy column the headline may use, 0.35-1; unset means all of it */
   columnWidth?: number;
+  /**
+   * Where the column's own start edge sits, in design px from the column the
+   * layout gives it, so the side handle that moves the start edge can leave it
+   * where the finger dropped it instead of snapping back to the layout's edge.
+   */
+  columnOffset?: number;
   /** where the copy block sits, as an offset from the column the layout gives it */
   textX?: number;
   textY?: number;

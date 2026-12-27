@@ -17,7 +17,7 @@ import { readBlockBox, readCopy, readHeadlineLayout } from './text-selection.ts'
  * drift away from the glyphs it frames.
  */
 export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Studio; stage: StageApi; size: PlaySize; onNotice: (text: string) => void }) {
-  const drag = useRef<{ startX: number; startY: number; startShare: number; baseWidth: number; edge: 'left' | 'right' } | null>(null);
+  const drag = useRef<{ startX: number; startY: number; startShare: number; startOffset: number; baseWidth: number; edge: 'left' | 'right' } | null>(null);
   // a corner drag scales the block: the type grows and the box grows with it, so
   // the copy keeps its wrap while everything about it gets bigger
   const scaleDrag = useRef<{ dist: number; scale: number; share: number } | null>(null);
@@ -122,7 +122,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     e.stopPropagation();
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { startX: e.clientX, startY: e.clientY, startShare: col.share, baseWidth: col.baseWidth, edge: side };
+    drag.current = { startX: e.clientX, startY: e.clientY, startShare: col.share, startOffset: active.columnOffset ?? 0, baseWidth: col.baseWidth, edge: side };
     setResizing(true);
   };
 
@@ -146,7 +146,22 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     const share = Math.min(maxShare, Math.max(minShare, wanted));
     const rect = wrap.getBoundingClientRect();
     setLive({ edge: d.edge, x: e.clientX - rect.left, y: 0 });
-    studio.updateShot(active.id, { columnWidth: Math.round(share * 1000) / 1000 });
+    // The layout anchors the column on its start edge (right in RTL, left in LTR),
+    // so growing the width alone slides the box away from the finger on that edge.
+    // Dragging the start edge writes an offset as well, which leaves the far edge
+    // where it was and keeps the dragged edge under the finger.
+    const anchorEdge = layout.rtl ? 'right' : 'left';
+    if (d.edge === anchorEdge) {
+      const width = share * d.baseWidth;
+      const baseLeft = (layout.rtl ? (col.anchor ?? 0) - width : col.anchor ?? 0);
+      const offset = d.startOffset + (share - d.startShare) * d.baseWidth;
+      const minOff = -baseLeft;
+      const maxOff = (col.pageW ?? size.w) - width - baseLeft;
+      const clamped = Math.min(Math.max(offset, Math.min(minOff, maxOff)), Math.max(minOff, maxOff));
+      studio.updateShot(active.id, { columnWidth: Math.round(share * 1000) / 1000, columnOffset: Math.round(clamped) });
+    } else {
+      studio.updateShot(active.id, { columnWidth: Math.round(share * 1000) / 1000 });
+    }
   };
 
   const onCornerDown = (e: React.PointerEvent<HTMLSpanElement>, x: number, y: number) => {

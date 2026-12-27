@@ -20,7 +20,7 @@ export interface CopyRecord {
   /** the copy lost lines to fit the column, so what is drawn is cut */
   clipped?: boolean;
   widenTo?: number;
-  column?: { left: number; width: number; share: number; baseWidth: number; maxShare?: number; safeRight: number };
+  column?: { left: number; width: number; share: number; baseWidth: number; maxShare?: number; safeRight: number; pageW?: number; anchor?: number };
   runs?: string[];
   /** the copy block's turn in degrees, and the point it turns about */
   rotate?: number;
