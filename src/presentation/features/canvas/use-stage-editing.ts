@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlaySize } from '../../../domain/model/types.ts';
 import { editView } from '../../../domain/rules/edit-view.ts';
 import type { HeadlineLayout } from '../../../render/canvas/headline-layout.ts';
@@ -168,6 +168,18 @@ export function useStageEditing(studio: Studio, stage: StageApi, size: PlaySize,
     const layout = lastLayout.current;
     if (layout) placeCaret(field, layout, at);
   }, [fieldRef]);
+
+  /**
+   * The field is a new element on the render that follows the tap, so the release
+   * that should focus it can run before it exists: the caret was placed in nothing
+   * and the keyboard never opened. Once the mode is edit and a caret is still
+   * waiting, the same focus is run again on the next frame, when the field is there.
+   */
+  useEffect(() => {
+    if (mode !== 'edit' || caretAsk.current === null) return;
+    const id = requestAnimationFrame(() => release());
+    return () => cancelAnimationFrame(id);
+  }, [mode, release]);
 
   return { mode, modeRef, block, press, release, clear };
 }
