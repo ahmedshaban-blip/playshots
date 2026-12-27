@@ -12,6 +12,7 @@ import { exportAll, exportOne } from '../services/export-service.ts';
 import { shotsFromFiles } from './shot-factory.ts';
 import { sampleShots } from './sample-shots.ts';
 import { useSuggest } from './use-suggest.ts';
+import type { TextBlockId } from '../../domain/rules/text-runs.ts';
 
 export interface LogLine {
   id: string;
@@ -24,8 +25,10 @@ export function useStudio() {
   const [theme, setTheme] = useState<StudioTheme>(() => loadTheme(DEFAULT_THEME));
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
   const [sizeKey, setSizeKey] = useState<SizeKey>('phone');
-  // which element on the canvas is selected: the headline today, more later
-  const [selected, setSelected] = useState<'headline' | null>(null);
+  // which text element on the canvas is selected. Every element is a block id -
+  // the headline, the app name, the tagline - so the frame, the dock and the field
+  // ask the same question of any of them instead of knowing about one.
+  const [selected, setSelected] = useState<TextBlockId | null>(null);
   const [log, setLog] = useState<LogLine[]>([]);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
@@ -179,6 +182,23 @@ export function useStudio() {
     });
   }, []);
 
+  /**
+   * A lockup line edited on the canvas.
+   *
+   * The name and the tagline are the project's, not the shot's, and they live in
+   * the settings fields. An edit on the canvas writes the field and the theme's
+   * copy in one go, when the field closes - not on every keystroke - so the panel
+   * and the canvas never show two different names, and one edit is one change.
+   */
+  const commitBrand = useCallback(
+    (block: 'appName' | 'tagline', text: string) => {
+      const clean = text.replace(/\s+/g, ' ').trim();
+      patchSettings(block === 'appName' ? { appName: clean } : { tagline: clean });
+      patchTheme(block === 'appName' ? { appName: clean } : { tagline: clean });
+    },
+    [patchSettings, patchTheme],
+  );
+
   const suggest = useSuggest({ shots, settings, updateShot, pushLog, notify });
 
   const generateOne = useCallback(
@@ -262,6 +282,7 @@ export function useStudio() {
     updateShot,
     patchTheme,
     patchSettings,
+    commitBrand,
     generateOne,
     generateAll,
     runExportAll,

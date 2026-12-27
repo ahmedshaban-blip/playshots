@@ -33,6 +33,10 @@ export interface HeadlineRun {
   ink: boolean;
   /** the design y the line was measured at; the box is built from these */
   y?: number;
+  /** the span's own style, when it has one */
+  weight?: number;
+  tone?: string;
+  scale?: number;
 }
 
 export interface HeadlineBox {
@@ -97,7 +101,19 @@ export function paintShowcaseHeadline(ctx: CanvasRenderingContext2D, o: Headline
   for (const run of o.runs) {
     const at = run.y ?? y;
     if (o.text !== false) {
-      ctx.fillStyle = o.color ? o.color : run.ink ? o.palette.ink : o.palette.primary;
+      // a span can carry its own weight and size: the line is laid out with them,
+      // so it has to be painted with them, or the glyphs do not fill their box
+      const runWeight = run.weight ?? weight;
+      const runSize = size * (run.scale && run.scale > 0 ? run.scale : 1);
+      ctx.font = `${runWeight} ${runSize}px "${o.font}", system-ui, sans-serif`;
+      const tone = run.tone;
+      ctx.fillStyle = o.color
+        ? o.color
+        : tone && tone !== 'ink' && tone !== 'accent'
+          ? tone
+          : tone === 'accent'
+            ? o.palette.primary
+            : o.palette.ink;
       ctx.fillText(run.text, anchor, at);
     }
     y = at + step;

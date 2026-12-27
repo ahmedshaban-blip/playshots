@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import type { PlaySize } from '../../../domain/model/types.ts';
 import { boxToStage, stageTransform } from '../../../domain/rules/stage-transform.ts';
-import { DOT_TOUCH_PX, HANDLE_RING_PX, PILL_H_PX, PILL_W_PX, handleSize, pillVisible } from '../../../domain/rules/selection-size.ts';
+import { DOT_TOUCH_PX, HANDLE_RING_PX, PILL_H_PX, PILL_W_PX, markBox, markSize, pillVisible } from '../../../domain/rules/selection-size.ts';
 import type { Studio } from '../../state/use-studio.ts';
 import type { StageApi } from './use-stage-view.ts';
-import { readCopy, readHeadlineLayout } from './text-selection.ts';
+import { readBlockBox, readCopy, readHeadlineLayout } from './text-selection.ts';
 
 /**
  * The selected headline's frame: one hairline, four small corner marks, and the
@@ -26,11 +26,16 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
   // frame on the ink gives the finger no feedback at all and reads as a dead handle.
   const [resizing, setResizing] = useState(false);
   const below = useRef(false);
-  const layout = readHeadlineLayout();
+  const block = studio.selected;
   const record = readCopy();
   const wrap = stage.wrapRef.current;
   const active = studio.active;
-  if (!layout || !record?.column || !wrap || !active) return null;
+  if (!block || !wrap || !active) return null;
+  // The frame outlines whichever block is selected: the headline hugs its ink,
+  // and so do the app name and the tagline, each from its own painted box.
+  const layout = block === 'headline' ? readHeadlineLayout() : null;
+  const ink = block === 'headline' ? layout?.tight ?? layout?.box ?? null : readBlockBox(block);
+  if (!ink) return null;
 
   const tr = stageTransform({
     cw: wrap.clientWidth,
@@ -40,17 +45,22 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     panX: stage.view.panX,
     panY: stage.view.panY,
   });
-  const b = boxToStage(layout.tight ?? layout.box, tr);
-  const col = record.column;
-  const columnBox = boxToStage(
-    { left: col.left, right: col.left + col.width, top: layout.box.top, bottom: layout.box.bottom },
-    tr,
-  );
+  const b = boxToStage(ink, tr);
+  // the column and its handle belong to the headline: it is the block that wraps
+  const col = layout ? record?.column : undefined;
+  const columnBox = col && layout
+    ? boxToStage(
+        { left: col.left, right: col.left + col.width, top: layout.box.top, bottom: layout.box.bottom },
+        tr,
+      )
+    : b;
 
-  const mark = handleSize(stage.view.zoom);
-  const shown = resizing ? columnBox : b;
+  const shown = resizing && col ? columnBox : b;
   const width = Math.max(1, shown.right - shown.left);
   const height = Math.max(1, shown.bottom - shown.top);
+  // the marks fit the box: a lockup line is one line of small type, and a
+  // full-size mark would cover the glyphs it points at
+  const mark = markSize(stage.view.zoom, width, height);
 
   const tell = (min: boolean) => {
     if (min === below.current) return;
@@ -59,6 +69,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
   };
 
   const onSideDown = (e: React.PointerEvent<HTMLSpanElement>, side: 'left' | 'right') => {
+    if (!col) return;
     e.stopPropagation();
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -68,7 +79,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
 
   const onMove = (e: React.PointerEvent<HTMLElement>) => {
     const d = drag.current;
-    if (!d) return;
+    if (!d || !col || !layout) return;
     const dxDesign = (e.clientX - d.startX) / tr.scale;
     const grow = d.edge === 'left' ? -dxDesign : dxDesign;
     const wanted = d.startShare + grow / d.baseWidth;
@@ -118,35 +129,38 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     setResizing(false);
   };
 
-  const corners: [number, number][] = [
-    [shown.left, shown.top],
-    [shown.right, shown.top],
-    [shown.left, shown.bottom],
-    [shown.right, shown.bottom],
+  // the marks sit outside the frame, so they never cover the glyphs it hugs
+  const corners: { x: number; y: number; sx: -1 | 1; sy: -1 | 1 }[] = [
+    { x: shown.left, y: shown.top, sx: -1, sy: -1 },
+    { x: shown.right, y: shown.top, sx: 1, sy: -1 },
+    { x: shown.left, y: shown.bottom, sx: -1, sy: 1 },
+    { x: shown.right, y: shown.bottom, sx: 1, sy: 1 },
   ];
-  // The handle sits on the box's edge, not on the ink: the frame hugs the glyphs,
-  // and the gap between the frame and the handle is exactly the width the copy has
-  // been given and not used. A handle pinned to the ink would show neither, and it
-  // would not move when the finger does.
+  // The side handles sit on the box's edges, not on the ink: the frame hugs the
+  // glyphs, and the gap between the frame and a handle is exactly the width the
+  // copy has been given and not used.
 
   return (
     <>
       <div className={resizing ? 'sel-frame sel-frame-resizing' : 'sel-frame'} style={{ left: shown.left, top: shown.top, width, height }} />
-      {corners.map(([x, y], i) => (
-        <span
-          key={i}
-          className="sel-dot-hit"
-          role="button"
-          aria-label="scale"
-          style={{ left: x - DOT_TOUCH_PX / 2, top: y - DOT_TOUCH_PX / 2, width: DOT_TOUCH_PX, height: DOT_TOUCH_PX }}
-          onPointerDown={(e) => onCornerDown(e, x, y)}
-          onPointerMove={onCornerMove}
-          onPointerUp={onUp}
-          onPointerCancel={onUp}
-        >
-          <span className="sel-mark" style={{ width: mark, height: mark, borderWidth: HANDLE_RING_PX }} />
-        </span>
-      ))}
+      {corners.map((c, i) => {
+        const at = markBox(c, mark);
+        return (
+          <span
+            key={i}
+            className="sel-dot-hit"
+            role="button"
+            aria-label="scale"
+            style={{ left: at.left + mark / 2 - DOT_TOUCH_PX / 2, top: at.top + mark / 2 - DOT_TOUCH_PX / 2, width: DOT_TOUCH_PX, height: DOT_TOUCH_PX }}
+            onPointerDown={(e) => onCornerDown(e, c.x, c.y)}
+            onPointerMove={onCornerMove}
+            onPointerUp={onUp}
+            onPointerCancel={onUp}
+          >
+            <span className="sel-mark" style={{ width: mark, height: mark, borderWidth: HANDLE_RING_PX }} />
+          </span>
+        );
+      })}
       {col && pillVisible(stage.view.zoom)
         ? (['left', 'right'] as const).map((side) => (
             <span

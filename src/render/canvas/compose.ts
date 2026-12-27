@@ -1,4 +1,5 @@
 import type { PlaySize, Shot, StudioTheme } from '../../domain/model/types.ts';
+import type { TextBlockId } from '../../domain/rules/text-runs.ts';
 import { headlineInk, type Palette } from '../palette.ts';
 import { geometry } from '../../domain/rules/layout.ts';
 import { isArabic } from '../../domain/rules/caption.ts';
@@ -32,12 +33,12 @@ export interface ComposeArgs {
    */
   interactive?: boolean;
   /**
-   * Set while the copy is open for editing: the canvas stops drawing the
-   * headline glyphs, because the editable element is then the one and only
-   * visible text layer. The layout is still measured, so the field and the frame
-   * still know where the copy is.
+   * The block whose field is open for editing: the canvas stops drawing that
+   * block's glyphs, because the editable element is then the one and only visible
+   * text layer. Every box is still measured, so the field and the frame still know
+   * where the text is.
    */
-  editing?: boolean;
+  editing?: TextBlockId | null;
 }
 
 export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
@@ -67,7 +68,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   // put it together differently: portrait shares one row between the lockup and the
   // copy, landscape stacks them in a column beside the phone.
   const gutter = Math.round(geo.w * 0.028);
-  const brandBox = paintBrand(ctx, {
+  const brand = paintBrand(ctx, {
     padX: geo.padX,
     canvasW: geo.w,
     left: geo.brand.left,
@@ -83,6 +84,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     latinFont: theme.latinFont ?? 'Plus Jakarta Sans',
     arabicFont: theme.arabicFont ?? 'Cairo',
     rtl: geo.brand.rtl,
+    hidden: a.editing === 'appName' || a.editing === 'tagline' ? a.editing : null,
   });
 
   // Portrait: the copy clears the measured lockup and stops above the phone, so the
@@ -97,18 +99,18 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   const frameGap = Math.round(geo.w * 0.089);
   // the podium under the frame needs its own room, or the frame sits on it
   const bottomMargin = Math.max(Math.round(geo.h * 0.06), Math.round(geo.w * 0.18));
-  const roomForFrame = geo.landscape ? geo.phone.h : Math.max(1, geo.h - brandBox.bottom - frameGap - bottomMargin);
+  const roomForFrame = geo.landscape ? geo.phone.h : Math.max(1, geo.h - brand.box.bottom - frameGap - bottomMargin);
   // the frame keeps the size it always had; it only shrinks when the room left
   // between the name and the bottom margin cannot hold it
   const naturalH = geo.landscape ? geo.phone.h : Math.round(geo.phone.w * deviceAspect);
   const frameH = geo.landscape ? geo.phone.h : Math.min(naturalH, roomForFrame);
   const frameW = geo.landscape ? geo.phone.w : Math.round(frameH / deviceAspect);
-  const frameTop = geo.landscape ? Math.round(geo.h * 0.5 - frameH / 2) : Math.round(brandBox.bottom + frameGap);
+  const frameTop = geo.landscape ? Math.round(geo.h * 0.5 - frameH / 2) : Math.round(brand.box.bottom + frameGap);
   const frameCx = geo.phone.cx;
   const frameCy = geo.landscape ? geo.phone.cy : Math.round(frameTop + frameH / 2);
   const column = geo.copy ?? {
-    left: brandBox.right + gutter,
-    width: Math.max(1, geo.w - geo.padX - (brandBox.right + gutter)),
+    left: brand.box.right + gutter,
+    width: Math.max(1, geo.w - geo.padX - (brand.box.right + gutter)),
     top: Math.round(geo.h * 0.052),
     bottom: Math.round(frameTop - geo.w * 0.012),
   };
@@ -140,6 +142,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     ctx,
     caption: shot.caption,
     accent: shot.accent,
+    runs: shot.runs,
     badge,
     left: columnLeft,
     width: columnWidth,
@@ -177,7 +180,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     size: headSize,
     runs: drawn.runs,
     lineHeight: layout.lineHeight,
-    text: !a.editing,
+    text: a.editing !== 'headline',
     lines: drawn.runs.length,
     badge,
     palette,
@@ -189,8 +192,18 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   const headlineBox = drawn.box;
   const dbg = (globalThis as never as { __copy?: unknown[] }).__copy ?? [];
   dbg.push({
-    brand: brandBox,
+    brand: brand.box,
     headline: headlineBox,
+    // every text element, keyed by the block it belongs to: the name and the
+    // tagline are their own boxes, not one lockup box, because each of them is
+    // its own thing to select, frame and edit
+    blocks: {
+      headline: headlineBox,
+      appName: brand.name.box,
+      ...(brand.tagline ? { tagline: brand.tagline.box } : {}),
+    },
+    lines: { appName: brand.name, ...(brand.tagline ? { tagline: brand.tagline } : {}) },
+    tile: brand.tile,
     layout: drawn,
     size: headSize,
     base: baseSize,
@@ -200,7 +213,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     cannotFit: layout.cannotFit,
     widenTo: layout.widenTo,
     column: { left: columnLeft, width: columnWidth, share, baseWidth: column.width, maxShare, safeRight: geo.w - geo.padX },
-    frame: { top: frameTop, height: frameH, width: frameW, gap: frameGap, brandBottom: Math.round(brandBox.bottom) },
+    frame: { top: frameTop, height: frameH, width: frameW, gap: frameGap, brandBottom: Math.round(brand.box.bottom) },
     runs: drawn.runs.map((r) => r.text),
     ceiling,
     budget,

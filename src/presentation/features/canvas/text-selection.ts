@@ -1,9 +1,15 @@
-import type { Box } from '../../../domain/rules/stage-transform.ts';
+import { inside, type Box } from '../../../domain/rules/stage-transform.ts';
 import type { HeadlineLayout } from '../../../render/canvas/headline-layout.ts';
+import type { TextBlockId } from '../../../domain/rules/text-runs.ts';
+import type { BrandLine } from '../../../render/canvas/draw-brand.ts';
 
 export interface CopyRecord {
   brand?: Box;
   headline?: Box;
+  /** every text element's painted box, keyed by the block it belongs to */
+  blocks?: Partial<Record<TextBlockId, Box>>;
+  /** the app name and the tagline as they were drawn: face, size and anchor */
+  lines?: Partial<Record<TextBlockId, BrandLine>>;
   layout?: HeadlineLayout;
   size?: number;
   base?: number;
@@ -16,10 +22,41 @@ export interface CopyRecord {
   runs?: string[];
 }
 
+/**
+ * The block a tap lands on: the smallest painted box under the point. The
+ * headline answers on its column and the name and tagline on their ink, so the
+ * smaller box is always the more specific answer.
+ */
+export function blockUnder(
+  point: { x: number; y: number },
+  candidates: { block: TextBlockId; box: Box }[],
+): TextBlockId | null {
+  const under = candidates.filter((c) => inside(c.box, point.x, point.y));
+  if (!under.length) return null;
+  under.sort(
+    (a, b) =>
+      (a.box.right - a.box.left) * (a.box.bottom - a.box.top) -
+      (b.box.right - b.box.left) * (b.box.bottom - b.box.top),
+  );
+  return under[0].block;
+}
+
 export function readCopy(): CopyRecord | null {
   const log = (globalThis as unknown as { __copy?: CopyRecord[] }).__copy;
   if (!Array.isArray(log) || !log.length) return null;
   return log[log.length - 1] ?? null;
+}
+
+/**
+ * The box a block was painted in. The record is keyed by block id so a new text
+ * element needs nothing but its own line in the composer: the frame, the hit test
+ * and the field all read the box the pixels came from.
+ */
+export function readBlockBox(id: TextBlockId): Box | null {
+  const record = readCopy();
+  const box = record?.blocks?.[id] ?? (id === 'headline' ? record?.headline : undefined);
+  if (!box || !Number.isFinite(box.left) || box.right <= box.left || box.bottom <= box.top) return null;
+  return box;
 }
 
 /**
@@ -28,9 +65,7 @@ export function readCopy(): CopyRecord | null {
  * sees, instead of on a second guess at where the text should be.
  */
 export function readHeadlineBox(): Box | null {
-  const box = readCopy()?.headline;
-  if (!box || !Number.isFinite(box.left) || box.right <= box.left || box.bottom <= box.top) return null;
-  return box;
+  return readBlockBox('headline');
 }
 
 /**

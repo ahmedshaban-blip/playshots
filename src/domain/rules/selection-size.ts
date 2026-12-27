@@ -17,6 +17,9 @@ export const HANDLE_PX = 8;
 /** The same mark when the design is small on screen: still a dot, never a blob. */
 export const HANDLE_TIGHT_PX = 6;
 
+/** The gap a corner mark keeps from the frame, in CSS px. */
+export const MARK_GAP_PX = 2;
+
 /** The ring that keeps a white mark visible on a white headline. */
 export const HANDLE_RING_PX = 1;
 
@@ -51,7 +54,47 @@ export function handleSize(zoom: number): number {
   return zoom < TIGHT_ZOOM ? HANDLE_TIGHT_PX : HANDLE_PX;
 }
 
-/** The width handle is shown at every zoom: it is the only way to resize a block. */
+/**
+ * A corner mark that fits the box it marks.
+ *
+ * The headline is tall enough for the full mark at every zoom, but a lockup line
+ * is one line of small type: a mark larger than the box sits on the glyphs it is
+ * supposed to point at, and four of them read as a bar across the word. The mark
+ * shrinks with the box and never goes below a dot.
+ */
+export function markSize(zoom: number, boxW: number, boxH: number): number {
+  const full = handleSize(zoom);
+  const room = Math.min(boxW, boxH);
+  return Math.max(3, Math.min(full, room * 0.6));
+}
+
+/**
+ * Where a corner mark sits: outside the frame, a small gap off the corner.
+ *
+ * The frame itself hugs the ink, and a mark centred on a corner lands on the
+ * glyphs of a one-line block - four of them read as a bar across the word. Moving
+ * the mark out keeps the frame honest and the text readable, at every block size.
+ */
+export function markBox(
+  corner: { x: number; y: number; sx: -1 | 1; sy: -1 | 1 },
+  mark: number,
+  gap = MARK_GAP_PX,
+): { left: number; top: number } {
+  return {
+    left: corner.sx < 0 ? corner.x - mark - gap : corner.x + gap,
+    top: corner.sy < 0 ? corner.y - mark - gap : corner.y + gap,
+  };
+}
+
+/**
+ * Where a side handle sits: outside the edge it grows, keeping the same gap the
+ * corner marks keep, so no part of the chrome touches the ink.
+ */
+export function pillLeft(edge: 'left' | 'right', edgeX: number, width: number, gap = MARK_GAP_PX): number {
+  return edge === 'left' ? edgeX - width - gap : edgeX + gap;
+}
+
+/** The side handles are shown at every zoom: they are the only way to resize a block. */
 export function pillVisible(_zoom: number): boolean {
   return true;
 }

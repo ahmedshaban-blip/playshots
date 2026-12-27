@@ -1,6 +1,8 @@
 import { largestFitting } from '../../domain/rules/fit-size.ts';
 import { STORE_MIN_PT, STORE_TILE_PT } from '../../domain/rules/store-preview.ts';
 import { measureInkHeight } from '../text-metrics.ts';
+import type { TextRun } from '../../domain/model/types.ts';
+import { runsFromCopy } from '../../domain/rules/text-runs.ts';
 
 /**
  * One measurement of the headline, used by everything that has to agree with it:
@@ -24,6 +26,10 @@ export interface LayoutRun {
   y: number;
   /** cumulative widths: cells[k] is the width of the run's first k characters */
   cells: number[];
+  /** the run's own style, when it came from a styled span */
+  weight?: number;
+  tone?: string;
+  scale?: number;
 }
 
 export interface HeadlineLayout {
@@ -55,6 +61,8 @@ export interface LayoutInput {
   ctx: CanvasRenderingContext2D;
   caption: string;
   accent: string;
+  /** the headline as styled spans; unset means caption + accent */
+  runs?: TextRun[];
   badge: string;
   /** the column the copy may use, in design px */
   left: number;
@@ -88,25 +96,60 @@ interface Word {
   text: string;
   from: number;
   to: number;
+  /** the span this word belongs to */
+  ink: boolean;
+  weight: number;
+  tone?: string;
+  scale: number;
 }
 
-function wordsOf(caption: string): Word[] {
-  return [...caption.matchAll(/\S+/g)].map((m) => ({ text: m[0], from: m.index ?? 0, to: (m.index ?? 0) + m[0].length }));
-}
-
-/** Wraps one group of words into lines, keeping every line's caption range. */
-function wrapGroup(ctx: CanvasRenderingContext2D, words: Word[], maxWidth: number, ink: boolean): BareRun[] {
+/**
+ * Wraps one group of words into lines, keeping every line's caption range.
+ *
+ * A word is measured in its own face, weight and size, because a styled span can
+ * be bigger than its neighbours: measuring the line in one font and then drawing
+ * the words in another is how a styled word ends up outside its own box.
+ */
+function wrapGroup(ctx: CanvasRenderingContext2D, words: Word[], maxWidth: number, size: number, font: string): BareRun[] {
   const out: BareRun[] = [];
   let line: Word[] = [];
+  const setFont = (w: Word) => {
+    ctx.font = `${w.weight} ${size * w.scale}px "${font}", system-ui, sans-serif`;
+  };
+  const widthOf = (ws: Word[]): number => {
+    let total = 0;
+    ws.forEach((w, i) => {
+      setFont(w);
+      total += ctx.measureText(w.text).width;
+      if (i) {
+        // the space between two words belongs to the face of the word before it
+        ctx.font = `${ws[i - 1].weight} ${size * ws[i - 1].scale}px "${font}", system-ui, sans-serif`;
+        total += ctx.measureText(' ').width;
+      }
+    });
+    return total;
+  };
   const flush = () => {
     if (!line.length) return;
     const text = line.map((w) => w.text).join(' ');
-    out.push({ text, ink, from: line[0].from, to: line[line.length - 1].to, width: ctx.measureText(text).width });
+    const first = line[0];
+    const mixed = line.some((w) => w.weight !== first.weight || w.scale !== first.scale || w.tone !== first.tone);
+    out.push({
+      text,
+      ink: first.ink,
+      from: first.from,
+      to: line[line.length - 1].to,
+      width: widthOf(line),
+      // a line that mixes styles keeps the line's own style and its spans are
+      // drawn word by word from the cells the layout already keeps
+      weight: mixed ? undefined : first.weight,
+      tone: mixed ? undefined : first.tone,
+      scale: mixed ? undefined : first.scale,
+    });
     line = [];
   };
   for (const word of words) {
-    const probe = line.length ? `${line.map((w) => w.text).join(' ')} ${word.text}` : word.text;
-    if (ctx.measureText(probe).width > maxWidth && line.length) {
+    if (line.length && widthOf([...line, word]) > maxWidth) {
       flush();
       line = [word];
     } else {
@@ -126,16 +169,41 @@ export function layoutHeadline(o: LayoutInput): HeadlineLayout {
   const badgeH = (size: number) => (o.badge.trim() ? size * 0.76 : 0);
   const budgetFor = (size: number) => Math.max(1, Math.floor((o.ceiling - o.top - badgeH(size)) / lineHeight(size)));
 
-  const [, line2] = splitHeadline(caption, o.accent);
-  const splitAt = line2 ? Math.max(0, caption.indexOf(line2)) : caption.length;
-  const words = wordsOf(caption);
+  // The headline's words, each carrying the style of the span it belongs to. A
+  // shot with no spans is the old caption + accent, which is the same list.
+  const spans: TextRun[] = o.runs?.length ? o.runs : runsFromCopy(caption, o.accent);
+  const words: Word[] = [];
+  {
+    let cursor = 0;
+    for (const span of spans) {
+      for (const m of span.text.matchAll(/\S+/g)) {
+        words.push({
+          text: m[0],
+          from: cursor + (m.index ?? 0),
+          to: cursor + (m.index ?? 0) + m[0].length,
+          ink: span.tone !== 'accent',
+          weight: span.weight ?? weight,
+          tone: span.tone,
+          scale: span.scale && span.scale > 0 ? span.scale : 1,
+        });
+      }
+      cursor += span.text.length;
+    }
+  }
+  const splitAt = (() => {
+    const first = words.findIndex((w) => !w.ink);
+    if (first > 0) return words[first].from;
+    if (first === 0) return 0;
+    const [, line2] = splitHeadline(caption, o.accent);
+    return line2 ? Math.max(0, caption.indexOf(line2)) : caption.length;
+  })();
   const group1 = words.filter((w) => w.from < splitAt);
   const group2 = words.filter((w) => w.from >= splitAt);
 
   const runsAt = (size: number, width: number): BareRun[] => {
     ctx.save();
     ctx.font = `${weight} ${size}px "${font}", system-ui, sans-serif`;
-    const out = [...wrapGroup(ctx, group1, width, true), ...wrapGroup(ctx, group2, width, false)];
+    const out = [...wrapGroup(ctx, group1, width, size, font), ...wrapGroup(ctx, group2, width, size, font)];
     ctx.restore();
     return out;
   };
