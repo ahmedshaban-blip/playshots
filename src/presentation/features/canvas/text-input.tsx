@@ -26,6 +26,13 @@ import { readHeadlineLayout } from './text-selection.ts';
  * It is uncontrolled on purpose: the runs are captured once, on mount, and React
  * never rewrites the text under the caret.
  */
+/** One scratch context for measuring the selected word's ink. */
+let inkCanvas: HTMLCanvasElement | null = null;
+function inkCtx(): CanvasRenderingContext2D | null {
+  if (!inkCanvas) inkCanvas = document.createElement('canvas');
+  return inkCanvas.getContext('2d');
+}
+
 export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; stage: StageApi; size: PlaySize; fieldRef: React.RefObject<HTMLDivElement | null> }) {
   const active = studio.active;
   const layout = readHeadlineLayout();
@@ -94,6 +101,25 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
     }
     const origin = el.getBoundingClientRect();
     const lines = [...el.children].map((d) => d.getBoundingClientRect());
+    // The band is the word's ink, not its line box: a hamza rises above the line
+    // and an Arabic tail drops below it. The glyph extents come from the same
+    // face at the same size the field is drawn in, and the baseline from the
+    // line box's own half-leading, so the band reaches the ink at any zoom.
+    const cs = getComputedStyle(el);
+    const ctx = inkCtx();
+    let inkAsc = 0;
+    let inkDesc = 0;
+    let fontAsc = 0;
+    let fontDesc = 0;
+    if (ctx) {
+      ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const word = ctx.measureText(sel.getRangeAt(0).toString().replace(/\s+/g, ' ').trim());
+      inkAsc = word.actualBoundingBoxAscent || 0;
+      inkDesc = word.actualBoundingBoxDescent || 0;
+      const fm = ctx.measureText('\u0646');
+      fontAsc = fm.fontBoundingBoxAscent || 0;
+      fontDesc = fm.fontBoundingBoxDescent || 0;
+    }
     const out: { left: number; top: number; width: number; height: number }[] = [];
     const range = sel.getRangeAt(0);
     if (range.collapsed) {
@@ -125,8 +151,13 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
           line = l;
         }
       }
-      const top = Math.max(r.top, line?.top ?? r.top);
-      const bottom = Math.min(r.bottom, line?.bottom ?? r.bottom);
+      const lineTop = line?.top ?? r.top;
+      const lineH = line?.height ?? r.height;
+      // where the browser puts the baseline inside this line box
+      const baseline = lineTop + (lineH - (fontAsc + fontDesc)) / 2 + fontAsc;
+      const lead = Math.max(0, (fontAsc + fontDesc - lineH) / 2);
+      const top = Math.min(lineTop + lineH, Math.max(lineTop - lead, baseline - inkAsc));
+      const bottom = Math.max(lineTop, Math.min(lineTop + lineH + lead, baseline + inkDesc));
       out.push({ left: r.left - origin.left, top: top - origin.top, width: r.width, height: Math.max(1, bottom - top) });
     }
     setBands(out);
