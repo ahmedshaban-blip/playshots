@@ -33,9 +33,14 @@ export const PILL_TOUCH_W_PX = 24;
 export const PILL_TOUCH_H_PX = 44;
 
 /**
- * Below this zoom the design is small enough that full-size marks would cover
- * the copy they select, and the width pill would sit on top of the glyphs it is
- * meant to help read. The frame stays exactly one hairline.
+ * Below this zoom the design is small enough that full-size marks would cover the
+ * copy they select. The frame stays exactly one hairline and the marks shrink.
+ *
+ * The width handle is NOT hidden here. It used to be, and at a zoomed-out stage the
+ * only thing left that looked draggable was the corner marks, which are decoration:
+ * dragging them did nothing, which is what "the handle does nothing" turned out to
+ * be. The handle sits outside the frame now, so it has no glyphs to cover and no
+ * reason to hide at any zoom.
  */
 export const TIGHT_ZOOM = 0.6;
 
@@ -43,7 +48,7 @@ export function handleSize(zoom: number): number {
   return zoom < TIGHT_ZOOM ? HANDLE_TIGHT_PX : HANDLE_PX;
 }
 
-/** The pill hides when the design is too small for it to point at an edge. */
-export function pillVisible(zoom: number): boolean {
-  return zoom >= TIGHT_ZOOM;
+/** The width handle is shown at every zoom: it is the only way to resize a block. */
+export function pillVisible(_zoom: number): boolean {
+  return true;
 }

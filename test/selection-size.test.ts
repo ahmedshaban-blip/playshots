@@ -14,10 +14,13 @@ test('the handles keep their size on screen instead of following the zoom', () =
   assert.equal(handleSize(0.35), HANDLE_TIGHT_PX);
 });
 
-test('the width pill disappears before it can cover the copy it edits', () => {
+test('the width handle is there at every zoom', () => {
+  // it used to vanish below 60%, and the corner marks left behind are decoration:
+  // dragging them did nothing, which read as a dead resize handle
   assert.equal(pillVisible(1), true);
   assert.equal(pillVisible(TIGHT_ZOOM), true);
-  assert.equal(pillVisible(0.35), false);
+  assert.equal(pillVisible(0.35), true);
+  assert.equal(pillVisible(0.143), true);
 });
 
 test('the pill stays thin next to the marks', () => {
