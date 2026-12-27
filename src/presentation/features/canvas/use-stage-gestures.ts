@@ -17,12 +17,14 @@ interface Args {
   reset: () => void;
 }
 
-type Mode = 'none' | 'phone' | 'pan' | 'pinch';
+type Mode = 'none' | 'phone' | 'pan' | 'pinch' | 'copy';
 
 export function useStageGestures(a: Args) {
   const mode = useRef<Mode>('none');
   const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const start = useRef({ x: 0, y: 0, offsetX: 0, offsetY: 0, panX: 0, panY: 0 });
+  const start = useRef({ x: 0, y: 0, offsetX: 0, offsetY: 0, panX: 0, panY: 0, textX: 0, textY: 0 });
+  // the copy block's painted box, for keeping a moved block inside the canvas
+  const copyBox = useRef<{ left: number; top: number; right: number; bottom: number } | null>(null);
   const pinch = useRef({ dist: 1, view: { zoom: 1, panX: 0, panY: 0 }, midX: 0, midY: 0 });
   const [dragging, setDragging] = useState(false);
 
@@ -37,6 +39,34 @@ export function useStageGestures(a: Args) {
       return { x: (clientX - rect.left - x0) / scale, y: (clientY - rect.top - y0) / scale };
     },
     [a.wrapRef, a.scale, a.size, a.view],
+  );
+
+  /**
+   * A drag that started on the copy block moves the block.
+   *
+   * In block mode the text is an object: dragging it moves it, and it never
+   * selects characters - that is what a second tap is for. The move is 1:1 with
+   * the finger through the stage scale, and the block is kept inside the canvas.
+   */
+  const beginCopy = useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>, box: { left: number; top: number; right: number; bottom: number }) => {
+      pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      e.currentTarget.setPointerCapture(e.pointerId);
+      copyBox.current = box;
+      mode.current = 'copy';
+      start.current = {
+        x: e.clientX,
+        y: e.clientY,
+        offsetX: a.shot.offsetX,
+        offsetY: a.shot.offsetY,
+        panX: a.view.panX,
+        panY: a.view.panY,
+        textX: a.shot.textX ?? 0,
+        textY: a.shot.textY ?? 0,
+      };
+      setDragging(true);
+    },
+    [a.shot, a.view],
   );
 
   const beginPinch = useCallback(() => {
@@ -71,6 +101,8 @@ export function useStageGestures(a: Args) {
         offsetY: a.shot.offsetY,
         panX: a.view.panX,
         panY: a.view.panY,
+        textX: a.shot.textX ?? 0,
+        textY: a.shot.textY ?? 0,
       };
       setDragging(true);
     },
@@ -99,6 +131,20 @@ export function useStageGestures(a: Args) {
 
       const dx = e.clientX - start.current.x;
       const dy = e.clientY - start.current.y;
+      if (mode.current === 'copy') {
+        const scale = a.scale || 1;
+        const pad = Math.round(a.size.w * 0.028);
+        const box = copyBox.current;
+        let nx = start.current.textX + dx / scale;
+        let ny = start.current.textY + dy / scale;
+        if (box) {
+          nx = Math.min(a.size.w - pad - box.right, Math.max(pad - box.left, nx));
+          ny = Math.min(a.size.h - pad - box.bottom, Math.max(pad - box.top, ny));
+        }
+        a.onShot({ textX: Math.round(nx), textY: Math.round(ny) });
+        a.invalidate(0.5, true);
+        return;
+      }
       if (mode.current === 'phone') {
         const scale = (a.scale || 1) * a.size.w;
         const vscale = (a.scale || 1) * a.size.h;
@@ -145,5 +191,5 @@ export function useStageGestures(a: Args) {
     [a],
   );
 
-  return { onPointerDown, onPointerMove, onPointerUp, onWheel, dragging };
+  return { onPointerDown, onPointerMove, onPointerUp, onWheel, beginCopy, dragging };
 }

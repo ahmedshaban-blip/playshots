@@ -45,6 +45,9 @@ export interface Shot {
   cropTopPx?: number;
   /** share of the copy column the headline may use, 0.35-1; unset means all of it */
   columnWidth?: number;
+  /** where the copy block sits, as an offset from the column the layout gives it */
+  textX?: number;
+  textY?: number;
   /** the headline as styled spans; unset means it is still caption + accent */
   runs?: TextRun[];
   offsetX: number;

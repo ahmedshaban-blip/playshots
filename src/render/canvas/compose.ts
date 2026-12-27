@@ -112,9 +112,13 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     top: Math.round(geo.h * 0.052),
     bottom: Math.round(frameTop - geo.w * 0.012),
   };
-  const ceiling = column.bottom;
+  // The block is the user's to place: the layout gives it a column, and these
+  // offsets move that column without touching its width or the type size.
+  const shiftX = Math.round(shot.textX ?? 0);
+  const shiftY = Math.round(shot.textY ?? 0);
+  const ceiling = column.bottom + shiftY;
   const badge = theme.showBadge ? shot.badge : '';
-  const headTop = column.top;
+  const headTop = column.top + shiftY;
   // The shot owns its column width: the frame's handles write it, the composer and
   // the selection frame both read it, so the box and the pixels cannot disagree.
   // The copy's column may grow past its default share, all the way to the canvas's
@@ -123,11 +127,11 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   // The box may grow as far as the canvas's safe area on the side it grows
   // towards. It is the user's box: whether it runs over the lockup is their call,
   // the same way it is in the editor this follows.
-  const maxWidth = rtl ? column.left + column.width - geo.padX : geo.w - geo.padX - column.left;
+  const maxWidth = rtl ? column.left + shiftX + column.width - geo.padX : geo.w - geo.padX - (column.left + shiftX);
   const maxShare = Math.max(1, maxWidth / Math.max(1, column.width));
   const share = Math.min(maxShare, Math.max(0.3, shot.columnWidth ?? 1));
   const columnWidth = Math.max(80, Math.round(column.width * share));
-  const columnLeft = rtl ? column.left + column.width - columnWidth : column.left;
+  const columnLeft = (rtl ? column.left + column.width - columnWidth : column.left) + shiftX;
   // The column is a box, not a scale: the side handle changes how wide the copy
   // may run and the type keeps the size it was set to, so widening re-flows the
   // words instead of blowing them up. Scaling the type is the corners' job.

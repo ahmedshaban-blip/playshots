@@ -52,7 +52,9 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     const point = pointToDesign(event.clientX - rect.left, event.clientY - rect.top, tr);
     const layout = readHeadlineLayout();
     if (!layout || !inside(layout.box, point.x, point.y)) return null;
-    return { point, layout };
+    // the painted column: what the block occupies, and what a move keeps inside
+    const box = layout.box;
+    return { point, layout, box };
   };
 
   const leave = () => {
@@ -73,6 +75,9 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
       return;
     }
     editing.press(event, at.point, at.layout);
+    // In block mode the copy is an object: a drag from here moves it, and a tap
+    // that opened the field must not also start a move.
+    if (editing.modeRef.current !== 'edit') gestures.beginCopy(event, at.box);
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {

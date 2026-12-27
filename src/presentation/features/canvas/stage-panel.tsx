@@ -63,6 +63,8 @@ export function StagePanel({
     active?.tilt,
     active?.phoneScale,
     active?.columnWidth,
+    active?.textX,
+    active?.textY,
     theme,
     studio.sizeKey,
       palette,
