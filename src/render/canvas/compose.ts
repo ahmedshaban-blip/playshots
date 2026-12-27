@@ -130,6 +130,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     ctx,
     caption: shot.caption,
     accent: shot.accent,
+    runs: shot.runs,
     badge,
     left: columnLeft,
     width: columnWidth,
