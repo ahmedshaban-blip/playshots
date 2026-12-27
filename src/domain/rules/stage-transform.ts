@@ -26,7 +26,10 @@ export interface StageInput {
  * arithmetic lives here once instead of being repeated per overlay.
  */
 export function stageTransform(input: StageInput): StageTransform {
-  const pad = input.pad ?? 28;
+  // The design gets the stage almost to its edges: 28px of margin on each side
+  // was eating 56 of the stage's height, and for a portrait design the height is
+  // what decides how big the poster is drawn.
+  const pad = input.pad ?? 12;
   const fit = Math.min((input.cw - pad * 2) / input.size.w, (input.ch - pad * 2) / input.size.h);
   const scale = fit * input.zoom;
   return {

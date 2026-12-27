@@ -247,8 +247,10 @@
 .sel-pill {
   position: relative;
   display: block;
+  box-sizing: border-box;
   border-radius: 2px;
-  background: #8b3dff;
+  background: #ffffff;
+  border: 1px solid #8b3dff;
 }
 
 /* The editing dock: one compact row at the top edge of the stage, where Canva

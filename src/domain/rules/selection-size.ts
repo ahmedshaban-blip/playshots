@@ -49,9 +49,15 @@ export const DOT_TOUCH_PX = 32;
 /** The invisible area a finger has to hit - a mark can be small, a target cannot. */
 export const HANDLE_TOUCH_PX = 24;
 
-/** The column-width handle: a thin pill on the edge the column grows towards. */
+/**
+ * The column-width handle: a thin pill on the edge the column grows towards.
+ *
+ * Measured off Canva at 1x: about 3px wide and 16px tall, white with a 1px purple
+ * edge, so it reads as a light outline on the frame line. Ours was a solid purple
+ * 4x19 bar, which at his stage scale reads as a heavy slab.
+ */
 export const PILL_W_PX = 4;
-export const PILL_H_PX = 19;
+export const PILL_H_PX = 16;
 /** The selection's own handles: a filled dot at each end of the selected word. */
 export const SEL_DOT_PX = 16;
 
