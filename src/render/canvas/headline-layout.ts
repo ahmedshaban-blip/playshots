@@ -200,7 +200,12 @@ export function layoutHeadline(o: LayoutInput): HeadlineLayout {
   if (!needsWider) {
     let lo = 80;
     let hi = o.width;
-    if (!fits(floor, lo)) {
+    // The narrowest column the copy still reads in at the store floor. The search
+    // runs whenever the current column can hold the floor at all - testing only
+    // the extreme 80px column reported the current width as the minimum for any
+    // copy that needs more than one line, and the width handle then refused to
+    // narrow the block at all.
+    if (!fits(floor, o.width)) {
       minWidth = o.width;
     } else {
       while (hi - lo > 1) {

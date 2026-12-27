@@ -70,7 +70,9 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     const dxDesign = (e.clientX - d.startX) / tr.scale;
     const grow = d.edge === 'left' ? -dxDesign : dxDesign;
     const wanted = d.startShare + grow / d.baseWidth;
-    const minShare = Math.min(1, Math.max(0.2, layout.minWidth / d.baseWidth));
+    // The composer keeps the copy at or above the store floor on its own, so the
+    // handle may narrow the column; refusing to move is what made it feel dead.
+    const minShare = Math.min(1, Math.max(0.35, layout.minWidth / d.baseWidth));
     const maxShare = col.maxShare ?? 1;
     // the handle stops at the width below which the copy stops reading, and says
     // so while the finger is still on it - not after the drag has ended
@@ -90,7 +92,10 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     [shown.left, shown.bottom],
     [shown.right, shown.bottom],
   ];
-  const pillLeft = edge === 'left' ? b.left - PILL_W_PX / 2 : b.right - PILL_W_PX / 2;
+  // The handle sits on the box being resized, not on the ink: while the finger is
+  // dragging, the box it drags is the column, and a handle pinned to the ink would
+  // stay still under the finger and read as a dead control.
+  const pillLeft = edge === 'left' ? shown.left - PILL_W_PX / 2 : shown.right - PILL_W_PX / 2;
 
   return (
     <>
@@ -107,7 +112,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
           className="sel-pill-hit"
           role="separator"
           aria-label="column width"
-          style={{ left: pillLeft - PILL_TOUCH_W_PX / 2, top: b.top + height / 2 - PILL_TOUCH_H_PX / 2, width: PILL_TOUCH_W_PX, height: PILL_TOUCH_H_PX }}
+          style={{ left: pillLeft - PILL_TOUCH_W_PX / 2, top: shown.top + height / 2 - PILL_TOUCH_H_PX / 2, width: PILL_TOUCH_W_PX, height: PILL_TOUCH_H_PX }}
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={onUp}

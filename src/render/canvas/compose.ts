@@ -113,7 +113,6 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     bottom: Math.round(frameTop - geo.w * 0.012),
   };
   const ceiling = column.bottom;
-  const baseSize = Math.round(geo.w * (geo.landscape ? 0.062 : 0.073) * theme.headlineScale);
   const badge = theme.showBadge ? shot.badge : '';
   const headTop = column.top;
   // The shot owns its column width: the frame's handles write it, the composer and
@@ -126,6 +125,11 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   const share = Math.min(maxShare, Math.max(0.3, shot.columnWidth ?? 1));
   const columnWidth = Math.max(80, Math.round(column.width * share));
   const columnLeft = rtl ? column.left + column.width - columnWidth : column.left;
+  // The column is the block's own width, so it sets the size the copy is asked
+  // for, not only where it wraps. Without this the handle did nothing visible
+  // whenever the copy already fit at the default size: a wider column left the
+  // glyphs exactly where they were, which reads as a dead control.
+  const baseSize = Math.round(geo.w * (geo.landscape ? 0.062 : 0.073) * theme.headlineScale * share);
   const layout = layoutHeadline({
     ctx,
     caption: shot.caption,
