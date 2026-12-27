@@ -25,3 +25,14 @@ test('the pill stays thin next to the marks', () => {
   assert.ok(PILL_H_PX <= 24);
   assert.ok(HANDLE_TIGHT_PX < HANDLE_PX);
 });
+
+test('a corner mark shrinks to fit the box it marks', async () => {
+  const { markSize, handleSize } = await import('../src/domain/rules/selection-size.ts');
+  // the headline: plenty of room, the full mark
+  assert.equal(markSize(1, 300, 120), handleSize(1));
+  // one line of lockup type: the mark fits inside the line, never a blob
+  const mark = markSize(1, 60, 9);
+  assert.ok(mark < 9, `mark ${mark} must be smaller than the box`);
+  assert.ok(mark >= 3);
+  assert.equal(markSize(0.3, 20, 3), 3);
+});

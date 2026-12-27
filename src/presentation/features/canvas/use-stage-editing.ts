@@ -78,6 +78,14 @@ export function useStageEditing(studio: Studio, stage: StageApi, size: PlaySize,
       const near = prev !== null && Math.abs(prev.x - e.clientX) < DOUBLE_TAP_SLOP_PX && Math.abs(prev.y - e.clientY) < DOUBLE_TAP_SLOP_PX;
       lastTap.current = { at: now, x: e.clientX, y: e.clientY };
       studio.setSelected(block);
+      // Only the headline has an editable field so far: a tap on the name or the
+      // tagline selects it, and the field follows in the next step.
+      if (block !== 'headline') {
+        lastTap.current = null;
+        modeRef.current = 'transform';
+        setMode('transform');
+        return;
+      }
       if (!quick || !near) {
         modeRef.current = 'transform';
         setMode('transform');

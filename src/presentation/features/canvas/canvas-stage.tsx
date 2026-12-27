@@ -10,8 +10,9 @@ import { SelectionFrame } from './selection-frame.tsx';
 import { TextDock } from './text-dock.tsx';
 import { StageNotice } from './stage-notice.tsx';
 import { useStageEditing } from './use-stage-editing.ts';
-import { readHeadlineLayout } from './text-selection.ts';
-import { inside, pointToDesign, stageTransform } from '../../../domain/rules/stage-transform.ts';
+import { blockUnder, readBlockBox, readHeadlineLayout } from './text-selection.ts';
+import type { TextBlockId } from '../../../domain/rules/text-runs.ts';
+import { pointToDesign, stageTransform, type Box } from '../../../domain/rules/stage-transform.ts';
 
 export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; stage: StageApi; editingRef: React.RefObject<boolean> }) {
   const { t } = useI18n();
@@ -36,7 +37,12 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     reset: stage.reset,
   });
 
-  /** The press, in design pixels, and the layout that says where the copy is. */
+  /**
+   * The press, in design pixels, the block it landed on, and the layout that says
+   * where the copy is. Every text element answers to the same tap: the smallest
+   * painted box under the finger wins, so a tap on the name never selects the
+   * headline's column behind it.
+   */
   const hit = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const wrap = stage.wrapRef.current;
     if (!wrap || !active) return null;
@@ -51,8 +57,17 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     });
     const point = pointToDesign(event.clientX - rect.left, event.clientY - rect.top, tr);
     const layout = readHeadlineLayout();
-    if (!layout || !inside(layout.box, point.x, point.y)) return null;
-    return { point, layout };
+    // the headline is tapped on its column, which is where the copy may wrap; the
+    // name and the tagline are tapped on the ink they actually cover
+    const candidates: { block: TextBlockId; box: Box }[] = [];
+    if (layout) candidates.push({ block: 'headline', box: layout.box });
+    for (const block of ['appName', 'tagline'] as const) {
+      const box = readBlockBox(block);
+      if (box) candidates.push({ block, box });
+    }
+    const block = blockUnder(point, candidates);
+    if (!block || !layout) return null;
+    return { point, layout, block };
   };
 
   const leave = () => {
@@ -72,7 +87,7 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
       gestures.onPointerDown(event);
       return;
     }
-    editing.press(event, at.point, at.layout, 'headline');
+    editing.press(event, at.point, at.layout, at.block);
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {

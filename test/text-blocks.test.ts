@@ -41,3 +41,18 @@ test('a block box is read from the record by block id', async () => {
   (globalThis as unknown as { __copy?: unknown[] }).__copy = [];
   assert.equal(readBlockBox('headline'), null);
 });
+
+test('a tap lands on the smallest block box under it', async () => {
+  const { blockUnder } = await import('../src/presentation/features/canvas/text-selection.ts');
+  const column = { left: 0, top: 100, right: 400, bottom: 400 };
+  const name = { left: 10, top: 10, right: 200, bottom: 40 };
+  const candidates = [
+    { block: 'headline' as const, box: column },
+    { block: 'appName' as const, box: name },
+  ];
+  assert.equal(blockUnder({ x: 50, y: 20 }, candidates), 'appName');
+  assert.equal(blockUnder({ x: 50, y: 200 }, candidates), 'headline');
+  assert.equal(blockUnder({ x: 500, y: 20 }, candidates), null);
+  // with no name box painted yet, the headline is the only answer
+  assert.equal(blockUnder({ x: 50, y: 200 }, [{ block: 'headline', box: column }]), 'headline');
+});

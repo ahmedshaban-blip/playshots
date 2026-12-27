@@ -1,12 +1,15 @@
-import type { Box } from '../../../domain/rules/stage-transform.ts';
+import { inside, type Box } from '../../../domain/rules/stage-transform.ts';
 import type { HeadlineLayout } from '../../../render/canvas/headline-layout.ts';
 import type { TextBlockId } from '../../../domain/rules/text-runs.ts';
+import type { BrandLine } from '../../../render/canvas/draw-brand.ts';
 
 export interface CopyRecord {
   brand?: Box;
   headline?: Box;
   /** every text element's painted box, keyed by the block it belongs to */
   blocks?: Partial<Record<TextBlockId, Box>>;
+  /** the app name and the tagline as they were drawn: face, size and anchor */
+  lines?: Partial<Record<TextBlockId, BrandLine>>;
   layout?: HeadlineLayout;
   size?: number;
   base?: number;
@@ -17,6 +20,25 @@ export interface CopyRecord {
   widenTo?: number;
   column?: { left: number; width: number; share: number; baseWidth: number; maxShare?: number; safeRight: number };
   runs?: string[];
+}
+
+/**
+ * The block a tap lands on: the smallest painted box under the point. The
+ * headline answers on its column and the name and tagline on their ink, so the
+ * smaller box is always the more specific answer.
+ */
+export function blockUnder(
+  point: { x: number; y: number },
+  candidates: { block: TextBlockId; box: Box }[],
+): TextBlockId | null {
+  const under = candidates.filter((c) => inside(c.box, point.x, point.y));
+  if (!under.length) return null;
+  under.sort(
+    (a, b) =>
+      (a.box.right - a.box.left) * (a.box.bottom - a.box.top) -
+      (b.box.right - b.box.left) * (b.box.bottom - b.box.top),
+  );
+  return under[0].block;
 }
 
 export function readCopy(): CopyRecord | null {

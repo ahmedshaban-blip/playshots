@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import type { PlaySize } from '../../../domain/model/types.ts';
 import { boxToStage, stageTransform } from '../../../domain/rules/stage-transform.ts';
-import { HANDLE_RING_PX, PILL_H_PX, PILL_TOUCH_H_PX, PILL_TOUCH_W_PX, PILL_W_PX, handleSize, pillVisible } from '../../../domain/rules/selection-size.ts';
+import { HANDLE_RING_PX, PILL_H_PX, PILL_TOUCH_H_PX, PILL_TOUCH_W_PX, PILL_W_PX, markSize, pillVisible } from '../../../domain/rules/selection-size.ts';
 import type { Studio } from '../../state/use-studio.ts';
 import type { StageApi } from './use-stage-view.ts';
-import { readCopy, readHeadlineLayout } from './text-selection.ts';
+import { readBlockBox, readCopy, readHeadlineLayout } from './text-selection.ts';
 
 /**
  * The selected headline's frame: one hairline, four small corner marks, and the
@@ -24,13 +24,15 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
   const [resizing, setResizing] = useState(false);
   const below = useRef(false);
   const block = studio.selected;
-  const layout = readHeadlineLayout();
   const record = readCopy();
   const wrap = stage.wrapRef.current;
   const active = studio.active;
-  // The frame outlines whichever block is selected; the column handle is the
-  // headline's own, because the column is what the headline wraps in.
-  if (!block || !layout || !record?.column || !wrap || !active) return null;
+  if (!block || !wrap || !active) return null;
+  // The frame outlines whichever block is selected: the headline hugs its ink,
+  // and so do the app name and the tagline, each from its own painted box.
+  const layout = block === 'headline' ? readHeadlineLayout() : null;
+  const ink = block === 'headline' ? layout?.tight ?? layout?.box ?? null : readBlockBox(block);
+  if (!ink) return null;
 
   const tr = stageTransform({
     cw: wrap.clientWidth,
@@ -40,18 +42,23 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     panX: stage.view.panX,
     panY: stage.view.panY,
   });
-  const b = boxToStage(layout.tight ?? layout.box, tr);
-  const col = record.column;
-  const columnBox = boxToStage(
-    { left: col.left, right: col.left + col.width, top: layout.box.top, bottom: layout.box.bottom },
-    tr,
-  );
+  const b = boxToStage(ink, tr);
+  // the column and its handle belong to the headline: it is the block that wraps
+  const col = layout ? record?.column : undefined;
+  const columnBox = col && layout
+    ? boxToStage(
+        { left: col.left, right: col.left + col.width, top: layout.box.top, bottom: layout.box.bottom },
+        tr,
+      )
+    : b;
 
-  const edge: 'left' | 'right' = layout.rtl ? 'left' : 'right';
-  const mark = handleSize(stage.view.zoom);
-  const shown = resizing ? columnBox : b;
+  const edge: 'left' | 'right' = layout?.rtl ? 'left' : 'right';
+  const shown = resizing && col ? columnBox : b;
   const width = Math.max(1, shown.right - shown.left);
   const height = Math.max(1, shown.bottom - shown.top);
+  // the marks fit the box: a lockup line is one line of small type, and a
+  // full-size mark would cover the glyphs it points at
+  const mark = markSize(stage.view.zoom, width, height);
 
   const tell = (min: boolean) => {
     if (min === below.current) return;
@@ -60,6 +67,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
   };
 
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!col) return;
     e.stopPropagation();
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -69,7 +77,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
 
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
-    if (!d) return;
+    if (!d || !col || !layout) return;
     const dxDesign = (e.clientX - d.startX) / tr.scale;
     const grow = d.edge === 'left' ? -dxDesign : dxDesign;
     const wanted = d.startShare + grow / d.baseWidth;
@@ -105,7 +113,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
           style={{ left: x - mark / 2, top: y - mark / 2, width: mark, height: mark, borderWidth: HANDLE_RING_PX }}
         />
       ))}
-      {pillVisible(stage.view.zoom) ? (
+      {col && pillVisible(stage.view.zoom) ? (
         <div
           className="sel-pill-hit"
           role="separator"

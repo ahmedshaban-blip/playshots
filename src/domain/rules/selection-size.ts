@@ -43,6 +43,20 @@ export function handleSize(zoom: number): number {
   return zoom < TIGHT_ZOOM ? HANDLE_TIGHT_PX : HANDLE_PX;
 }
 
+/**
+ * A corner mark that fits the box it marks.
+ *
+ * The headline is tall enough for the full mark at every zoom, but a lockup line
+ * is one line of small type: a mark larger than the box sits on the glyphs it is
+ * supposed to point at, and four of them read as a bar across the word. The mark
+ * shrinks with the box and never goes below a dot.
+ */
+export function markSize(zoom: number, boxW: number, boxH: number): number {
+  const full = handleSize(zoom);
+  const room = Math.min(boxW, boxH);
+  return Math.max(3, Math.min(full, room * 0.6));
+}
+
 /** The pill hides when the design is too small for it to point at an edge. */
 export function pillVisible(zoom: number): boolean {
   return zoom >= TIGHT_ZOOM;
