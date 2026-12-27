@@ -89,6 +89,24 @@ export function applyToRange(runs: TextRun[], from: number, to: number, patch: P
 }
 
 /**
+ * The whole words a selection touches.
+ *
+ * A piece is a word or a run of words, never half a word: the layout sets a line
+ * by joining its words, so a style boundary inside a word would split it in two.
+ * Growing the selection out to the whitespace keeps the text as it reads and is
+ * what the eye already treats as selected.
+ */
+export function wordRange(runs: TextRun[], from: number, to: number): { from: number; to: number } {
+  const text = runs.map((r) => r.text).join('');
+  let a = Math.max(0, Math.min(from, to));
+  let b = Math.min(text.length, Math.max(from, to));
+  if (a === b) return { from: a, to: b };
+  while (a > 0 && !/\s/.test(text[a - 1])) a -= 1;
+  while (b < text.length && !/\s/.test(text[b])) b += 1;
+  return { from: a, to: b };
+}
+
+/**
  * The same text after a keystroke, keeping the styles the user typed over.
  *
  * The field hands back the whole line after every input, so the change is found

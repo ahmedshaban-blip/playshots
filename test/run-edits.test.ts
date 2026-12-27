@@ -61,3 +61,16 @@ test('an empty block takes plain text, and text from nothing starts plain', () =
   assert.deepEqual(retextRuns([], ''), []);
   assert.deepEqual(mergeRuns([{ text: '' }]), []);
 });
+
+test('a selection grows out to the words it touches', async () => {
+  const { wordRange } = await import('../src/domain/rules/run-edits.ts');
+  const text = 'كل أخبارك في مكان واحد';
+  // a caret inside a word takes the whole word
+  assert.deepEqual(wordRange(two, 4, 6), { from: 3, to: 9 });
+  // a selection over two words takes both, and the space between them
+  assert.deepEqual(wordRange(two, 4, 12), { from: 3, to: 12 });
+  // a selection already on whole words is left alone
+  assert.deepEqual(wordRange(two, 3, 9), { from: 3, to: 9 });
+  // the whole text
+  assert.deepEqual(wordRange(two, 0, text.length), { from: 0, to: text.length });
+});
