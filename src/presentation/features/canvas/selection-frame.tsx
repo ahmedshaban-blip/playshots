@@ -92,10 +92,11 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     [shown.left, shown.bottom],
     [shown.right, shown.bottom],
   ];
-  // The handle sits on the box being resized, not on the ink: while the finger is
-  // dragging, the box it drags is the column, and a handle pinned to the ink would
-  // stay still under the finger and read as a dead control.
-  const pillLeft = edge === 'left' ? shown.left - PILL_W_PX / 2 : shown.right - PILL_W_PX / 2;
+  // The handle sits on the box's edge, not on the ink: the frame hugs the glyphs,
+  // and the gap between the frame and the handle is exactly the width the copy has
+  // been given and not used. A handle pinned to the ink would show neither, and it
+  // would not move when the finger does.
+  const pillLeft = edge === 'left' ? columnBox.left - PILL_W_PX / 2 : columnBox.right - PILL_W_PX / 2;
 
   return (
     <>
@@ -112,7 +113,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
           className="sel-pill-hit"
           role="separator"
           aria-label="column width"
-          style={{ left: pillLeft - PILL_TOUCH_W_PX / 2, top: shown.top + height / 2 - PILL_TOUCH_H_PX / 2, width: PILL_TOUCH_W_PX, height: PILL_TOUCH_H_PX }}
+          style={{ left: pillLeft - PILL_TOUCH_W_PX / 2, top: columnBox.top + (columnBox.bottom - columnBox.top) / 2 - PILL_TOUCH_H_PX / 2, width: PILL_TOUCH_W_PX, height: PILL_TOUCH_H_PX }}
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={onUp}

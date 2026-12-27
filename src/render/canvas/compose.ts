@@ -120,16 +120,18 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   // The copy's column may grow past its default share, all the way to the canvas's
   // safe area: a narrow column is the reason a headline reads under the floor, so
   // the fix has to be able to widen it.
+  // The box may grow as far as the canvas's safe area on the side it grows
+  // towards. It is the user's box: whether it runs over the lockup is their call,
+  // the same way it is in the editor this follows.
   const maxWidth = rtl ? column.left + column.width - geo.padX : geo.w - geo.padX - column.left;
   const maxShare = Math.max(1, maxWidth / Math.max(1, column.width));
   const share = Math.min(maxShare, Math.max(0.3, shot.columnWidth ?? 1));
   const columnWidth = Math.max(80, Math.round(column.width * share));
   const columnLeft = rtl ? column.left + column.width - columnWidth : column.left;
-  // The column is the block's own width, so it sets the size the copy is asked
-  // for, not only where it wraps. Without this the handle did nothing visible
-  // whenever the copy already fit at the default size: a wider column left the
-  // glyphs exactly where they were, which reads as a dead control.
-  const baseSize = Math.round(geo.w * (geo.landscape ? 0.062 : 0.073) * theme.headlineScale * share);
+  // The column is a box, not a scale: the side handle changes how wide the copy
+  // may run and the type keeps the size it was set to, so widening re-flows the
+  // words instead of blowing them up. Scaling the type is the corners' job.
+  const baseSize = Math.round(geo.w * (geo.landscape ? 0.062 : 0.073) * theme.headlineScale);
   const layout = layoutHeadline({
     ctx,
     caption: shot.caption,
