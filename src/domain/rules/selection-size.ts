@@ -20,6 +20,9 @@ export const HANDLE_TIGHT_PX = 6;
 /** The ring that keeps a white mark visible on a white headline. */
 export const HANDLE_RING_PX = 1;
 
+/** Every dot's hit area, in CSS px: six dots on a phone have to be catchable. */
+export const DOT_TOUCH_PX = 32;
+
 /** The invisible area a finger has to hit - a mark can be small, a target cannot. */
 export const HANDLE_TOUCH_PX = 24;
 

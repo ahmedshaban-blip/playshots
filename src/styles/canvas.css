@@ -181,6 +181,16 @@
   border-style: dashed;
 }
 
+/* A dot's hit area: 32px of glass over the mark, so six dots are catchable */
+.sel-dot-hit {
+  position: absolute;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  cursor: pointer;
+}
+
 /* the column-width handle: a thin pill with a finger-sized target around it */
 .sel-pill-hit {
   position: absolute;
