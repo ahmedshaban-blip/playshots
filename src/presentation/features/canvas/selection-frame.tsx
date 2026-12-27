@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PlaySize } from '../../../domain/model/types.ts';
 import { boxToStage, stageTransform } from '../../../domain/rules/stage-transform.ts';
-import { DOT_TOUCH_PX, HANDLE_RING_PX, PILL_H_PX, PILL_W_PX, markBox, markSize, pillVisible } from '../../../domain/rules/selection-size.ts';
+import { DOT_TOUCH_PX, HANDLE_RING_PX, PILL_H_PX, PILL_W_PX, markSize, pillVisible } from '../../../domain/rules/selection-size.ts';
 import type { Studio } from '../../state/use-studio.ts';
 import type { StageApi } from './use-stage-view.ts';
 import { readBlockBox, readCopy, readHeadlineLayout } from './text-selection.ts';
@@ -164,7 +164,9 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     };
   });
 
-  // the marks sit outside the frame, so they never cover the glyphs it hugs
+  // Canva puts every dot centred on the frame's own line, so the marks sit on the
+  // corners and not beside them: the dot's centre is the corner, and its 32px hit
+  // area reaches out past it in every direction.
   const corners: { x: number; y: number; sx: -1 | 1; sy: -1 | 1 }[] = [
     { x: shown.left, y: shown.top, sx: -1, sy: -1 },
     { x: shown.right, y: shown.top, sx: 1, sy: -1 },
@@ -179,7 +181,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     <>
       <div className={resizing ? 'sel-frame sel-frame-resizing' : 'sel-frame'} style={{ left: shown.left, top: shown.top, width, height }} />
       {corners.map((c, i) => {
-        const at = markBox(c, mark);
+        const at = { left: c.x - mark / 2, top: c.y - mark / 2 };
         return (
           <span
             key={i}
@@ -212,7 +214,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
           onPointerUp={onUp}
           onPointerCancel={onUp}
         >
-          <span className="sel-pill sel-pill-h" style={{ width: PILL_H_PX, height: PILL_W_PX }} />
+          <span className="sel-mark" style={{ width: mark, height: mark, borderWidth: HANDLE_RING_PX }} />
         </span>
       ) : null}
       {col && pillVisible(stage.view.zoom)

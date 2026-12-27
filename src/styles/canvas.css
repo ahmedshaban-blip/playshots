@@ -167,7 +167,8 @@
 .sel-frame {
   position: absolute;
   z-index: 3;
-  border: 1px solid rgba(13, 129, 105, 0.55);
+  /* Canva's selection line: #8B3DFF, one hairline at every zoom */
+  border: 1px solid #8b3dff;
   border-radius: 0;
   pointer-events: none;
 }
@@ -179,13 +180,14 @@
   border-radius: 50%;
   background: #ffffff;
   border-style: solid;
-  border-color: #0d8169;
+  border-color: #8b3dff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.18);
   pointer-events: none;
 }
 
 /* while the width is being dragged the frame shows the column being set */
 .sel-frame-resizing {
-  border-color: #0d8169;
+  border-color: #8b3dff;
   border-style: dashed;
 }
 
@@ -231,7 +233,7 @@
   position: relative;
   display: block;
   border-radius: 2px;
-  background: #0d8169;
+  background: #8b3dff;
 }
 
 /* The editing dock: one compact row at the top edge of the stage, where Canva

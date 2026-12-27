@@ -11,17 +11,23 @@
 /** The frame's line, in CSS px, at every zoom. */
 export const FRAME_PX = 1;
 
-/** A corner mark's diameter, in CSS px, at normal zoom. */
-export const HANDLE_PX = 8;
+/**
+ * A corner mark's diameter, in CSS px, at normal zoom.
+ *
+ * Measured off Canva at 51% zoom: its corner dot is a white disc about 14px across
+ * with a 2px purple ring, centred on the frame's corner. A mark smaller than that
+ * is hard to catch on a trackpad and reads as a speck next to Canva's.
+ */
+export const HANDLE_PX = 14;
 
 /** The same mark when the design is small on screen: still a dot, never a blob. */
-export const HANDLE_TIGHT_PX = 6;
+export const HANDLE_TIGHT_PX = 10;
 
 /** The gap a corner mark keeps from the frame, in CSS px. */
 export const MARK_GAP_PX = 2;
 
 /** The ring that keeps a white mark visible on a white headline. */
-export const HANDLE_RING_PX = 1;
+export const HANDLE_RING_PX = 2;
 
 /** Every dot's hit area, in CSS px: six dots on a phone have to be catchable. */
 export const DOT_TOUCH_PX = 32;
