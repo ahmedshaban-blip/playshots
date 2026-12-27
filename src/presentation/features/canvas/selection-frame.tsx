@@ -17,12 +17,14 @@ import { readBlockBox, readCopy, readHeadlineLayout } from './text-selection.ts'
  * drift away from the glyphs it frames.
  */
 export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Studio; stage: StageApi; size: PlaySize; onNotice: (text: string) => void }) {
-  const drag = useRef<{ startX: number; startShare: number; baseWidth: number; edge: 'left' | 'right' } | null>(null);
+  const drag = useRef<{ startX: number; startY: number; startShare: number; baseWidth: number; edge: 'left' | 'right' } | null>(null);
   // a corner drag scales the block: the type grows and the box grows with it, so
   // the copy keeps its wrap while everything about it gets bigger
   const scaleDrag = useRef<{ dist: number; scale: number; share: number } | null>(null);
   // the height handle: the bottom edge of the box, dragged to say how many lines
   const heightDrag = useRef<{ startY: number; height: number } | null>(null);
+  // the rotate handle: the angle from the block's centre to the finger
+  const rotateDrag = useRef<{ start: number; deg: number } | null>(null);
   // While the width handle is being dragged the frame shows the column being set,
   // not the ink: the ink does not move when a short line gets a wider column, so a
   // frame on the ink gives the finger no feedback at all and reads as a dead handle.
@@ -58,6 +60,23 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     : b;
 
   const shown = resizing && col ? columnBox : b;
+  // the block's own turn: the frame, every dot and the hit test all read it, so
+  // the chrome can never sit at a different angle from the glyphs
+  const deg = record?.rotate ?? 0;
+  const pivot = record?.pivot
+    ? boxToStage({ left: record.pivot.x, right: record.pivot.x, top: record.pivot.y, bottom: record.pivot.y }, tr)
+    : { left: (shown.left + shown.right) / 2, top: (shown.top + shown.bottom) / 2 };
+  // a point in the block's own turned frame
+  const turn = (x: number, y: number) => {
+    if (!deg) return { x, y };
+    const a = (deg * Math.PI) / 180;
+    const dx = x - pivot.left;
+    const dy = y - pivot.top;
+    return { x: pivot.left + dx * Math.cos(a) - dy * Math.sin(a), y: pivot.top + dx * Math.sin(a) + dy * Math.cos(a) };
+  };
+  // an absolutely positioned box is turned about the block's pivot, not its own
+  const spin = (left: number, top: number) =>
+    deg ? { transform: `rotate(${deg}deg)`, transformOrigin: `${pivot.left - left}px ${pivot.top - top}px` } : {};
   const width = Math.max(1, shown.right - shown.left);
   const height = Math.max(1, shown.bottom - shown.top);
   // the marks fit the box: a lockup line is one line of small type, and a
@@ -75,14 +94,18 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     e.stopPropagation();
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { startX: e.clientX, startShare: col.share, baseWidth: col.baseWidth, edge: side };
+    drag.current = { startX: e.clientX, startY: e.clientY, startShare: col.share, baseWidth: col.baseWidth, edge: side };
     setResizing(true);
   };
 
   const onMove = (e: React.PointerEvent<HTMLElement>) => {
     const d = drag.current;
     if (!d || !col || !layout) return;
-    const dxDesign = (e.clientX - d.startX) / tr.scale;
+    // the handle moves along the block's own width axis, so a turned block still
+    // grows towards the edge the finger is on rather than towards the screen edge
+    const rad = (deg * Math.PI) / 180;
+    const along = (e.clientX - d.startX) * Math.cos(rad) + (e.clientY - d.startY) * Math.sin(rad);
+    const dxDesign = along / tr.scale;
     const grow = d.edge === 'left' ? -dxDesign : dxDesign;
     const wanted = d.startShare + grow / d.baseWidth;
     // The composer keeps the copy at or above the store floor on its own, so the
@@ -142,10 +165,28 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     studio.updateShot(active.id, { textHeight: Math.round(Math.max(floor, next)) });
   };
 
+  const angleTo = (x: number, y: number) => (Math.atan2(y - pivot.top, x - pivot.left) * 180) / Math.PI;
+
+  const onRotateDown = (e: React.PointerEvent<HTMLSpanElement>) => {
+    e.stopPropagation();
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    rotateDrag.current = { start: angleTo(e.clientX, e.clientY), deg };
+    setResizing(true);
+  };
+
+  const onRotateMove = (e: React.PointerEvent<HTMLSpanElement>) => {
+    const d = rotateDrag.current;
+    if (!d) return;
+    const next = Math.round(d.deg + (angleTo(e.clientX, e.clientY) - d.start));
+    studio.updateShot(active.id, { textRotate: next });
+  };
+
   const onUp = () => {
     drag.current = null;
     scaleDrag.current = null;
     heightDrag.current = null;
+    rotateDrag.current = null;
     setResizing(false);
   };
 
@@ -179,7 +220,10 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
 
   return (
     <>
-      <div className={resizing ? 'sel-frame sel-frame-resizing' : 'sel-frame'} style={{ left: shown.left, top: shown.top, width, height }} />
+      <div
+        className={resizing ? 'sel-frame sel-frame-resizing' : 'sel-frame'}
+        style={{ left: shown.left, top: shown.top, width, height, ...spin(shown.left, shown.top) }}
+      />
       {corners.map((c, i) => {
         const at = { left: c.x - mark / 2, top: c.y - mark / 2 };
         return (
@@ -188,7 +232,13 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
             className="sel-dot-hit"
             role="button"
             aria-label="scale"
-            style={{ left: at.left + mark / 2 - DOT_TOUCH_PX / 2, top: at.top + mark / 2 - DOT_TOUCH_PX / 2, width: DOT_TOUCH_PX, height: DOT_TOUCH_PX }}
+            style={{
+              left: at.left + mark / 2 - DOT_TOUCH_PX / 2,
+              top: at.top + mark / 2 - DOT_TOUCH_PX / 2,
+              width: DOT_TOUCH_PX,
+              height: DOT_TOUCH_PX,
+              ...spin(at.left + mark / 2 - DOT_TOUCH_PX / 2, at.top + mark / 2 - DOT_TOUCH_PX / 2),
+            }}
             onPointerDown={(e) => onCornerDown(e, c.x, c.y)}
             onPointerMove={onCornerMove}
             onPointerUp={onUp}
@@ -208,6 +258,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
             top: columnBox.bottom - DOT_TOUCH_PX / 2,
             width: DOT_TOUCH_PX,
             height: DOT_TOUCH_PX,
+            ...spin(columnBox.left + (columnBox.right - columnBox.left) / 2 - DOT_TOUCH_PX / 2, columnBox.bottom - DOT_TOUCH_PX / 2),
           }}
           onPointerDown={onHeightDown}
           onPointerMove={onHeightMove}
@@ -217,6 +268,27 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
           <span className="sel-mark" style={{ width: mark, height: mark, borderWidth: HANDLE_RING_PX }} />
         </span>
       ) : null}
+      {(() => {
+        // Canva's rotate handle hangs under the block's centre, a little clear of
+        // the frame, and turns with the block it belongs to
+        const at = turn(shown.left + (shown.right - shown.left) / 2, shown.bottom + 30);
+        return (
+          <span
+            className="sel-dot-hit"
+            role="button"
+            aria-label="rotate block"
+            style={{ left: at.x - DOT_TOUCH_PX / 2, top: at.y - DOT_TOUCH_PX / 2, width: DOT_TOUCH_PX, height: DOT_TOUCH_PX }}
+            onPointerDown={onRotateDown}
+            onPointerMove={onRotateMove}
+            onPointerUp={onUp}
+            onPointerCancel={onUp}
+          >
+            <span className="rotate-handle" aria-hidden="true">
+              ↻
+            </span>
+          </span>
+        );
+      })()}
       {col && pillVisible(stage.view.zoom)
         ? (['left', 'right'] as const).map((side) => (
             <span
@@ -229,6 +301,7 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
                 top: columnBox.top + (columnBox.bottom - columnBox.top) / 2 - DOT_TOUCH_PX / 2,
                 width: DOT_TOUCH_PX,
                 height: DOT_TOUCH_PX,
+                ...spin((side === 'left' ? columnBox.left : columnBox.right) - DOT_TOUCH_PX / 2, columnBox.top + (columnBox.bottom - columnBox.top) / 2 - DOT_TOUCH_PX / 2),
               }}
               onPointerDown={(e) => onSideDown(e, side)}
               onPointerMove={onMove}

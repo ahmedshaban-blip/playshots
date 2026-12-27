@@ -57,7 +57,16 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
       panX: stage.view.panX,
       panY: stage.view.panY,
     });
-    const point = pointToDesign(event.clientX - rect.left, event.clientY - rect.top, tr);
+    let point = pointToDesign(event.clientX - rect.left, event.clientY - rect.top, tr);
+    // A turned block is hit in its own frame: the tap is turned back about the
+    // block's pivot before it is tested against the boxes, which are axis-aligned.
+    const turned = readCopy();
+    if (turned?.rotate && turned.pivot) {
+      const a = (-turned.rotate * Math.PI) / 180;
+      const dx = point.x - turned.pivot.x;
+      const dy = point.y - turned.pivot.y;
+      point = { x: turned.pivot.x + dx * Math.cos(a) - dy * Math.sin(a), y: turned.pivot.y + dx * Math.sin(a) + dy * Math.cos(a) };
+    }
     const layout = readHeadlineLayout();
     // the headline is tapped on its column, which is where the copy may wrap; the
     // name and the tagline are tapped on the ink they actually cover

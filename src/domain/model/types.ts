@@ -50,6 +50,8 @@ export interface Shot {
   textY?: number;
   /** how tall the copy's box is, in design px; unset means all the room there is */
   textHeight?: number;
+  /** how far the copy block is turned, in degrees about its own centre */
+  textRotate?: number;
   /** the headline as styled spans; unset means it is still caption + accent */
   runs?: TextRun[];
   offsetX: number;

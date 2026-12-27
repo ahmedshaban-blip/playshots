@@ -177,6 +177,18 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
       box: { ...layout.box, bottom: headTop + kept.length * layout.lineHeight + (badge.trim() ? headSize * 0.76 : 0) },
     };
   }
+  // The block turns about its own centre, and only the block: the frame, the dots
+  // and the hit test read the same angle from this record, so the chrome and the
+  // pixels cannot end up at different angles.
+  const rotate = (shot.textRotate ?? 0) * (Math.PI / 180);
+  const pivotX = columnLeft + columnWidth / 2;
+  const pivotY = (drawn.box.top + drawn.box.bottom) / 2;
+  ctx.save();
+  if (rotate) {
+    ctx.translate(pivotX, pivotY);
+    ctx.rotate(rotate);
+    ctx.translate(-pivotX, -pivotY);
+  }
   paintShowcaseHeadline(ctx, {
     left: columnLeft,
     width: columnWidth,
@@ -193,6 +205,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     weight: theme.headlineWeight || undefined,
     color: theme.headlineColor || undefined,
   });
+  ctx.restore();
   const headlineBox = drawn.box;
   const dbg = (globalThis as never as { __copy?: unknown[] }).__copy ?? [];
   dbg.push({
@@ -209,6 +222,9 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     lines: { appName: brand.name, ...(brand.tagline ? { tagline: brand.tagline } : {}) },
     tile: brand.tile,
     layout: drawn,
+    // the block's own turn, and the point it turns about, for the frame
+    rotate: shot.textRotate ?? 0,
+    pivot: { x: pivotX, y: pivotY },
     size: headSize,
     base: baseSize,
     maxFit: layout.maxFit,

@@ -22,6 +22,9 @@ export interface CopyRecord {
   widenTo?: number;
   column?: { left: number; width: number; share: number; baseWidth: number; maxShare?: number; safeRight: number };
   runs?: string[];
+  /** the copy block's turn in degrees, and the point it turns about */
+  rotate?: number;
+  pivot?: { x: number; y: number };
 }
 
 /**

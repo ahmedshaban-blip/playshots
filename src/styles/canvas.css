@@ -217,6 +217,21 @@
   cursor: pointer;
 }
 
+/* Canva's rotate handle: a white disc under the block with a purple arrow in it */
+.rotate-handle {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #8b3dff;
+  color: #8b3dff;
+  font: 700 14px/1 var(--ui);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
 /* the column-width handle: a thin pill with a finger-sized target around it */
 .sel-pill-hit {
   position: absolute;
