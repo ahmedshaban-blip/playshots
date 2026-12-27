@@ -7,10 +7,10 @@ export interface HeadlineOpts {
   width: number;
   top: number;
   size: number;
-  /** the caption already wrapped at `size` */
+  /** the caption already wrapped at `size`, each line at its measured y */
   runs: HeadlineRun[];
-  caption: string;
-  accent: string;
+  /** the line step the wrap was measured with; the default is the same 1.12 */
+  lineHeight?: number;
   badge: string;
   palette: Palette;
   font: string;
@@ -24,6 +24,8 @@ export interface HeadlineRun {
   text: string;
   /** true = ink first line, false = primary second line */
   ink: boolean;
+  /** the design y the line was measured at; the box is built from these */
+  y?: number;
 }
 
 export interface HeadlineBox {
@@ -61,11 +63,18 @@ export function headlineRuns(
   return runs;
 }
 
-/** Two-line headline: ink first line, primary second line, sub pill. */
+/**
+ * Two-line headline: ink first line, primary second line, sub pill.
+ *
+ * The lines are drawn at the y the layout measured them at, and the box comes
+ * back from those same numbers. Measuring once and drawing from that measurement
+ * is what keeps the frame on the glyphs: a box computed beside the paint is a
+ * second guess, and it is the one that ends up a line short.
+ */
 export function paintShowcaseHeadline(ctx: CanvasRenderingContext2D, o: HeadlineOpts): HeadlineBox {
   const size = o.size;
   const weight = o.weight || (o.rtl ? 900 : 800);
-  const step = size * 1.12;
+  const step = o.lineHeight ?? size * 1.12;
   const right = o.left + o.width;
   ctx.save();
   ctx.font = `${weight} ${size}px "${o.font}", system-ui, sans-serif`;
@@ -76,14 +85,16 @@ export function paintShowcaseHeadline(ctx: CanvasRenderingContext2D, o: Headline
 
   let y = o.top;
   for (const run of o.runs) {
+    const at = run.y ?? y;
     ctx.fillStyle = o.color ? o.color : run.ink ? o.palette.ink : o.palette.primary;
-    ctx.fillText(run.text, anchor, y);
-    y += step;
+    ctx.fillText(run.text, anchor, at);
+    y = at + step;
   }
   ctx.restore();
 
   if (o.badge.trim()) subPill(ctx, o, y + step * 0.1);
-  const badgeH = o.badge.trim() ? size * 0.3 * 2.2 + step * 0.1 : 0;
+  // the same badge allowance the layout reserved, so the two boxes are one box
+  const badgeH = o.badge.trim() ? size * 0.76 : 0;
   return { left: o.left, top: o.top, right, bottom: y + badgeH };
 }
 

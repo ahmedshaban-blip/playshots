@@ -1,5 +1,5 @@
 import type { PlaySize, Shot, StudioTheme } from '../../domain/model/types.ts';
-import { accentInk, readableInk, type Palette } from '../palette.ts';
+import { readableInk, type Palette } from '../palette.ts';
 import { geometry } from '../../domain/rules/layout.ts';
 import { isArabic } from '../../domain/rules/caption.ts';
 import { layoutHeadline } from './headline-layout.ts';
@@ -139,20 +139,27 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   // Last resort only: when even the floor does not fit the column, the copy keeps
   // its first lines and ends with an ellipsis, and the bar offers to widen.
   const budget = Math.max(1, Math.floor((ceiling - headTop - (badge.trim() ? headSize * 0.76 : 0)) / (headSize * 1.12)));
-  let runs = layout.runs.map((r) => ({ text: r.text, ink: r.ink }));
-  if (runs.length > budget) {
-    runs = runs.slice(0, budget);
-    const last = runs[runs.length - 1];
-    runs[runs.length - 1] = { ...last, text: `${last.text.replace(/[\s,.;:]+$/, '')}…` };
+  // The layout is what the pixels are drawn from and what the frame, the caret and
+  // the field are positioned by. When the copy has to be cut, the cut is made here
+  // - in the layout - so the box cannot describe a line that was never painted.
+  let drawn = layout;
+  if (layout.runs.length > budget) {
+    const kept = layout.runs.slice(0, budget);
+    const last = kept[kept.length - 1];
+    kept[kept.length - 1] = { ...last, text: `${last.text.replace(/[\s,.;:]+$/, '')}…` };
+    drawn = {
+      ...layout,
+      runs: kept,
+      box: { ...layout.box, bottom: headTop + kept.length * layout.lineHeight + (badge.trim() ? headSize * 0.76 : 0) },
+    };
   }
-  const headlineBox = paintShowcaseHeadline(ctx, {
+  paintShowcaseHeadline(ctx, {
     left: columnLeft,
     width: columnWidth,
     top: headTop,
     size: headSize,
-    runs,
-    caption: shot.caption,
-    accent: shot.accent ? accentInk(shot.accent) : shot.accent,
+    runs: drawn.runs,
+    lineHeight: layout.lineHeight,
     badge,
     palette,
     font: theme.arabicFont ?? theme.font,
@@ -160,11 +167,12 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     weight: theme.headlineWeight || undefined,
     color: theme.headlineColor || undefined,
   });
+  const headlineBox = drawn.box;
   const dbg = (globalThis as never as { __copy?: unknown[] }).__copy ?? [];
   dbg.push({
     brand: brandBox,
     headline: headlineBox,
-    layout,
+    layout: drawn,
     size: headSize,
     base: baseSize,
     maxFit: layout.maxFit,
@@ -174,7 +182,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     widenTo: layout.widenTo,
     column: { left: columnLeft, width: columnWidth, share, baseWidth: column.width, maxShare, safeRight: geo.w - geo.padX },
     frame: { top: frameTop, height: frameH, width: frameW, gap: frameGap, brandBottom: Math.round(brandBox.bottom) },
-    runs: runs.map((r) => r.text),
+    runs: drawn.runs.map((r) => r.text),
     ceiling,
     budget,
   });

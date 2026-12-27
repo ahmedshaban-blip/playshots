@@ -152,6 +152,14 @@ export function useStageView(getArgs: () => ComposeArgs | null, deps: unknown[])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
+  // The view paints itself. A caller that changes the zoom and asks for a paint
+  // in the same tick can lose that paint to React's scheduling, and the design
+  // then stays at the old zoom while every overlay has already moved: the view is
+  // the one thing that always knows it changed.
+  useEffect(() => {
+    invalidate(FULL);
+  }, [invalidate, view.zoom, view.panX, view.panY]);
+
   useEffect(() => {
     const wrap = wrapRef.current;
     if (!wrap) return;

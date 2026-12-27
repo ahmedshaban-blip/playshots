@@ -1,0 +1,46 @@
+/**
+ * The selection chrome's sizes, in CSS pixels.
+ *
+ * The frame and the handles sit over the canvas and are not scaled with it: a
+ * border has to read as one hairline at 35% zoom and at 300% alike, or a design
+ * that is zoomed out disappears under its own selection. Keeping the numbers
+ * here is what stops the frame, the handles and their touch targets from
+ * drifting apart, and it is the one place a zoom threshold can be changed.
+ */
+
+/** The frame's line, in CSS px, at every zoom. */
+export const FRAME_PX = 1;
+
+/** A corner mark's diameter, in CSS px, at normal zoom. */
+export const HANDLE_PX = 8;
+
+/** The same mark when the design is small on screen: still a dot, never a blob. */
+export const HANDLE_TIGHT_PX = 6;
+
+/** The ring that keeps a white mark visible on a white headline. */
+export const HANDLE_RING_PX = 1.5;
+
+/** The invisible area a finger has to hit - a mark can be small, a target cannot. */
+export const HANDLE_TOUCH_PX = 24;
+
+/** The column-width handle: a thin pill on the edge the column grows towards. */
+export const PILL_W_PX = 4;
+export const PILL_H_PX = 22;
+export const PILL_TOUCH_W_PX = 24;
+export const PILL_TOUCH_H_PX = 44;
+
+/**
+ * Below this zoom the design is small enough that full-size marks would cover
+ * the copy they select, and the width pill would sit on top of the glyphs it is
+ * meant to help read. The frame stays exactly one hairline.
+ */
+export const TIGHT_ZOOM = 0.6;
+
+export function handleSize(zoom: number): number {
+  return zoom < TIGHT_ZOOM ? HANDLE_TIGHT_PX : HANDLE_PX;
+}
+
+/** The pill hides when the design is too small for it to point at an edge. */
+export function pillVisible(zoom: number): boolean {
+  return zoom >= TIGHT_ZOOM;
+}

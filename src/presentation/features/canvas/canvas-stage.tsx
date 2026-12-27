@@ -6,11 +6,11 @@ import { useStageGestures } from './use-stage-gestures.ts';
 import { emptyShot } from '../../state/shot-factory.ts';
 import type { StageApi } from './use-stage-view.ts';
 import { TextInput } from './text-input.tsx';
-import { TextOverlay, type Caret } from './text-overlay.tsx';
-import { ColumnHandles } from './column-handles.tsx';
-import { TextToolbar } from './text-toolbar.tsx';
+import { SelectionFrame } from './selection-frame.tsx';
+import { TextDock } from './text-dock.tsx';
+import { StageNotice } from './stage-notice.tsx';
+import { useStageEditing } from './use-stage-editing.ts';
 import { readHeadlineLayout } from './text-selection.ts';
-import { indexAt } from '../../../render/canvas/headline-layout.ts';
 import { inside, pointToDesign, stageTransform } from '../../../domain/rules/stage-transform.ts';
 
 export function CanvasStage({ studio, stage }: { studio: Studio; stage: StageApi }) {
@@ -18,9 +18,8 @@ export function CanvasStage({ studio, stage }: { studio: Studio; stage: StageApi
   const size = sizeByKey(studio.sizeKey);
   const active = studio.active;
   const fieldRef = useRef<HTMLTextAreaElement | null>(null);
-  const [caret, setCaret] = useState<Caret>({ start: 0, end: 0 });
-  // a drag that started inside the copy selects a range; it must not pan the stage
-  const selecting = useRef<{ anchor: number } | null>(null);
+  const editing = useStageEditing(studio, stage, size, fieldRef);
+  const [notice, setNotice] = useState('');
 
   const gestures = useStageGestures({
     size,
@@ -37,73 +36,54 @@ export function CanvasStage({ studio, stage }: { studio: Studio; stage: StageApi
     reset: stage.reset,
   });
 
-  // A tap inside the headline puts the caret where the glyphs say it belongs, from
-  // the same layout that drew them; the field is focused in the same gesture so the
-  // keyboard opens on the tap itself.
-  const onPointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
+  /** The press, in design pixels, and the layout that says where the copy is. */
+  const hit = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const wrap = stage.wrapRef.current;
-    if (wrap && active) {
-      const rect = wrap.getBoundingClientRect();
-      const tr = stageTransform({
-        cw: wrap.clientWidth,
-        ch: wrap.clientHeight,
-        size,
-        zoom: stage.view.zoom,
-        panX: stage.view.panX,
-        panY: stage.view.panY,
-      });
-      const point = pointToDesign(event.clientX - rect.left, event.clientY - rect.top, tr);
-      const layout = readHeadlineLayout();
-      if (layout && inside(layout.box, point.x, point.y)) {
-        const at = indexAt(layout, point.x, point.y);
-        studio.setSelected('headline');
-        selecting.current = { anchor: at };
-        event.currentTarget.setPointerCapture(event.pointerId);
-        const field = fieldRef.current;
-        if (field) {
-          field.focus({ preventScroll: true });
-          field.setSelectionRange(at, at);
-        }
-        setCaret({ start: at, end: at });
-        return;
-      }
-      studio.setSelected(null);
-    }
-    gestures.onPointerDown(event);
+    if (!wrap || !active) return null;
+    const rect = wrap.getBoundingClientRect();
+    const tr = stageTransform({
+      cw: wrap.clientWidth,
+      ch: wrap.clientHeight,
+      size,
+      zoom: stage.view.zoom,
+      panX: stage.view.panX,
+      panY: stage.view.panY,
+    });
+    const point = pointToDesign(event.clientX - rect.left, event.clientY - rect.top, tr);
+    const layout = readHeadlineLayout();
+    if (!layout || !inside(layout.box, point.x, point.y)) return null;
+    return { point, layout };
   };
 
-  // Dragging across the copy selects the range under the finger, from the same
-  // layout that drew it: no second measurement, no native text field in the way.
-  const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    const drag = selecting.current;
-    const wrap = stage.wrapRef.current;
-    if (!drag || !wrap) {
-      gestures.onPointerMove(event);
+  const leave = () => {
+    setNotice('');
+    editing.clear();
+  };
+
+  const onPointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const at = hit(event);
+    if (editing.mode === 'edit') {
+      // the field covers the copy, so a press here is a press outside it
+      if (!at) leave();
       return;
     }
-    const layout = readHeadlineLayout();
-    if (!layout) return;
-    const rect = wrap.getBoundingClientRect();
-    const tr = stageTransform({ cw: wrap.clientWidth, ch: wrap.clientHeight, size, zoom: stage.view.zoom, panX: stage.view.panX, panY: stage.view.panY });
-    const point = pointToDesign(event.clientX - rect.left, event.clientY - rect.top, tr);
-    const at = indexAt(layout, point.x, point.y);
-    const field = fieldRef.current;
-    if (field) field.setSelectionRange(Math.min(drag.anchor, at), Math.max(drag.anchor, at));
-    setCaret({ start: drag.anchor, end: at });
+    if (!at) {
+      leave();
+      gestures.onPointerDown(event);
+      return;
+    }
+    editing.press(event, at.point, at.layout);
+  };
+
+  const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (editing.mode !== 'edit') gestures.onPointerMove(event);
   };
 
   const onPointerUp = (event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (selecting.current) {
-      selecting.current = null;
-      try {
-        event.currentTarget.releasePointerCapture(event.pointerId);
-      } catch {
-        // the pointer was already released by the browser
-      }
-      return;
-    }
     gestures.onPointerUp(event);
+    editing.release();
   };
+
   const { onWheel } = gestures;
   useEffect(() => {
     const canvas = stage.canvasRef.current;
@@ -113,8 +93,13 @@ export function CanvasStage({ studio, stage }: { studio: Studio; stage: StageApi
     return () => canvas.removeEventListener('wheel', listener);
   }, [onWheel, stage.canvasRef]);
 
+  const selected = studio.selected === 'headline';
+  const editingNow = editing.mode === 'edit';
+
   return (
-    <div className="stage" ref={stage.wrapRef} data-drag={gestures.dragging} onDoubleClick={stage.reset}>
+    <div className="stage" ref={stage.wrapRef} data-drag={gestures.dragging} data-mode={editing.mode} onDoubleClick={() => {
+        if (editing.modeRef.current !== 'edit') stage.reset();
+      }}>
       <canvas
         ref={stage.canvasRef}
         className="stage-canvas"
@@ -123,17 +108,16 @@ export function CanvasStage({ studio, stage }: { studio: Studio; stage: StageApi
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       />
-      {active ? <TextOverlay studio={studio} stage={stage} size={size} caret={caret} /> : null}
-      {active ? (
-        <TextInput studio={studio} stage={stage} size={size} caret={caret} onCaret={setCaret} fieldRef={fieldRef} />
-      ) : null}
-      {active ? <ColumnHandles studio={studio} stage={stage} size={size} /> : null}
-      {active ? <TextToolbar studio={studio} stage={stage} size={size} /> : null}
-      {active ? (
+      {active && selected && editing.mode === 'transform' ? <SelectionFrame studio={studio} stage={stage} size={size} onNotice={setNotice} /> : null}
+      {active && editingNow ? <TextInput studio={studio} stage={stage} size={size} fieldRef={fieldRef} /> : null}
+      {active && selected ? <TextDock studio={studio} stage={stage} size={size} onDone={leave} /> : null}
+      <StageNotice text={notice} />
+      {active && !selected ? (
         <div className="stage-hint">
           <span>{t('hint')}</span>
         </div>
-      ) : (
+      ) : null}
+      {active ? null : (
         <div className="empty-stage">
           <div className="glyph">🖼️</div>
           <b>{t('emptyTitle')}</b>
