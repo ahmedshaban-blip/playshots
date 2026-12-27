@@ -88,15 +88,26 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     editing.clear();
   };
 
+  // A press outside the text used to end the edit on the press itself. On a phone
+  // every scroll and every pan also starts with a press on the canvas, so the
+  // keyboard closed and the selection went with it the moment the user tried to
+  // look around. The leave now waits for the release and only counts if the
+  // pointer stayed put: a tap dismisses, a drag does not.
+  const pendingLeave = useRef<{ x: number; y: number } | null>(null);
+  const TAP_SLOP_PX = 8;
+
   const onPointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const at = hit(event);
     if (editing.mode === 'edit') {
-      // the field covers the copy, so a press here is a press outside it
-      if (!at) leave();
+      // the field covers the copy, so a press here is a press outside it. The
+      // press must not move the focus either: the browser blurs the field on a
+      // press by default, and a blur is the keyboard closing.
+      event.preventDefault();
+      if (!at) pendingLeave.current = { x: event.clientX, y: event.clientY };
       return;
     }
     if (!at) {
-      leave();
+      pendingLeave.current = { x: event.clientX, y: event.clientY };
       gestures.onPointerDown(event);
       return;
     }
@@ -113,6 +124,9 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
   const onPointerUp = (event: React.PointerEvent<HTMLCanvasElement>) => {
     gestures.onPointerUp(event);
     editing.release();
+    const pressed = pendingLeave.current;
+    pendingLeave.current = null;
+    if (pressed && Math.abs(event.clientX - pressed.x) < TAP_SLOP_PX && Math.abs(event.clientY - pressed.y) < TAP_SLOP_PX) leave();
   };
 
   const { onWheel } = gestures;
@@ -155,6 +169,36 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
   const sheetOpen = narrow && !!active && studio.selected === 'headline';
 
   /**
+   * Nothing scrolls while the keyboard is up.
+   *
+   * On a phone the browser answers a focused field by scrolling the page to it,
+   * and the keyboard then covers what the scroll exposed. The page is held still
+   * for as long as the edit lasts - the document and every scroll container above
+   * the canvas - and put back where it was on the way out.
+   */
+  useEffect(() => {
+    if (!narrow || editing.mode !== 'edit') return;
+    const wrap = stage.wrapRef.current;
+    const y = window.scrollY;
+    const locks: { el: HTMLElement; overflow: string }[] = [];
+    const lock = (el: HTMLElement) => {
+      locks.push({ el, overflow: el.style.overflow });
+      el.style.overflow = 'hidden';
+    };
+    lock(document.documentElement);
+    if (document.body) lock(document.body);
+    let el = wrap?.parentElement ?? null;
+    while (el && el !== document.body) {
+      if (/(auto|scroll)/.test(getComputedStyle(el).overflowY)) lock(el);
+      el = el.parentElement;
+    }
+    return () => {
+      for (const l of locks) l.el.style.overflow = l.overflow;
+      if (window.scrollY !== y) window.scrollTo(0, y);
+    };
+  }, [narrow, editing.mode, stage.wrapRef]);
+
+  /**
    * The stage gives way to the keyboard.
    *
    * On a phone the keyboard covers the bottom of the layout viewport, and the
@@ -187,7 +231,9 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
       // overridden by flex-grow and the stage would keep its full height behind
       // the keyboard. Pinning the basis stops it growing back.
       wrap.style.flex = '0 0 auto';
-      wrap.style.height = `${Math.max(200, Math.round(vv.height - Math.max(0, top) - sheetH))}px`;
+      // vv.offsetTop is the part of the layout viewport scrolled out of sight above
+      // the keyboard's window: what is visible runs from there to vv's bottom edge.
+      wrap.style.height = `${Math.max(200, Math.round(vv.height + vv.offsetTop - Math.max(0, top) - sheetH))}px`;
     };
     apply();
     vv.addEventListener('resize', apply);

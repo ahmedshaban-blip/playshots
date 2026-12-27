@@ -277,6 +277,12 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
   const weight = studio.theme.headlineWeight || (rtl ? 900 : 800);
   const fontPx = layout.size * tr.scale;
   const stepPx = layout.lineHeight * tr.scale;
+  // iOS zooms the whole page when a focused field's computed font-size is under
+  // 16px, and at a phone's display scale the headline is 15px. The field has to
+  // draw the design's own size, so it is drawn at 16px and the box is scaled down
+  // to the size on screen: the computed font-size stays 16 and nothing zooms.
+  const FIELD_FONT_PX = 16;
+  const shrink = Math.min(1, fontPx / FIELD_FONT_PX);
   const inkColor = studio.theme.headlineColor || headlineInk(palette, !!studio.active?.bg);
 
   const accentColor = studio.theme.headlineColor || palette.primary;
@@ -344,11 +350,12 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
         // the canvas puts the glyphs' em box top on the layout's top; a line box
         // puts half the leading above them, so the box moves by that much
         top: b.top - INK_LEAD * fontPx,
-        width: Math.max(2, b.right - b.left),
+        width: Math.max(2, (b.right - b.left) / shrink),
         fontFamily: `"${studio.theme.arabicFont ?? studio.theme.font}", system-ui, sans-serif`,
-        fontSize: fontPx,
+        fontSize: FIELD_FONT_PX,
         fontWeight: weight,
-        lineHeight: `${stepPx}px`,
+        lineHeight: `${stepPx / shrink}px`,
+        transform: shrink < 1 ? `scale(${shrink})` : undefined,
         textAlign: rtl ? 'right' : 'left',
         color: inkColor,
         // the native caret is as tall as the font's inline box; the one below is

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlaySize } from '../../../domain/model/types.ts';
-import { editView } from '../../../domain/rules/edit-view.ts';
 import type { HeadlineLayout } from '../../../render/canvas/headline-layout.ts';
 import { indexAt } from '../../../render/canvas/headline-layout.ts';
 import type { TextBlockId } from '../../../domain/rules/text-runs.ts';
@@ -128,12 +127,12 @@ export function useStageEditing(studio: Studio, stage: StageApi, size: PlaySize,
       const local = line ? (line.align === 'right' ? line.box.right - point.x : point.x - line.box.left) : 0;
       caretAsk.current = line ? indexInLine(line.text, local, lineCtx(line)) : indexAt(layout, point.x, point.y);
       lastLayout.current = layout;
+      // The view does not move. Canva edits the text where it sits, at the size it
+      // is drawn, and the zoom this used to do (a fit for a 22px glyph) broke the
+      // page under it: the design jumped, the browser scrolled to follow the
+      // field, and the keyboard then covered what the zoom had moved. `before`
+      // still holds the view so leaving can restore it if anything else moves it.
       before.current = stage.view;
-      const wrap = stage.wrapRef.current;
-      if (wrap) {
-        stage.setView(editView({ size, box, glyph, cw: wrap.clientWidth, ch: wrap.clientHeight }));
-        stage.invalidate(1);
-      }
       setBlock(which);
       modeRef.current = 'edit';
       setMode('edit');
