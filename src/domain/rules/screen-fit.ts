@@ -61,7 +61,10 @@ export function fitScreen(
     drawBar = true;
     cropTop = profile.ownBar ? barBand : 0;
   } else if (chrome === 'off') {
-    bandTop = bandHardware;
+    // Turning the chrome off hides the bar; it does not move the capture. The
+    // same space stays reserved, so the screen starts in the same place either
+    // way and the notch cannot cut into content that sat under the bar.
+    bandTop = barBand;
     drawBar = false;
   } else {
     bandTop = bandHardware;

@@ -21,11 +21,14 @@ test('on replaces a capture\u2019s own bar instead of drawing a second one', () 
   assert.ok(fit.bandTop >= fit.cropTop, 'the band covers exactly what was dropped');
 });
 
-test('off draws no bar and keeps the capture as uploaded', () => {
+test('off draws no bar, keeps the capture as uploaded, and does not move it', () => {
   for (const p of [withBar, noBar]) {
     const fit = fitScreen(p, FRAME, 'off');
+    const on = fitScreen(p, FRAME, 'on');
     assert.equal(fit.drawBar, false);
     assert.equal(fit.cropTop, 0);
+    // the only difference between on and off is the bar itself
+    assert.equal(fit.bandTop, on.bandTop, 'the screen starts in the same place');
   }
 });
 
@@ -50,11 +53,12 @@ test('the three states are distinct on a capture without its own bar', () => {
   assert.ok(on.bandTop >= off.bandTop, 'on never reserves less than off');
 });
 
-test('on and off differ even when the capture carries its own bar', () => {
+test('on and off reserve the same space when the capture carries its own bar', () => {
   const on = fitScreen(withBar, FRAME, 'on');
   const off = fitScreen(withBar, FRAME, 'off');
   assert.equal(on.drawBar, true);
   assert.equal(off.drawBar, false);
-  assert.ok(on.bandTop > off.bandTop, 'on must not collapse into off on a real screenshot');
-  assert.ok(on.cropTop > 0, 'and the capture’s own bar is replaced, not doubled');
+  assert.equal(on.bandTop, off.bandTop, 'the capture starts in the same place either way');
+  assert.ok(on.cropTop > 0, 'on replaces the capture’s own bar rather than doubling it');
+  assert.equal(off.cropTop, 0, 'off leaves those rows alone');
 });
