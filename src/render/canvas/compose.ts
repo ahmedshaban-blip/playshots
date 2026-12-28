@@ -6,7 +6,7 @@ import { isArabic } from '../../domain/rules/caption.ts';
 import { layoutHeadline } from './headline-layout.ts';
 import { shotBlocks } from '../../domain/model/blocks.ts';
 import { paintWaves } from './draw-waves.ts';
-import { paintBrand } from './draw-brand.ts';
+import { lockupBox, paintLockup, paintTagline } from './draw-brand.ts';
 import { paintShowcaseHeadline } from './draw-showcase-headline.ts';
 
 import { paintFeaturePills } from './draw-pills.ts';
@@ -77,7 +77,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   // put it together differently: portrait shares one row between the lockup and the
   // copy, landscape stacks them in a column beside the phone.
   const gutter = Math.round(geo.w * 0.028);
-  const brand = paintBrand(ctx, {
+  const lockup = paintLockup(ctx, {
     padX: geo.padX,
     canvasW: geo.w,
     left: geo.brand.left,
@@ -85,16 +85,32 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     scale: geo.brand.scale,
     maxWidth: geo.brand.width,
     name: nameBlock?.text ?? '',
-    tagline: taglineBlock?.text ?? '',
-    taglineWeight: theme.taglineWeight,
-    taglineColor: theme.taglineColor,
     icon: a.icon,
     palette,
     latinFont: theme.latinFont ?? 'Plus Jakarta Sans',
     arabicFont: theme.arabicFont ?? 'Cairo',
     rtl: geo.brand.rtl,
-    hidden: a.editing === 'appName' || a.editing === 'tagline' ? a.editing : null,
+    hidden: a.editing === 'appName' ? 'appName' : null,
   });
+
+  // The tagline is its own draw job, hanging from the name's baseline. It is painted
+  // after the lockup and before anything that measures the whole block.
+  const tagLine = taglineBlock?.visible
+    ? paintTagline(ctx, {
+        tagline: taglineBlock.text,
+        nameBaseline: lockup.name.baseline,
+        maxWidth: geo.brand.width,
+        canvasW: geo.w,
+        padX: geo.padX,
+        rtl: geo.brand.rtl,
+        arabicFont: theme.arabicFont ?? 'Cairo',
+        weight: theme.taglineWeight,
+        color: theme.taglineColor,
+        hidden: a.editing === 'tagline' ? 'tagline' : null,
+        scale: geo.brand.scale,
+      })
+    : null;
+  const brand = { ...lockup, tagline: tagLine, box: lockupBox(lockup.box, tagLine) };
 
   // Portrait: the copy clears the measured lockup and stops above the phone, so the
   // size is the largest that still fits its column in at most three runs.

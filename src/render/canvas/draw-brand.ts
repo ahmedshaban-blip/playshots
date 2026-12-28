@@ -17,9 +17,6 @@ export interface BrandOpts {
   /** the column the lockup owns: the name and tagline are shrunk to fit it */
   maxWidth: number;
   name: string;
-  tagline: string;
-  taglineWeight?: number;
-  taglineColor?: string;
   icon: HTMLImageElement | null;
   palette: Palette;
   latinFont: string;
@@ -65,16 +62,15 @@ export interface BrandLine {
   font: string;
 }
 
-/** What the lockup painted, line by line, and the whole block it covers. */
-export interface BrandPaint {
+/** What the lockup painted: the icon and the app name, and the block they cover. */
+export interface LockupPaint {
   box: BrandBox;
   /** the icon tile, which is not text and is never selected */
   tile: BrandBox;
   name: BrandLine;
-  tagline: BrandLine | null;
 }
 
-export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): BrandPaint {
+export function paintLockup(ctx: CanvasRenderingContext2D, o: BrandOpts): LockupPaint {
   const scale = o.scale ?? 1;
   // every size in the lockup is a fraction of the canvas width, so one factor
   // shrinks the whole block for a short, wide canvas
@@ -178,34 +174,9 @@ export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): BrandPa
     bottom: baseline,
   };
   const tile: BrandBox = { left: x, top: y, right: x + side, bottom: y + side };
-  const tagLine = paintTagline(ctx, {
-    tagline: o.tagline,
-    nameBaseline: baseline,
-    maxWidth: o.maxWidth,
-    canvasW: o.canvasW,
-    padX: o.padX,
-    rtl: o.rtl,
-    arabicFont: o.arabicFont,
-    weight: o.taglineWeight,
-    color: o.taglineColor,
-    hidden: o.hidden,
-    scale: o.scale,
-  });
-  if (!tagLine) return { box, tile, name: nameLine, tagline: null };
-  return {
-    box: {
-      left: Math.min(box.left, tagLine.box.left),
-      top: box.top,
-      right: Math.max(box.right, tagLine.box.right),
-      // the lockup's own bottom stays the line's nominal bottom: it is what places
-      // the phone frame, and that placement must not move with a glyph's tail
-      bottom: tagLine.top + tagLine.size,
-    },
-    tile,
-    name: nameLine,
-    tagline: tagLine,
-  };
+  return { box, tile, name: nameLine };
 }
+
 
 /**
  * The tagline: the name's second line, and a block of its own.
@@ -216,6 +187,22 @@ export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): BrandPa
  * that a lie. Everything it needs is passed in, including the name's baseline it
  * hangs from.
  */
+/**
+ * The box the whole lockup covers, once the tagline is in it.
+ *
+ * The bottom stays the tagline's nominal bottom rather than its glyphs' tail: it is
+ * what places the phone frame, and that placement must not move with a tail.
+ */
+export function lockupBox(box: BrandBox, tagline: BrandLine | null): BrandBox {
+  if (!tagline) return box;
+  return {
+    left: Math.min(box.left, tagline.box.left),
+    top: box.top,
+    right: Math.max(box.right, tagline.box.right),
+    bottom: tagline.top + tagline.size,
+  };
+}
+
 export interface TaglineOpts {
   tagline: string;
   /** the app name's baseline, in design px: the tagline hangs from it */
