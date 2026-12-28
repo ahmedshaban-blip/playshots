@@ -51,6 +51,12 @@ export interface Shot {
    * where the finger dropped it instead of snapping back to the layout's edge.
    */
   columnOffset?: number;
+  /**
+   * The share of the set type size the copy is held at while the side handle owns
+   * the column: the copy re-wraps and the box grows in lines instead of the glyphs
+   * shrinking. Unset means the layout fits the type to the column.
+   */
+  columnHold?: number;
   /** where the copy block sits, as an offset from the column the layout gives it */
   textX?: number;
   textY?: number;

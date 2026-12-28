@@ -58,6 +58,8 @@ export interface HeadlineLayout {
   widenTo: number;
   /** the narrowest column that still holds this copy at the floor, in design px */
   minWidth: number;
+  /** the share of the set size the column is holding the type at, 0 when it fits */
+  hold: number;
   /** even the widest column cannot hold this copy at the floor: it has to be shorter */
   cannotFit: boolean;
   runs: LayoutRun[];
@@ -90,6 +92,11 @@ export interface LayoutInput {
   weight?: number;
   /** the size the request asks for */
   base: number;
+  /**
+   * The side handle owns the column: hold the type at this share of the set size
+   * and let the copy re-wrap, instead of shrinking the glyphs to keep the lines.
+   */
+  holdSize?: number;
 }
 
 function splitHeadline(caption: string, accent: string): [string, string] {
@@ -225,10 +232,19 @@ export function layoutHeadline(o: LayoutInput): HeadlineLayout {
   const group1 = words.filter((w) => w.from < splitAt);
   const group2 = words.filter((w) => w.from >= splitAt);
 
+  // A column the user has taken in hand wraps the copy as one flow. The default
+  // split - the ink line, then the accent line - is a look, and it is also a wall:
+  // the accent can never join the first line however wide the column gets, so
+  // widening could not pull a word up. In the user's column the words move freely
+  // between lines, the way they do in the editor this follows.
+  const hold = Math.max(0, Math.min(1, o.holdSize ?? 0));
+  const flow = hold ? [...group1, ...group2] : null;
   const runsAt = (size: number, width: number): BareRun[] => {
     ctx.save();
     ctx.font = `${weight} ${size}px "${font}", system-ui, sans-serif`;
-    const out = [...wrapGroup(ctx, group1, width, size, font), ...wrapGroup(ctx, group2, width, size, font)];
+    const out = flow
+      ? wrapGroup(ctx, flow, width, size, font)
+      : [...wrapGroup(ctx, group1, width, size, font), ...wrapGroup(ctx, group2, width, size, font)];
     ctx.restore();
     return out;
   };
@@ -285,18 +301,21 @@ export function layoutHeadline(o: LayoutInput): HeadlineLayout {
   // the floor is enforced as a minimum whenever the column can hold it, so a size
   // request left over from another caption cannot drag the copy below readable
   const floorApplies = fits(floor, o.width);
-  const size = Math.max(floorApplies ? floor : 1, Math.min(o.base, maxFit));
+  // the size the user set, held while their column owns the wrap
+  const heldSize = hold ? Math.max(1, Math.round(o.base * hold)) : 0;
+  const size = heldSize || Math.max(floorApplies ? floor : 1, Math.min(o.base, maxFit));
   const runs = withCellsAt(size, o.width);
-  const needsWider = maxFit < floor;
+  const needsWider = heldSize ? !fits(size, o.width) : maxFit < floor;
 
   let widenTo = o.width;
   if (needsWider) {
     let lo = o.width;
     let hi = Math.max(o.width, o.maxWidth);
-    if (fits(floor, hi)) {
+    const target = heldSize || floor;
+    if (fits(target, hi)) {
       while (hi - lo > 1) {
         const mid = Math.floor((lo + hi) / 2);
-        if (fits(floor, mid)) hi = mid;
+        if (fits(target, mid)) hi = mid;
         else lo = mid;
       }
       widenTo = hi;
@@ -308,7 +327,18 @@ export function layoutHeadline(o: LayoutInput): HeadlineLayout {
   // the narrowest column that still reads: the handle stops there instead of
   // sliding the copy under the floor without saying anything
   let minWidth = widenTo;
-  if (!needsWider) {
+  if (!needsWider && heldSize) {
+    // the narrowest column that still holds the copy at the size it is drawn at:
+    // the handle stops here and says why, instead of shrinking the glyphs
+    let lo = 80;
+    let hi = o.width;
+    while (hi - lo > 1) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (fits(heldSize, mid)) hi = mid;
+      else lo = mid;
+    }
+    minWidth = hi;
+  } else if (!needsWider) {
     let lo = 80;
     let hi = o.width;
     // The narrowest column the copy still reads in at the store floor. The search
@@ -394,9 +424,9 @@ export function layoutHeadline(o: LayoutInput): HeadlineLayout {
   };
 
   // widening is only the answer if a wider column can actually reach the floor
-  const cannotFit = needsWider && widenTo >= o.maxWidth - 1 && !fits(floor, o.maxWidth);
+  const cannotFit = needsWider && widenTo >= o.maxWidth - 1 && !fits(size, o.maxWidth);
 
-  return { size, base: o.base, maxFit, floor, needsWider, widenTo, minWidth, cannotFit, runs: placed, lineHeight: lineHeight(size), box: column, tight, rtl };
+  return { size, base: o.base, maxFit, floor, needsWider, widenTo, minWidth, hold, cannotFit, runs: placed, lineHeight: lineHeight(size), box: column, tight, rtl };
 }
 
 /** Where the caret sits for a caption index, in design px. */

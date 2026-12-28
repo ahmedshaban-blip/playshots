@@ -122,6 +122,12 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     e.stopPropagation();
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+    // The first time a side handle takes the column, the type is pinned where it is
+    // drawn now: from here the wrap changes and the glyphs do not.
+    if (active.columnHold === undefined && layout) {
+      const held = layout.base > 0 ? Math.round((layout.size / layout.base) * 1000) / 1000 : 1;
+      studio.updateShot(active.id, { columnHold: Math.max(0.2, Math.min(1, held)) });
+    }
     drag.current = { startX: e.clientX, startY: e.clientY, startShare: col.share, startOffset: active.columnOffset ?? 0, baseWidth: col.baseWidth, edge: side };
     setResizing(true);
   };
@@ -138,7 +144,9 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     const wanted = d.startShare + grow / d.baseWidth;
     // The composer keeps the copy at or above the store floor on its own, so the
     // handle may narrow the column; refusing to move is what made it feel dead.
-    const minShare = Math.min(1, Math.max(0.35, layout.minWidth / d.baseWidth));
+    // with the type held, the floor is the column that still holds the copy at that
+    // size - not the 35% guard, which exists for the fitting layout
+    const minShare = Math.min(1, Math.max(layout.hold ? 0.05 : 0.35, layout.minWidth / d.baseWidth));
     const maxShare = col.maxShare ?? 1;
     // the handle stops at the width below which the copy stops reading, and says
     // so while the finger is still on it - not after the drag has ended

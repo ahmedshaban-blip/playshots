@@ -165,6 +165,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     rtl,
     weight: theme.headlineWeight || undefined,
     base: baseSize,
+    holdSize: shot.columnHold,
   });
   const headSize = layout.size;
   // Last resort only: when even the floor does not fit the column, the copy keeps
@@ -234,6 +235,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     pivot: { x: pivotX, y: pivotY },
     size: headSize,
     base: baseSize,
+    holdSize: shot.columnHold,
     maxFit: layout.maxFit,
     floor: layout.floor,
     needsWider: layout.needsWider,

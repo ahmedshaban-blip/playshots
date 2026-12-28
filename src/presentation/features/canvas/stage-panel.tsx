@@ -65,6 +65,7 @@ export function StagePanel({
     active?.phoneScale,
     active?.columnWidth,
     active?.columnOffset,
+    active?.columnHold,
     active?.textX,
     active?.textY,
     // the styled pieces of the headline: a per-word colour or weight is a run
