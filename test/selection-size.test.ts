@@ -26,7 +26,9 @@ test('the width handle is there at every zoom', () => {
 test('the pill stays thin next to the marks', () => {
   assert.ok(PILL_W_PX <= 4);
   assert.ok(PILL_H_PX <= 24);
-  assert.ok(HANDLE_TIGHT_PX < HANDLE_PX);
+  // the corner mark is one size at every zoom: 14px, measured off Canva's dot and
+  // kept there when the design is small, so it never becomes a blob or a speck
+  assert.equal(HANDLE_TIGHT_PX, HANDLE_PX);
 });
 
 test('a corner mark shrinks to fit the box it marks', async () => {
