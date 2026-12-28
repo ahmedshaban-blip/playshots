@@ -26,8 +26,12 @@ export interface ShotBlock {
 
 /** The blocks of a shot, in the order the canvas draws them. */
 export function shotBlocks(shot: Shot, theme: StudioTheme): ShotBlock[] {
+  // The app name and the tagline are the project's, not the shot's: they come from
+  // the theme, which is where the lockup is painted from. `shot.badge` is a
+  // different thing - the chip that sits on the headline - and it is drawn with the
+  // headline, not as a block of its own.
   const headline = shot.caption ?? '';
-  const name = shot.badge ?? '';
+  const name = theme.appName ?? '';
   const tagline = theme.tagline ?? '';
   return [
     { id: 'headline', text: headline, runs: shot.runs, visible: headline.trim().length > 0 },

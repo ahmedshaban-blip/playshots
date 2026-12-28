@@ -4,6 +4,7 @@ import { headlineInk, type Palette } from '../palette.ts';
 import { geometry } from '../../domain/rules/layout.ts';
 import { isArabic } from '../../domain/rules/caption.ts';
 import { layoutHeadline } from './headline-layout.ts';
+import { shotBlocks } from '../../domain/model/blocks.ts';
 import { paintWaves } from './draw-waves.ts';
 import { paintBrand } from './draw-brand.ts';
 import { paintShowcaseHeadline } from './draw-showcase-headline.ts';
@@ -48,6 +49,14 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   const palette: Palette = a.background ? a.palette : { ...a.palette, ink: headlineInk(a.palette, false) };
   const rtl = a.rtl ?? isArabic(shot.caption);
   const geo = geometry(size, shot, theme, rtl);
+  // The painter reads the text it draws from the block list, not from the fields
+  // behind it: one place decides what the copy is, and the blocks that are not
+  // drawn are not painted. The lockup still paints name and tagline together,
+  // because the icon, the name and the tagline are one unit on the page.
+  const blocks = shotBlocks(shot, theme);
+  const headlineBlock = blocks.find((b) => b.id === 'headline') ?? null;
+  const nameBlock = blocks.find((b) => b.id === 'appName') ?? null;
+  const taglineBlock = blocks.find((b) => b.id === 'tagline') ?? null;
   ctx.clearRect(0, 0, geo.w, geo.h);
 
   const showcase = theme.preset === 'showcase';
@@ -75,8 +84,8 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     top: geo.brand.top,
     scale: geo.brand.scale,
     maxWidth: geo.brand.width,
-    name: theme.appName,
-    tagline: theme.tagline,
+    name: nameBlock?.text ?? '',
+    tagline: taglineBlock?.text ?? '',
     taglineWeight: theme.taglineWeight,
     taglineColor: theme.taglineColor,
     icon: a.icon,
@@ -151,9 +160,9 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
   const baseSize = Math.round(geo.w * (geo.landscape ? 0.062 : 0.073) * theme.headlineScale);
   const layout = layoutHeadline({
     ctx,
-    caption: shot.caption,
+    caption: headlineBlock?.text ?? '',
     accent: shot.accent,
-    runs: shot.runs,
+    runs: headlineBlock?.runs,
     badge,
     left: columnLeft,
     width: columnWidth,
