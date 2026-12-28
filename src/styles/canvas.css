@@ -583,6 +583,11 @@
   background: var(--primary);
   color: var(--on-primary);
 }
+/* the menu's own button: pressed, but not a second slab of colour in the pill */
+.block-pill-btn.open {
+  background: #eef0f4;
+  color: #141926;
+}
 
 .block-pill-btn:disabled {
   opacity: 0.5;
@@ -592,3 +597,91 @@
 .block-pill-busy {
   font: 700 13px var(--ui);
 }
+
+/* A button the model cannot honour yet reads as disabled at a glance: muted, with a
+   slash through the glyph, and it says why on hover instead of doing nothing. */
+.block-pill-btn.off {
+  position: relative;
+  color: #9aa3ad;
+  cursor: not-allowed;
+}
+
+.block-pill-btn.off::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  top: 50%;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+
+/* the block menu: Canva's popover on a wide screen, a bottom sheet on a phone */
+.block-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  inset-inline-start: 0;
+  z-index: 40;
+  width: 230px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(20, 26, 38, .18), 0 1px 0 rgba(20, 26, 38, .06);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: #141926;
+  cursor: pointer;
+  text-align: start;
+}
+.menu-row:hover, .menu-row.on { background: #f1f2f6; }
+.menu-lbl { flex: 1 1 auto; }
+.menu-hint { color: #9aa3ad; font-size: 11px; letter-spacing: .2px; }
+.menu-chev { color: #9aa3ad; font-size: 15px; line-height: 1; }
+.menu-note { margin: 4px 10px 2px; font-size: 11px; color: #9aa3ad; }
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 2px;
+}
+.menu-cell {
+  height: 32px;
+  border: 1px solid #e3e6eb;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+  color: #141926;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.menu-cell:hover { background: #f1f2f6; }
+.block-menu.sheet {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 90;
+  width: auto;
+  max-height: 62vh;
+  border-radius: 16px 16px 0 0;
+  /* it sits over the phone's dock, not under it: the dock is 80 and keeps its grip clear */
+  padding: 10px 12px calc(84px + var(--kb-inset, 0px));
+  overflow: auto;
+}
+.block-menu.sheet .menu-row { height: 48px; font-size: 14px; border-radius: 10px; }
+.block-menu.sheet .menu-cell { height: 40px; font-size: 13px; }
