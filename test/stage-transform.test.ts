@@ -7,9 +7,11 @@ const base = { cw: 800, ch: 900, size, zoom: 1, panX: 0, panY: 0 };
 
 test('the design is centred and fits inside the padding', () => {
   const t = stageTransform(base);
-  assert.ok(Math.abs(t.scale - (900 - 56) / 1920) < 1e-9);
+  // the stage keeps 12px around the design, not 28: the design is the thing the
+  // user came for and the old padding spent two points of display scale on nothing
+  assert.ok(Math.abs(t.scale - (900 - 24) / 1920) < 1e-9);
   assert.ok(Math.abs(t.left - (800 - 1080 * t.scale) / 2) < 1e-6);
-  assert.ok(Math.abs(t.top - 28) < 1e-6);
+  assert.ok(Math.abs(t.top - 12) < 1e-6);
 });
 
 test('zoom scales around the same centre', () => {
