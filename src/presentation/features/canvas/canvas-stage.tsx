@@ -13,6 +13,7 @@ import { TextDock } from './text-dock.tsx';
 import { StageNotice } from './stage-notice.tsx';
 import { useStageEditing } from './use-stage-editing.ts';
 import { blockUnder, readBlockBox, readCopy, readHeadlineLayout } from './text-selection.ts';
+import { shotBlocks } from '../../../domain/model/blocks.ts';
 import type { TextBlockId } from '../../../domain/rules/text-runs.ts';
 import { boxToStage, pointToDesign, stageTransform, type Box } from '../../../domain/rules/stage-transform.ts';
 
@@ -69,13 +70,16 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
       point = { x: turned.pivot.x + dx * Math.cos(a) - dy * Math.sin(a), y: turned.pivot.y + dx * Math.sin(a) + dy * Math.cos(a) };
     }
     const layout = readHeadlineLayout();
-    // the headline is tapped on its column, which is where the copy may wrap; the
-    // name and the tagline are tapped on the ink they actually cover
+    // Every block the shot draws is a candidate, taken from the block list rather
+    // than from a list written here: the headline is tapped on its column, which is
+    // where the copy may wrap, and the name and the tagline on the ink they cover.
+    // The ids come from the block list; whether a block has anything to tap is the
+    // painted box's answer, not the model's: a block with no ink has no box, and a
+    // box is what a finger can land on.
     const candidates: { block: TextBlockId; box: Box }[] = [];
-    if (layout) candidates.push({ block: 'headline', box: layout.box });
-    for (const block of ['appName', 'tagline'] as const) {
-      const box = readBlockBox(block);
-      if (box) candidates.push({ block, box });
+    for (const drawn of shotBlocks(active, studio.theme)) {
+      const box = drawn.id === 'headline' ? layout?.box ?? null : readBlockBox(drawn.id);
+      if (box) candidates.push({ block: drawn.id, box });
     }
     const block = blockUnder(point, candidates);
     if (!block || !layout) return null;
