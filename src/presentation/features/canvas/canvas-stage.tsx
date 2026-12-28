@@ -10,6 +10,8 @@ import { TextInput } from './text-input.tsx';
 import { LineInput } from './line-input.tsx';
 import { SelectionFrame } from './selection-frame.tsx';
 import { TextDock } from './text-dock.tsx';
+import { BlockPill } from './block-pill.tsx';
+import { isBlockLocked } from '../../../domain/rules/block-lock.ts';
 import { StageNotice } from './stage-notice.tsx';
 import { useStageEditing } from './use-stage-editing.ts';
 import { blockUnder, readBlockBox, readCopy, readHeadlineLayout } from './text-selection.ts';
@@ -113,6 +115,12 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     if (!at) {
       pendingLeave.current = { x: event.clientX, y: event.clientY };
       gestures.onPointerDown(event);
+      return;
+    }
+    if (active && isBlockLocked(active, at.block)) {
+      // a locked block still selects - the pill is where it is unlocked - but it does
+      // not move, resize or open for editing
+      studio.setSelected(at.block);
       return;
     }
     editing.press(event, at.point, at.layout, at.block);
@@ -301,6 +309,7 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
         ));
       })()}
       {active && selected ? <SelectionFrame studio={studio} stage={stage} size={size} onNotice={setNotice} /> : null}
+      {active && selected ? <BlockPill studio={studio} stage={stage} size={size} /> : null}
       {active && editingBlock === 'headline' ? <TextInput studio={studio} stage={stage} size={size} fieldRef={fieldRef} /> : null}
       {active && (editingBlock === 'appName' || editingBlock === 'tagline') ? (
         <LineInput studio={studio} stage={stage} size={size} block={editingBlock} fieldRef={fieldRef} onDone={leave} />

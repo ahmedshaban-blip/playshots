@@ -86,6 +86,8 @@ export const EN: Record<string, string> = {
     modelId: 'Model id',
     sizeOptional: 'Size (optional)',
     apiKey: 'API key',
+    pillLock: 'Lock this block',
+    pillUnlock: 'Unlock this block',
     suggest: 'Suggest a headline',
     suggestAll: 'Suggest missing headlines',
     appName: 'App name',

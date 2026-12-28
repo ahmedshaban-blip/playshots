@@ -542,3 +542,53 @@
 .stage[data-mode='edit'] {
   cursor: text;
 }
+
+/* The pill above the selected block: 32px buttons with no gaps, white, stadium,
+   20px above the block, and it never takes a pointer event from the canvas. */
+.block-pill {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.18);
+  z-index: 6;
+}
+
+.block-pill-btn {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  border-radius: 16px;
+  cursor: pointer;
+  color: #0f1015;
+}
+
+.block-pill-btn svg {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.block-pill-btn.on {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.block-pill-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.block-pill-busy {
+  font: 700 13px var(--ui);
+}

@@ -1,3 +1,5 @@
+import type { TextBlockId } from '../rules/text-runs.ts';
+
 export type SizeKey = 'phone' | 'tab7' | 'tab10' | 'feature';
 export type Provider = 'gemini' | 'openai' | 'compatible' | 'cloudflare' | 'none';
 export type PropsMode = 'local' | 'ai' | 'none';
@@ -66,6 +68,8 @@ export interface Shot {
   textRotate?: number;
   /** the headline as styled spans; unset means it is still caption + accent */
   runs?: TextRun[];
+  /** the blocks the user has locked on this shot: they keep their place and their copy */
+  lockedBlocks?: TextBlockId[];
   offsetX: number;
   offsetY: number;
   phoneScale: number;

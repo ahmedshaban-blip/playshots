@@ -86,6 +86,8 @@ export const AR: Record<string, string> = {
     modelId: 'معرّف الموديل',
     sizeOptional: 'المقاس (اختياري)',
     apiKey: 'المفتاح',
+    pillLock: 'قفل البلوك',
+    pillUnlock: 'فتح القفل',
     suggest: 'اقترح عنوان',
     suggestAll: 'اقترح عناوين فاضية',
     appName: 'اسم التطبيق',
