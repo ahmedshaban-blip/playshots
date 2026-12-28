@@ -178,12 +178,70 @@ export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): BrandPa
     bottom: baseline,
   };
   const tile: BrandBox = { left: x, top: y, right: x + side, bottom: y + side };
-  if (!o.tagline.trim()) return { box, tile, name: nameLine, tagline: null };
+  const tagLine = paintTagline(ctx, {
+    tagline: o.tagline,
+    nameBaseline: baseline,
+    maxWidth: o.maxWidth,
+    canvasW: o.canvasW,
+    padX: o.padX,
+    rtl: o.rtl,
+    arabicFont: o.arabicFont,
+    weight: o.taglineWeight,
+    color: o.taglineColor,
+    hidden: o.hidden,
+    scale: o.scale,
+  });
+  if (!tagLine) return { box, tile, name: nameLine, tagline: null };
+  return {
+    box: {
+      left: Math.min(box.left, tagLine.box.left),
+      top: box.top,
+      right: Math.max(box.right, tagLine.box.right),
+      // the lockup's own bottom stays the line's nominal bottom: it is what places
+      // the phone frame, and that placement must not move with a glyph's tail
+      bottom: tagLine.top + tagLine.size,
+    },
+    tile,
+    name: nameLine,
+    tagline: tagLine,
+  };
+}
+
+/**
+ * The tagline: the name's second line, and a block of its own.
+ *
+ * It is painted by its own function so the tagline can be drawn, moved, hidden or
+ * left out as one block - the composer, the frame and the field all treat it as a
+ * block, and a painter that could only be reached through the whole lockup made
+ * that a lie. Everything it needs is passed in, including the name's baseline it
+ * hangs from.
+ */
+export interface TaglineOpts {
+  tagline: string;
+  /** the app name's baseline, in design px: the tagline hangs from it */
+  nameBaseline: number;
+  maxWidth: number;
+  canvasW: number;
+  padX: number;
+  rtl: boolean;
+  arabicFont: string;
+  weight?: number;
+  color?: string;
+  hidden?: 'appName' | 'tagline' | null;
+  scale?: number;
+}
+
+export function paintTagline(ctx: CanvasRenderingContext2D, o: TaglineOpts): BrandLine | null {
+  if (!o.tagline.trim()) return null;
+  const scale = o.scale ?? 1;
+  const frac = (v: number) => Math.round(o.canvasW * v * scale);
+  const baseline = o.nameBaseline;
+  const ink = '#0F172A';
 
   const baseTag = frac(0.0315);
   // Same weight and same ink as the name by default: the tagline is the name's
   // second line, not a caption in another colour.
-  const tagWeight = o.taglineWeight || 700;
+  const tagWeight = o.weight || 700;
   const tagFont = (size: number) => `${tagWeight} ${size}px "${o.arabicFont}", system-ui, sans-serif`;
   ctx.save();
   ctx.font = tagFont(baseTag);
@@ -200,7 +258,7 @@ export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): BrandPa
   const tagWidth = tagMetrics.width;
   const tagTop = baseline + frac(0.0204);
   const tagX = o.rtl ? o.canvasW - o.padX : o.padX;
-  ctx.fillStyle = o.taglineColor || ink;
+  ctx.fillStyle = o.color || ink;
   ctx.textAlign = o.rtl ? 'right' : 'left';
   ctx.direction = o.rtl ? 'rtl' : 'ltr';
   ctx.textBaseline = 'top';
@@ -229,26 +287,15 @@ export function paintBrand(ctx: CanvasRenderingContext2D, o: BrandOpts): BrandPa
     // where the drawn glyphs sit: the field puts its own baseline here, so the
     // text does not jump when the canvas hands it over
     baseline: tagTop + (tagMetrics.fontBoundingBoxAscent || tagSize * 0.8),
-    color: o.taglineColor || ink,
+    color: o.color || ink,
     x: tagX,
     align: o.rtl ? 'right' : 'left',
     font: o.arabicFont,
   };
 
-  return {
-    box: {
-      left: Math.min(box.left, tagLine.box.left),
-      top: box.top,
-      right: Math.max(box.right, tagLine.box.right),
-      // the lockup's own bottom stays the line's nominal bottom: it is what places
-      // the phone frame, and that placement must not move with a glyph's tail
-      bottom: tagTop + tagSize,
-    },
-    tile,
-    name: nameLine,
-    tagline: tagLine,
-  };
+  return tagLine;
 }
+
 
 /**
  * Where a line's glyphs actually land, measured by drawing them once on a scratch
