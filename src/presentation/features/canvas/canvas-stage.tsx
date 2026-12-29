@@ -17,6 +17,7 @@ import { StageNotice } from './stage-notice.tsx';
 import { useStageEditing } from './use-stage-editing.ts';
 import { blockUnder, readBlockBox, readCopy, readHeadlineLayout } from './text-selection.ts';
 import { shotBlocks } from '../../../domain/model/blocks.ts';
+import { brandTheme } from '../../../domain/rules/brand.ts';
 import type { BlockId } from '../../../domain/rules/text-runs.ts';
 import { boxToStage, pointToDesign, stageTransform, type Box } from '../../../domain/rules/stage-transform.ts';
 
@@ -92,7 +93,9 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     // painted box's answer, not the model's: a block with no ink has no box, and a
     // box is what a finger can land on.
     const candidates: { block: BlockId; box: Box }[] = [];
-    for (const drawn of shotBlocks(active, studio.theme)) {
+    // The blocks are read through the branded theme - the one the painter draws - or
+    // a name that lives in the settings rather than the theme has no box to tap.
+    for (const drawn of shotBlocks(active, brandTheme(studio.theme, studio.settings))) {
       // a deleted block is not on the page, so nothing there is tappable
       if (!drawn.visible) continue;
       const box = drawn.id === 'headline' ? layout?.box ?? null : readBlockBox(drawn.id);

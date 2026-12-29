@@ -6,6 +6,7 @@ import { runsOf } from '../../../domain/rules/text-runs.ts';
 import { retextRuns } from '../../../domain/rules/run-edits.ts';
 import { isBlockLocked, toggleBlockLock } from '../../../domain/rules/block-lock.ts';
 import { readCopy } from './text-selection.ts';
+import { brandTheme } from '../../../domain/rules/brand.ts';
 import { otherLangOf } from '../../../domain/rules/translate.ts';
 import { AlignGrid } from './align-grid.tsx';
 
@@ -49,7 +50,7 @@ export function BlockMenu({ studio, size, onClose }: { studio: Studio; size: Pla
     ? active.caption
     : free
       ? active.texts?.find((t) => `free:${t.id}` === block)?.text ?? ''
-      : block === 'appName' ? studio.theme.appName : studio.theme.tagline;
+      : block === 'appName' ? brandTheme(studio.theme, studio.settings).appName : brandTheme(studio.theme, studio.settings).tagline;
   const locked = isBlockLocked(active, block);
   // where the translate row would take this block, said on the row itself
   const target = otherLangOf(text) === 'ar' ? 'AR' : 'EN';

@@ -5,6 +5,7 @@ import { indexAt } from '../../../render/canvas/headline-layout.ts';
 import type { BlockId } from '../../../domain/rules/text-runs.ts';
 import type { BrandLine } from '../../../render/canvas/draw-brand.ts';
 import { readBlockBox, readCopy } from './text-selection.ts';
+import { isDoubleTap } from '../../../domain/rules/tap-rule.ts';
 import { inkCtx } from './ink-canvas.ts';
 import type { Studio } from '../../state/use-studio.ts';
 import type { StageApi, StageView } from './use-stage-view.ts';
@@ -104,23 +105,19 @@ export function useStageEditing(studio: Studio, stage: StageApi, size: PlaySize,
     (e: React.PointerEvent, point: { x: number; y: number }, layout: HeadlineLayout, which: BlockId) => {
       const now = e.timeStamp || Date.now();
       const prev = lastTap.current;
-      // A tap on the block that is already selected opens it for editing, however
-      // long ago it was selected: that is the rule in the editor this follows, and
-      // a 320ms window made a deliberate second tap look ignored. The window still
-      // covers the other case, a tap on a block that was not selected yet.
-      // A block the user added is dragged by its first press: only a real double tap
-      // opens it for typing, or the copy could never be moved once it was selected.
-      const free = which.startsWith('free:');
-      const already = studio.selected === which && !free;
-      const quick = already || (prev !== null && now - prev.at < DOUBLE_TAP_MS);
-      const near = already || (prev !== null && Math.abs(prev.x - e.clientX) < DOUBLE_TAP_SLOP_PX && Math.abs(prev.y - e.clientY) < DOUBLE_TAP_SLOP_PX);
+      // Selection has no say in it: a tap on a block that is already selected is still
+      // a tap, and it stays in transform mode. Only a second tap in the same place
+      // within the window opens the text, which is also what leaves a selected block
+      // draggable.
+      const double = isDoubleTap(prev, { at: now, x: e.clientX, y: e.clientY }, DOUBLE_TAP_MS, DOUBLE_TAP_SLOP_PX);
       lastTap.current = { at: now, x: e.clientX, y: e.clientY };
       studio.setSelected(which);
-      if (!quick || !near) {
+      if (!double) {
         modeRef.current = 'transform';
         setMode('transform');
         return;
       }
+      const free = which.startsWith('free:');
       // The headline wraps, so its caret comes from the line the tap landed on;
       // a lockup line is one line, so the caret comes from the tap's own x.
       const line = which === 'headline' || which.startsWith('free:') ? null : readCopy()?.lines?.[which as 'appName' | 'tagline'] ?? null;
