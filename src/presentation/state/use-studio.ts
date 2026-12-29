@@ -208,6 +208,8 @@ export function useStudio() {
   const blockActions = useBlockActions({
     active,
     theme,
+    settings,
+    commitBrand,
     appName: settings.appName.trim() || theme.appName,
     tagline: settings.tagline.trim() || theme.tagline,
     updateShot,
@@ -310,6 +312,7 @@ export function useStudio() {
     duplicateBlock: blockActions.duplicateBlock,
     moveBlock: blockActions.moveBlock,
     setText: blockActions.setText,
+    translateBlock: blockActions.translateBlock,
   };
 }
 

@@ -1,9 +1,10 @@
 import { useCallback } from 'react';
-import type { Shot, StudioTheme } from '../../domain/model/types.ts';
+import type { Settings, Shot, StudioTheme } from '../../domain/model/types.ts';
 import type { BlockId } from '../../domain/rules/text-runs.ts';
 import type { Box } from '../../domain/rules/stage-transform.ts';
 import { withBlockDeleted, withBlockRestored } from '../../domain/rules/block-edits.ts';
 import { duplicatePlace } from '../../domain/rules/duplicate-place.ts';
+import { useBlockTranslate } from './use-block-translate.ts';
 
 /** What the user can do to one text block: add a copy of it, move it, take it away. */
 export interface BlockActions {
@@ -12,6 +13,8 @@ export interface BlockActions {
   moveBlock: (block: BlockId, x: number, y: number) => void;
   /** a free block's copy, replaced whole: the layout's blocks own their text elsewhere */
   setText: (block: BlockId, text: string) => void;
+  /** the block's copy in the other language, with nothing else about it touched */
+  translateBlock: (block: BlockId) => Promise<void>;
 }
 
 const freeId = (block: BlockId) => (block.startsWith('free:') ? block.slice(5) : null);
@@ -28,6 +31,8 @@ const uid = () => Math.random().toString(36).slice(2, 9);
  */
 export function useBlockActions(args: {
   active: Shot | null;
+  settings: Settings;
+  commitBrand: (block: 'appName' | 'tagline', text: string) => void;
   theme: StudioTheme;
   appName: string;
   tagline: string;
@@ -35,7 +40,7 @@ export function useBlockActions(args: {
   setSelected: (block: BlockId | null) => void;
   notify: (text: string, action?: { label: string; run: () => void }) => void;
 }): BlockActions {
-  const { active, theme, appName, tagline, updateShot, setSelected, notify } = args;
+  const { active, theme, appName, tagline, settings, commitBrand, updateShot, setSelected, notify } = args;
 
   const textOf = useCallback(
     (block: BlockId): string => {
@@ -128,5 +133,12 @@ export function useBlockActions(args: {
     [active, updateShot],
   );
 
-  return { duplicateBlock, deleteBlock, moveBlock, setText };
+  const translate = useBlockTranslate({ active, settings, updateShot, commitBrand, notify });
+
+  const translateBlock = useCallback(
+    (block: BlockId) => translate(block, textOf(block)),
+    [translate, textOf],
+  );
+
+  return { duplicateBlock, deleteBlock, moveBlock, setText, translateBlock };
 }
