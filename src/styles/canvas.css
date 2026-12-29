@@ -621,11 +621,11 @@
 /* the block menu: Canva's popover on a wide screen, a bottom sheet on a phone */
 .block-menu {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   inset-inline-start: 0;
   z-index: 40;
   width: 230px;
-  padding: 6px;
+  padding: 8px;
   border-radius: 12px;
   background: #fff;
   box-shadow: 0 12px 32px rgba(20, 26, 38, .18), 0 1px 0 rgba(20, 26, 38, .06);
@@ -639,7 +639,7 @@
   justify-content: space-between;
   gap: 10px;
   height: 34px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -652,7 +652,18 @@
 .menu-row:hover, .menu-row.on { background: #f1f2f6; }
 .menu-lbl { flex: 1 1 auto; }
 .menu-hint { color: #9aa3ad; font-size: 11px; letter-spacing: .2px; }
-.menu-chev { color: #9aa3ad; font-size: 15px; line-height: 1; }
+.menu-chev {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  stroke: #9aa3ad;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* the menu's own edge: it sits clear of the pill and is not read as part of it */
+.block-menu { border: 1px solid #eceef2; }
 .menu-note { margin: 4px 10px 2px; font-size: 11px; color: #9aa3ad; }
 .menu-grid {
   display: grid;
@@ -685,3 +696,4 @@
 }
 .block-menu.sheet .menu-row { height: 48px; font-size: 14px; border-radius: 10px; }
 .block-menu.sheet .menu-cell { height: 40px; font-size: 13px; }
+.block-menu[dir='rtl'] .menu-chev { transform: scaleX(-1); }

@@ -6,7 +6,15 @@ import { runsOf } from '../../../domain/rules/text-runs.ts';
 import { retextRuns } from '../../../domain/rules/run-edits.ts';
 import { isBlockLocked, toggleBlockLock } from '../../../domain/rules/block-lock.ts';
 import { readCopy } from './text-selection.ts';
+import { otherLangOf } from '../../../domain/rules/translate.ts';
 import { AlignGrid } from './align-grid.tsx';
+
+/** The submenu mark: drawn, not typed, so it cannot be read as a stray bracket. */
+const Chevron = () => (
+  <svg className="menu-chev" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M9 5l7 7-7 7" />
+  </svg>
+);
 
 /**
  * The block menu, behind the pill's three dots.
@@ -43,6 +51,8 @@ export function BlockMenu({ studio, size, onClose }: { studio: Studio; size: Pla
       ? active.texts?.find((t) => `free:${t.id}` === block)?.text ?? ''
       : block === 'appName' ? studio.theme.appName : studio.theme.tagline;
   const locked = isBlockLocked(active, block);
+  // where the translate row would take this block, said on the row itself
+  const target = otherLangOf(text) === 'ar' ? 'AR' : 'EN';
   // the name and the tagline are the project's, not the shot's: translating one would
   // rewrite that block on every shot, which is not the block the user picked
   const canTranslate = block === 'headline' || free;
@@ -86,12 +96,13 @@ export function BlockMenu({ studio, size, onClose }: { studio: Studio; size: Pla
           {canTranslate ? (
             <button type="button" className={busy ? 'menu-row on' : 'menu-row'} disabled={busy} onClick={() => void translate()}>
               <span className="menu-lbl">{busy ? t('menuTranslating') : t('menuTranslate')}</span>
+              <span className="menu-hint">{target}</span>
             </button>
           ) : null}
           {record?.layout ? (
             <button type="button" className="menu-row" onClick={() => setAlign(true)}>
               <span className="menu-lbl">{t('menuAlign')}</span>
-              <span className="menu-chev" aria-hidden="true">›</span>
+              <Chevron />
             </button>
           ) : null}
           <button type="button" className="menu-row" onClick={lock} aria-pressed={locked}>
