@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlaySize } from '../../../domain/model/types.ts';
 import type { HeadlineLayout } from '../../../render/canvas/headline-layout.ts';
 import { indexAt } from '../../../render/canvas/headline-layout.ts';
-import type { TextBlockId } from '../../../domain/rules/text-runs.ts';
+import type { BlockId } from '../../../domain/rules/text-runs.ts';
 import type { BrandLine } from '../../../render/canvas/draw-brand.ts';
 import { readBlockBox, readCopy } from './text-selection.ts';
 import { inkCtx } from './ink-canvas.ts';
@@ -74,7 +74,7 @@ export function useStageEditing(studio: Studio, stage: StageApi, size: PlaySize,
   const [mode, setMode] = useState<StageMode>('idle');
   // which block's field is open: the headline is a wrapped block, the app name
   // and the tagline are one line each, and they edit differently
-  const [block, setBlock] = useState<TextBlockId | null>(null);
+  const [block, setBlock] = useState<BlockId | null>(null);
   // the mode a handler can trust inside the gesture that changed it
   const modeRef = useRef<StageMode>('idle');
   const lastTap = useRef<{ at: number; x: number; y: number } | null>(null);
@@ -101,7 +101,7 @@ export function useStageEditing(studio: Studio, stage: StageApi, size: PlaySize,
 
   /** A press inside a block: the first selects it, the second opens it for editing. */
   const press = useCallback(
-    (e: React.PointerEvent, point: { x: number; y: number }, layout: HeadlineLayout, which: TextBlockId) => {
+    (e: React.PointerEvent, point: { x: number; y: number }, layout: HeadlineLayout, which: BlockId) => {
       const now = e.timeStamp || Date.now();
       const prev = lastTap.current;
       // A tap on the block that is already selected opens it for editing, however
@@ -120,7 +120,7 @@ export function useStageEditing(studio: Studio, stage: StageApi, size: PlaySize,
       }
       // The headline wraps, so its caret comes from the line the tap landed on;
       // a lockup line is one line, so the caret comes from the tap's own x.
-      const line = which === 'headline' ? null : readCopy()?.lines?.[which] ?? null;
+      const line = which === 'headline' || which.startsWith('free:') ? null : readCopy()?.lines?.[which as 'appName' | 'tagline'] ?? null;
       const box = which === 'headline' ? layout.box : readBlockBox(which);
       const glyph = which === 'headline' ? layout.size : line?.size ?? 0;
       if (!box || !glyph) return;

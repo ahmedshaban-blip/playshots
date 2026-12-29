@@ -3,7 +3,7 @@ import type { PlaySize, Shot, StudioTheme } from '../../../domain/model/types.ts
 import { clampOffset, geometry } from '../../../domain/rules/layout.ts';
 import { pinchFactor, zoomAround } from '../../../domain/rules/zoom.ts';
 import { snapToGuides, type Guide } from '../../../domain/rules/align-guides.ts';
-import type { TextBlockId } from '../../../domain/rules/text-runs.ts';
+import type { BlockId } from '../../../domain/rules/text-runs.ts';
 import { readCopy } from './text-selection.ts';
 import type { StageView } from './use-stage-view.ts';
 
@@ -19,7 +19,11 @@ interface Args {
   invalidate: (quality?: number, interactive?: boolean) => void;
   reset: () => void;
   /** the block a drag is moving, so the guides skip it when they look for peers */
-  block: TextBlockId | null;
+  block: BlockId | null;
+  /** the selected block's own place, in the same units the drag writes back */
+  offset?: { x: number; y: number };
+  /** where the drag puts the block: the shot's copy, or a block the shot holds */
+  onMove?: (x: number, y: number) => void;
 }
 
 type Mode = 'none' | 'phone' | 'pan' | 'pinch' | 'copy';
@@ -68,8 +72,8 @@ export function useStageGestures(a: Args) {
         offsetY: a.shot.offsetY,
         panX: a.view.panX,
         panY: a.view.panY,
-        textX: a.shot.textX ?? 0,
-        textY: a.shot.textY ?? 0,
+        textX: a.offset?.x ?? a.shot.textX ?? 0,
+        textY: a.offset?.y ?? a.shot.textY ?? 0,
       };
       setDragging(true);
     },
@@ -108,8 +112,8 @@ export function useStageGestures(a: Args) {
         offsetY: a.shot.offsetY,
         panX: a.view.panX,
         panY: a.view.panY,
-        textX: a.shot.textX ?? 0,
-        textY: a.shot.textY ?? 0,
+        textX: a.offset?.x ?? a.shot.textX ?? 0,
+        textY: a.offset?.y ?? a.shot.textY ?? 0,
       };
       setDragging(true);
     },
@@ -171,7 +175,8 @@ export function useStageGestures(a: Args) {
           clamp();
         }
         setGuides(next);
-        a.onShot({ textX: Math.round(nx), textY: Math.round(ny) });
+        if (a.onMove) a.onMove(nx, ny);
+        else a.onShot({ textX: Math.round(nx), textY: Math.round(ny) });
         a.invalidate(0.5, true);
         return;
       }

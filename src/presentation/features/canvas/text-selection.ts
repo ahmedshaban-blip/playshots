@@ -1,13 +1,13 @@
 import { inside, type Box } from '../../../domain/rules/stage-transform.ts';
 import type { HeadlineLayout } from '../../../render/canvas/headline-layout.ts';
-import type { TextBlockId } from '../../../domain/rules/text-runs.ts';
+import type { BlockId, TextBlockId } from '../../../domain/rules/text-runs.ts';
 import type { BrandLine } from '../../../render/canvas/draw-brand.ts';
 
 export interface CopyRecord {
   brand?: Box;
   headline?: Box;
   /** every text element's painted box, keyed by the block it belongs to */
-  blocks?: Partial<Record<TextBlockId, Box>>;
+  blocks?: Partial<Record<BlockId, Box>>;
   /** the app name and the tagline as they were drawn: face, size and anchor */
   lines?: Partial<Record<TextBlockId, BrandLine>>;
   layout?: HeadlineLayout;
@@ -34,8 +34,8 @@ export interface CopyRecord {
  */
 export function blockUnder(
   point: { x: number; y: number },
-  candidates: { block: TextBlockId; box: Box }[],
-): TextBlockId | null {
+  candidates: { block: BlockId; box: Box }[],
+): BlockId | null {
   const under = candidates.filter((c) => inside(c.box, point.x, point.y));
   if (!under.length) return null;
   under.sort(
@@ -57,7 +57,7 @@ export function readCopy(): CopyRecord | null {
  * element needs nothing but its own line in the composer: the frame, the hit test
  * and the field all read the box the pixels came from.
  */
-export function readBlockBox(id: TextBlockId): Box | null {
+export function readBlockBox(id: BlockId): Box | null {
   const record = readCopy();
   const box = record?.blocks?.[id] ?? (id === 'headline' ? record?.headline : undefined);
   if (!box || !Number.isFinite(box.left) || box.right <= box.left || box.bottom <= box.top) return null;

@@ -102,6 +102,8 @@ export const AR: Record<string, string> = {
     blockDeleted: 'تم مسح البلوك',
     blockRestored: 'رجع البلوك تاني',
     undo: 'تراجع',
+    pillDuplicate: 'نسخ البلوك',
+    blockDuplicated: 'تم نسخ البلوك',
     pillDuplicateWhy: 'النسخ محتاج أكتر من بلوك من نفس النوع — لسه مش مبني',
     pillDeleteWhy: 'المسح محتاج تراجع (undo) الأول',
     pillNotYet: 'المزيد لسه مش مبني',

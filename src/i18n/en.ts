@@ -102,6 +102,8 @@ export const EN: Record<string, string> = {
     blockDeleted: 'Block deleted',
     blockRestored: 'Block restored',
     undo: 'Undo',
+    pillDuplicate: 'Duplicate block',
+    blockDuplicated: 'Block duplicated',
     pillDuplicateWhy: 'Duplicate needs a second block of the same kind — not built yet',
     pillDeleteWhy: 'Delete needs undo first',
     pillNotYet: 'More is not built yet',

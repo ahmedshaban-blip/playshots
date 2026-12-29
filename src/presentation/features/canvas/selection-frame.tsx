@@ -43,6 +43,29 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
   const record = readCopy();
   const wrap = stage.wrapRef.current;
   const active = studio.active;
+  // A pointerup can be missed when the element under the finger is re-rendered
+  // mid-drag (a height or width change repaints the block), and the frame would
+  // then stay on the box instead of going back to the ink. One window listener
+  // ends the drag whatever the element did.
+  useEffect(() => {
+    if (!resizing) return;
+    const end = () => {
+      drag.current = null;
+      scaleDrag.current = null;
+      heightDrag.current = null;
+      rotateDrag.current = null;
+      setResizing(false);
+      setLive(null);
+      setLiveDeg(null);
+    };
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    return () => {
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    };
+  });
+
   if (!block || !wrap || !active) return null;
   // The frame outlines whichever block is selected: the headline hugs its ink,
   // and so do the app name and the tagline, each from its own painted box.
@@ -247,21 +270,6 @@ export function SelectionFrame({ studio, stage, size, onNotice }: { studio: Stud
     setLive(null);
     setLiveDeg(null);
   };
-
-  // A pointerup can be missed when the element under the finger is re-rendered
-  // mid-drag (a height or width change repaints the block), and the frame would
-  // then stay on the box instead of going back to the ink. One window listener
-  // ends the drag whatever the element did.
-  useEffect(() => {
-    if (!resizing) return;
-    const end = () => onUp();
-    window.addEventListener('pointerup', end);
-    window.addEventListener('pointercancel', end);
-    return () => {
-      window.removeEventListener('pointerup', end);
-      window.removeEventListener('pointercancel', end);
-    };
-  });
 
   // Canva puts every dot centred on the frame's own line, so the marks sit on the
   // corners and not beside them: the dot's centre is the corner, and its 32px hit

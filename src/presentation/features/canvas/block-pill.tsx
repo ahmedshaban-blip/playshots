@@ -71,7 +71,8 @@ export function BlockPill({ studio, stage, size }: { studio: Studio; stage: Stag
   const layout = block === 'headline' ? readHeadlineLayout() : null;
   const ink = block && block === 'headline' ? layout?.tight ?? layout?.box ?? null : block ? readBlockBox(block) : null;
   if (!block || !active || !wrap || !ink || !anchor) return null;
-  const locked = isBlockLocked(active, block);
+  const free = block.startsWith('free:');
+  const locked = !free && isBlockLocked(active, block as never);
   const busy = studio.suggest.suggesting === active.id;
   // the headline is the only block the copy generator writes
   const canSuggest = block === 'headline';
@@ -86,7 +87,6 @@ export function BlockPill({ studio, stage, size }: { studio: Studio; stage: Stag
   const room = anchor.top - 4;
   const gap = Math.min(GAP_ABOVE, Math.max(0, room - BTN));
   const top = Math.max(4, anchor.top - gap - BTN);
-  const soon = (why: string) => ({ disabled: true, title: why, 'aria-disabled': true as const });
   return (
     <div
       className="block-pill"
@@ -103,11 +103,11 @@ export function BlockPill({ studio, stage, size }: { studio: Studio; stage: Stag
         className={locked ? 'block-pill-btn on' : 'block-pill-btn'}
         title={locked ? t('pillUnlock') : t('pillLock')}
         aria-pressed={locked}
-        onClick={() => studio.updateShot(active.id, { lockedBlocks: toggleBlockLock(active, block) })}
+        onClick={() => studio.updateShot(active.id, { lockedBlocks: toggleBlockLock(active, block as never) })}
       >
         <LockIcon />
       </button>
-      <button type="button" className="block-pill-btn off" {...soon(t('pillDuplicateWhy'))}>
+      <button type="button" className="block-pill-btn" title={t('pillDuplicate')} onClick={() => studio.duplicateBlock(block, ink)}>
         <CopyStackIcon />
       </button>
       <button

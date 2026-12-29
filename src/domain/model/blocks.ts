@@ -1,5 +1,5 @@
 import type { Shot, StudioTheme, TextRun } from './types.ts';
-import type { TextBlockId } from '../rules/text-runs.ts';
+import type { BlockId } from '../rules/text-runs.ts';
 
 /**
  * The text on a shot, as a list.
@@ -15,7 +15,7 @@ import type { TextBlockId } from '../rules/text-runs.ts';
  * the source of truth until the painter loops over this list instead of them.
  */
 export interface ShotBlock {
-  id: TextBlockId;
+  id: BlockId;
   /** the block's own copy, as it is drawn */
   text: string;
   /** the headline's styled spans; the name and the tagline have none yet */
@@ -34,7 +34,13 @@ export function shotBlocks(shot: Shot, theme: StudioTheme): ShotBlock[] {
   const headline = shot.caption ?? '';
   const name = theme.appName ?? '';
   const tagline = theme.tagline ?? '';
+  const free: ShotBlock[] = (shot.texts ?? []).map((t) => ({
+    id: `free:${t.id}` as BlockId,
+    text: t.text,
+    visible: t.text.trim().length > 0,
+  }));
   return [
+    ...free,
     { id: 'headline', text: headline, runs: shot.runs, visible: headline.trim().length > 0 && !gone.includes('headline') },
     { id: 'appName', text: name, visible: name.trim().length > 0 && !gone.includes('appName') },
     { id: 'tagline', text: tagline, visible: tagline.trim().length > 0 && !gone.includes('tagline') },
@@ -42,6 +48,6 @@ export function shotBlocks(shot: Shot, theme: StudioTheme): ShotBlock[] {
 }
 
 /** One block by id, or null when the shot does not draw it. */
-export function blockById(shot: Shot, theme: StudioTheme, id: TextBlockId): ShotBlock | null {
+export function blockById(shot: Shot, theme: StudioTheme, id: BlockId): ShotBlock | null {
   return shotBlocks(shot, theme).find((b) => b.id === id && b.visible) ?? null;
 }

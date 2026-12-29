@@ -31,6 +31,18 @@ export interface TextRun {
   scale?: number;
 }
 
+/**
+ * A text block the user added to a shot - what a duplicate becomes. It carries its
+ * own copy and its own place on the page, in design px, so it belongs to the shot
+ * rather than to the layout.
+ */
+export interface FreeText {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+}
+
 export interface Shot {
   id: string;
   src: string;
@@ -76,6 +88,8 @@ export interface Shot {
    * one is a single change and never a retype.
    */
   deletedBlocks?: TextBlockId[];
+  /** text blocks the user added to this shot, drawn over the copy the layout places */
+  texts?: FreeText[];
   offsetX: number;
   offsetY: number;
   phoneScale: number;

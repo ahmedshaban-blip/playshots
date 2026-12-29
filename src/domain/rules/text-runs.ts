@@ -45,6 +45,9 @@ export function runsText(runs: TextRun[]): string {
  */
 export type TextBlockId = 'headline' | 'appName' | 'tagline';
 
+/** A text block on a shot: one of the three the layout gives, or a text the user added. */
+export type BlockId = TextBlockId | `free:${string}`;
+
 export interface TextBlock {
   id: TextBlockId;
   runs: TextRun[];

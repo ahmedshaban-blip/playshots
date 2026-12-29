@@ -34,7 +34,14 @@ export function BlockMenu({ studio, size, onClose }: { studio: Studio; size: Pla
     return () => { window.removeEventListener('pointerdown', away); window.removeEventListener('keydown', esc); };
   }, [onClose]);
   if (!block || !active) return null;
-  const text = block === 'headline' ? active.caption : block === 'appName' ? studio.theme.appName : studio.theme.tagline;
+  const text =
+    block === 'headline'
+      ? active.caption
+      : block.startsWith('free:')
+        ? active.texts?.find((t) => `free:${t.id}` === block)?.text ?? ''
+        : block === 'appName'
+          ? studio.theme.appName
+          : studio.theme.tagline;
   const copy = async () => {
     try { await navigator.clipboard.writeText(text); setNote(t('menuCopied')); } catch { setNote(t('menuCopyDenied')); }
   };
@@ -43,7 +50,8 @@ export function BlockMenu({ studio, size, onClose }: { studio: Studio; size: Pla
       const next = (await navigator.clipboard.readText()).trim();
       if (!next) return;
       if (block === 'headline') studio.updateShot(active.id, { caption: next, runs: retextRuns(runsOf(active), next) });
-      else studio.commitBrand(block, next);
+      else if (!block.startsWith('free:')) studio.commitBrand(block as 'appName' | 'tagline', next);
+      else studio.setText(block, next);
       onClose();
     } catch { setNote(t('menuPasteDenied')); }
   };

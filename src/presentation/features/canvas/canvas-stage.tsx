@@ -16,10 +16,10 @@ import { StageNotice } from './stage-notice.tsx';
 import { useStageEditing } from './use-stage-editing.ts';
 import { blockUnder, readBlockBox, readCopy, readHeadlineLayout } from './text-selection.ts';
 import { shotBlocks } from '../../../domain/model/blocks.ts';
-import type { TextBlockId } from '../../../domain/rules/text-runs.ts';
+import type { BlockId } from '../../../domain/rules/text-runs.ts';
 import { boxToStage, pointToDesign, stageTransform, type Box } from '../../../domain/rules/stage-transform.ts';
 
-export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; stage: StageApi; editingRef: React.RefObject<TextBlockId | null> }) {
+export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; stage: StageApi; editingRef: React.RefObject<BlockId | null> }) {
   const { t } = useI18n();
   const size = sizeByKey(studio.sizeKey);
   const active = studio.active;
@@ -41,6 +41,17 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     invalidate: stage.invalidate,
     reset: stage.reset,
     block: studio.selected,
+    // the selected block's own place: the copy's offsets for the layout's blocks, the
+    // free block's own x/y for text the shot holds
+    offset: (() => {
+      const sel = studio.selected;
+      if (!sel || !active) return undefined;
+      const free = sel.startsWith('free:') ? active.texts?.find((t) => `free:${t.id}` === sel) : null;
+      return free ? { x: free.x, y: free.y } : { x: active.textX ?? 0, y: active.textY ?? 0 };
+    })(),
+    onMove: (x, y) => {
+      if (studio.selected) studio.moveBlock(studio.selected, x, y);
+    },
   });
 
   /**
@@ -78,7 +89,7 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     // The ids come from the block list; whether a block has anything to tap is the
     // painted box's answer, not the model's: a block with no ink has no box, and a
     // box is what a finger can land on.
-    const candidates: { block: TextBlockId; box: Box }[] = [];
+    const candidates: { block: BlockId; box: Box }[] = [];
     for (const drawn of shotBlocks(active, studio.theme)) {
       // a deleted block is not on the page, so nothing there is tappable
       if (!drawn.visible) continue;
@@ -119,7 +130,7 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
       gestures.onPointerDown(event);
       return;
     }
-    if (active && isBlockLocked(active, at.block)) {
+    if (active && at.block !== null && isBlockLocked(active, at.block as never)) {
       // a locked block still selects - the pill is where it is unlocked - but it does
       // not move, resize or open for editing
       studio.setSelected(at.block);
@@ -128,7 +139,9 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     editing.press(event, at.point, at.layout, at.block);
     // In block mode the text is an object: a drag from here moves the block, and a
     // tap that opened the field must not also start a move.
-    if (editing.modeRef.current !== 'edit') gestures.beginCopy(event, at.box);
+    // A block the user added is placed with Align to page for now: the copy drag
+    // writes the shot's own offsets, and a free block keeps its place on the shot.
+    if (editing.modeRef.current !== 'edit' && !at.block.startsWith('free:')) gestures.beginCopy(event, at.box);
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {

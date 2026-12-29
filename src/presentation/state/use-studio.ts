@@ -12,8 +12,8 @@ import { exportAll, exportOne } from '../services/export-service.ts';
 import { shotsFromFiles } from './shot-factory.ts';
 import { sampleShots } from './sample-shots.ts';
 import { useSuggest } from './use-suggest.ts';
-import { withBlockDeleted, withBlockRestored } from '../../domain/rules/block-edits.ts';
-import type { TextBlockId } from '../../domain/rules/text-runs.ts';
+import type { BlockId } from '../../domain/rules/text-runs.ts';
+import { useBlockActions } from './use-block-actions.ts';
 
 export interface LogLine {
   id: string;
@@ -29,7 +29,7 @@ export function useStudio() {
   // which text element on the canvas is selected. Every element is a block id -
   // the headline, the app name, the tagline - so the frame, the dock and the field
   // ask the same question of any of them instead of knowing about one.
-  const [selected, setSelected] = useState<TextBlockId | null>(null);
+  const [selected, setSelected] = useState<BlockId | null>(null);
   // the characters selected inside the open field, in the block's own index space:
   // the dock styles this piece instead of the whole block
   const [runRange, setRunRange] = useState<{ from: number; to: number } | null>(null);
@@ -205,29 +205,15 @@ export function useStudio() {
     [patchSettings, patchTheme],
   );
 
-  /**
-   * Deleting a block, with the undo Canva offers in the same breath: the block
-   * stops being drawn, the selection lets go of it, and the toast carries the way
-   * back for as long as it is on screen.
-   */
-  const deleteBlock = useCallback(
-    (block: TextBlockId) => {
-      const shot = active;
-      if (!shot) return;
-      updateShot(shot.id, withBlockDeleted(shot, block));
-      setSelected(null);
-      setRunRange(null);
-      notify('blockDeleted', {
-        label: 'undo',
-        run: () => {
-          updateShot(shot.id, withBlockRestored(shot, block));
-          setSelected(block);
-          notify('blockRestored');
-        },
-      });
-    },
-    [active, updateShot, notify],
-  );
+  const blockActions = useBlockActions({
+    active,
+    theme,
+    appName: settings.appName.trim() || theme.appName,
+    tagline: settings.tagline.trim() || theme.tagline,
+    updateShot,
+    setSelected,
+    notify,
+  });
 
   const suggest = useSuggest({ shots, settings, updateShot, pushLog, notify });
 
@@ -320,7 +306,10 @@ export function useStudio() {
     runExportAll,
     runExportOne,
     suggest,
-    deleteBlock,
+    deleteBlock: blockActions.deleteBlock,
+    duplicateBlock: blockActions.duplicateBlock,
+    moveBlock: blockActions.moveBlock,
+    setText: blockActions.setText,
   };
 }
 

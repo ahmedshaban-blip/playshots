@@ -1,7 +1,9 @@
 import type { PlaySize, Shot, StudioTheme } from '../../domain/model/types.ts';
-import type { TextBlockId } from '../../domain/rules/text-runs.ts';
+import type { BlockId } from '../../domain/rules/text-runs.ts';
+import type { Box } from '../../domain/rules/stage-transform.ts';
 import { headlineInk, type Palette } from '../palette.ts';
 import { geometry } from '../../domain/rules/layout.ts';
+import { paintFreeText } from './free-text.ts';
 import { isArabic } from '../../domain/rules/caption.ts';
 import { layoutHeadline } from './headline-layout.ts';
 import { shotBlocks } from '../../domain/model/blocks.ts';
@@ -39,7 +41,7 @@ export interface ComposeArgs {
    * text layer. Every box is still measured, so the field and the frame still know
    * where the text is.
    */
-  editing?: TextBlockId | null;
+  editing?: BlockId | null;
 }
 
 export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
@@ -239,6 +241,24 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     color: theme.headlineColor || undefined,
   });
   ctx.restore();
+  // Text the user added: drawn after the copy it came from, at its own place on the
+  // page, and recorded under its own id so every other part of the editor finds it.
+  const freeBoxes: Record<string, Box> = {};
+  for (const t of shot.texts ?? []) {
+    if (!t.text.trim()) continue;
+    freeBoxes[`free:${t.id}`] = paintFreeText(ctx, {
+      text: t.text,
+      x: t.x,
+      y: t.y,
+      size: headSize,
+      lineHeight: layout.lineHeight,
+      font: theme.arabicFont ?? theme.font,
+      weight: String(theme.headlineWeight || 700),
+      color: theme.headlineColor || palette.ink,
+      maxWidth: Math.max(80, geo.w - geo.padX - t.x),
+      rtl,
+    });
+  }
   const headlineBox = drawn.box;
   const dbg = (globalThis as never as { __copy?: unknown[] }).__copy ?? [];
   dbg.push({
@@ -249,6 +269,7 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     // its own thing to select, frame and edit
     blocks: {
       headline: headlineBox,
+      ...freeBoxes,
       appName: brand.name.box,
       ...(brand.tagline ? { tagline: brand.tagline.box } : {}),
     },
