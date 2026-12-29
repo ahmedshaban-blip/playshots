@@ -68,6 +68,9 @@ export const DEFAULT_SETTINGS: Settings = {
   copyLang: '',
 };
 
+/** The demo capture is a news app, so the demo's lockup is that app, not a placeholder. */
+export const SAMPLE_BRAND = { appName: 'أخبار اليوم', tagline: 'أهم الأخبار في مكان واحد' };
+
 export const SAMPLE_CAPTIONS_AR = [
   { caption: 'كل أخبارك في مكان واحد', accent: 'مكان واحد', badge: 'أسرع من التطبيقات' },
   { caption: 'اقرأ بدون تشتيت', accent: 'بدون تشتيت', badge: 'وضع القراءة' },

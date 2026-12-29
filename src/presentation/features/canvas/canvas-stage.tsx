@@ -18,6 +18,7 @@ import { useStageEditing } from './use-stage-editing.ts';
 import { blockUnder, readBlockBox, readCopy, readHeadlineLayout } from './text-selection.ts';
 import { shotBlocks } from '../../../domain/model/blocks.ts';
 import { brandTheme } from '../../../domain/rules/brand.ts';
+import { canDrag } from '../../../domain/rules/tap-rule.ts';
 import type { BlockId } from '../../../domain/rules/text-runs.ts';
 import { boxToStage, pointToDesign, stageTransform, type Box } from '../../../domain/rules/stage-transform.ts';
 
@@ -148,7 +149,11 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     // has its own, and clamping it to the frame that was tapped threw it across the
     // page the moment the finger moved.
     const dragBox = at.block.startsWith('free:') ? readBlockBox(at.block) ?? at.box : at.box;
-    if (editing.modeRef.current !== 'edit') gestures.beginCopy(event, dragBox);
+    // Only the copy and the blocks the shot holds are placed by the user. The name and
+    // the tagline are the lockup's, laid out with the icon: a drag on one used to move
+    // the headline behind it, which is worse than not moving at all.
+    const draggable = canDrag(at.block);
+    if (editing.modeRef.current !== 'edit' && draggable) gestures.beginCopy(event, dragBox);
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {

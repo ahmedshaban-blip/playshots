@@ -17,3 +17,14 @@ export function isDoubleTap(prev: Tap | null, now: Tap, windowMs: number, slopPx
   if (now.at - prev.at > windowMs) return false;
   return Math.abs(now.x - prev.x) <= slopPx && Math.abs(now.y - prev.y) <= slopPx;
 }
+
+/**
+ * Which blocks the user can move.
+ *
+ * The headline and the text the user added are placed by hand. The app name and the
+ * tagline are the lockup's: they sit with the icon where the layout puts them, and a
+ * drag on one used to move the headline behind it, which is worse than not moving.
+ */
+export function canDrag(block: string): boolean {
+  return block === 'headline' || block.startsWith('free:');
+}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { migrateTheme } from '../../domain/model/migrate.ts';
-import { DEFAULT_THEME } from '../../domain/model/defaults.ts';
+import { DEFAULT_THEME, SAMPLE_BRAND } from '../../domain/model/defaults.ts';
 import { brandTheme } from '../../domain/rules/brand.ts';
 import { exportProjectFile, parseProjectFile, saveProject } from '../../data/storage/project-store.ts';
 import type { Project } from '../../domain/model/project.ts';
@@ -165,8 +165,25 @@ export function useStudio() {
     void sampleShots().then((sample) => {
       setShots(sample);
       setActiveId(sample[0].id);
+      // The sample is a news app, so its lockup is that app: with an empty brand the
+      // painter draws an 'App name' placeholder that is not a block and cannot be
+      // selected or edited. A project that already has a name keeps it.
+      const brand: { appName?: string; tagline?: string } = {};
+      if (!settings.appName.trim()) brand.appName = SAMPLE_BRAND.appName;
+      if (!settings.tagline.trim()) brand.tagline = SAMPLE_BRAND.tagline;
+      if (!brand.appName && !brand.tagline) return;
+      setSettings((prev) => {
+        const next = { ...prev, ...brand };
+        saveSettings(next);
+        return next;
+      });
+      setTheme((prev) => {
+        const next = { ...prev, ...brand };
+        saveTheme(next);
+        return next;
+      });
     });
-  }, []);
+  }, [settings.appName, settings.tagline]);
 
   const removeShot = useCallback((id: string) => {
     setShots((prev) => prev.filter((s) => s.id !== id));

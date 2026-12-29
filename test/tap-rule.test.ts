@@ -25,3 +25,12 @@ test('a second tap too far away is a new tap', () => {
 test('a tap exactly on the window and the slop still counts', () => {
   assert.equal(isDoubleTap(tap(1000, 100, 100), tap(1000 + WINDOW, 100 + SLOP, 100), WINDOW, SLOP), true);
 });
+
+import { canDrag } from '../src/domain/rules/tap-rule.ts';
+
+test('the copy and the blocks the user added are draggable, the lockup is not', () => {
+  assert.equal(canDrag('headline'), true);
+  assert.equal(canDrag('free:abc123'), true);
+  assert.equal(canDrag('appName'), false);
+  assert.equal(canDrag('tagline'), false);
+});
