@@ -58,11 +58,24 @@ export function BlockMenu({ studio, size, onClose }: { studio: Studio; size: Pla
   // Aligning the block on the page is the headline's: the name and the tagline are
   // the lockup's, placed by the layout and not the user's to move.
   const col = block === 'headline' ? record?.column : undefined;
-  const canAlign = Boolean(col && record?.layout);
-  const padX = col && record?.column?.pageW ? record.column.pageW - (record.column.safeRight ?? record.column.pageW) : 0;
-  const pageW = col?.pageW ?? size.w;
+  // the headline aligns through its column; a block the user added has its own box
+  const canAlign = Boolean(record?.layout) && (block === 'headline' ? Boolean(col) : true);
+  const pageW = record?.column?.pageW ?? size.w;
+  // the margin the composer keeps, read from its own record so a block the user
+  // added aligns to the same edges the copy does
+  const padX = record?.column ? pageW - (record.column.safeRight ?? pageW) : 0;
   const place = (where: 'start' | 'middle' | 'end', axis: 'x' | 'y') => {
-    if (!record?.layout || !col) return;
+    if (!record?.layout) return;
+    // a block the user added is placed in page pixels: it is already where it says
+    if (!col) {
+      const box = record.blocks?.[block];
+      if (!box) return;
+      // alignX/alignY answer with the move; a free block is written where it stands
+      if (axis === 'x') studio.moveBlock(block, box.left + alignX(box, pageW, padX, where), box.top);
+      else studio.moveBlock(block, box.left, box.top + alignY(box, size.h, padX, where));
+      onClose();
+      return;
+    }
     const b = record.layout.box;
     if (axis === 'x') {
       const dx = alignX(b, pageW, padX, where);
