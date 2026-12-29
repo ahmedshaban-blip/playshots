@@ -8,6 +8,7 @@ import { emptyShot } from '../../state/shot-factory.ts';
 import type { StageApi } from './use-stage-view.ts';
 import { TextInput } from './text-input.tsx';
 import { LineInput } from './line-input.tsx';
+import { FreeInput } from './free-input.tsx';
 import { SelectionFrame } from './selection-frame.tsx';
 import { TextDock } from './text-dock.tsx';
 import { BlockPill } from './block-pill.tsx';
@@ -131,7 +132,7 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
       gestures.onPointerDown(event);
       return;
     }
-    if (active && at.block !== null && isBlockLocked(active, at.block as never)) {
+    if (active && at.block !== null && isBlockLocked(active, at.block)) {
       // a locked block still selects - the pill is where it is unlocked - but it does
       // not move, resize or open for editing
       studio.setSelected(at.block);
@@ -331,6 +332,9 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
       {active && editingBlock === 'headline' ? <TextInput studio={studio} stage={stage} size={size} fieldRef={fieldRef} /> : null}
       {active && (editingBlock === 'appName' || editingBlock === 'tagline') ? (
         <LineInput studio={studio} stage={stage} size={size} block={editingBlock} fieldRef={fieldRef} onDone={leave} />
+      ) : null}
+      {active && editingBlock?.startsWith('free:') ? (
+        <FreeInput studio={studio} stage={stage} size={size} block={editingBlock} fieldRef={fieldRef} onDone={leave} />
       ) : null}
       {!narrow ? dock : null}
       {active && overflow ? (

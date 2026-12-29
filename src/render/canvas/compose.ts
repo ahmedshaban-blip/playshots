@@ -281,6 +281,9 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     rotate: shot.textRotate ?? 0,
     pivot: { x: pivotX, y: pivotY },
     size: headSize,
+    rtl,
+    font: theme.arabicFont ?? theme.font,
+    ink: theme.headlineColor || palette.ink,
     base: baseSize,
     holdSize: shot.columnHold,
     maxFit: layout.maxFit,
@@ -357,7 +360,11 @@ export function compose(ctx: CanvasRenderingContext2D, a: ComposeArgs): void {
     });
   }
 
-  for (const one of freeTexts) drawFreeText(ctx, one.style, one.m);
+  for (const one of freeTexts) {
+    // the field is the text while it is open, so the page does not draw it twice
+    if (a.editing === `free:${one.t.id}`) continue;
+    drawFreeText(ctx, one.style, one.m);
+  }
 }
 
 export function renderToCanvas(a: ComposeArgs): HTMLCanvasElement {

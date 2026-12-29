@@ -12,6 +12,10 @@ export interface CopyRecord {
   lines?: Partial<Record<TextBlockId, BrandLine>>;
   layout?: HeadlineLayout;
   size?: number;
+  /** the direction, face and ink the page was drawn with: the fields type in them */
+  rtl?: boolean;
+  font?: string;
+  ink?: string;
   base?: number;
   maxFit?: number;
   floor?: number;

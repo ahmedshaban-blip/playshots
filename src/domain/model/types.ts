@@ -1,4 +1,4 @@
-import type { TextBlockId } from '../rules/text-runs.ts';
+import type { BlockId, TextBlockId } from '../rules/text-runs.ts';
 
 export type SizeKey = 'phone' | 'tab7' | 'tab10' | 'feature';
 export type Provider = 'gemini' | 'openai' | 'compatible' | 'cloudflare' | 'none';
@@ -83,7 +83,7 @@ export interface Shot {
   /** the headline as styled spans; unset means it is still caption + accent */
   runs?: TextRun[];
   /** the blocks the user has locked on this shot: they keep their place and their copy */
-  lockedBlocks?: TextBlockId[];
+  lockedBlocks?: BlockId[];
   /**
    * The blocks the user deleted from this shot. A deleted block is not drawn and
    * cannot be selected; undo puts it back. The copy itself is kept, so restoring

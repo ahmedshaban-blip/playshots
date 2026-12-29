@@ -71,8 +71,7 @@ export function BlockPill({ studio, stage, size }: { studio: Studio; stage: Stag
   const layout = block === 'headline' ? readHeadlineLayout() : null;
   const ink = block && block === 'headline' ? layout?.tight ?? layout?.box ?? null : block ? readBlockBox(block) : null;
   if (!block || !active || !wrap || !ink || !anchor) return null;
-  const free = block.startsWith('free:');
-  const locked = !free && isBlockLocked(active, block as never);
+  const locked = isBlockLocked(active, block);
   const busy = studio.suggest.suggesting === active.id;
   // the headline is the only block the copy generator writes
   const canSuggest = block === 'headline';
@@ -103,7 +102,7 @@ export function BlockPill({ studio, stage, size }: { studio: Studio; stage: Stag
         className={locked ? 'block-pill-btn on' : 'block-pill-btn'}
         title={locked ? t('pillUnlock') : t('pillLock')}
         aria-pressed={locked}
-        onClick={() => studio.updateShot(active.id, { lockedBlocks: toggleBlockLock(active, block as never) })}
+        onClick={() => studio.updateShot(active.id, { lockedBlocks: toggleBlockLock(active, block) })}
       >
         <LockIcon />
       </button>

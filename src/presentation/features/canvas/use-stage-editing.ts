@@ -108,7 +108,10 @@ export function useStageEditing(studio: Studio, stage: StageApi, size: PlaySize,
       // long ago it was selected: that is the rule in the editor this follows, and
       // a 320ms window made a deliberate second tap look ignored. The window still
       // covers the other case, a tap on a block that was not selected yet.
-      const already = studio.selected === which;
+      // A block the user added is dragged by its first press: only a real double tap
+      // opens it for typing, or the copy could never be moved once it was selected.
+      const free = which.startsWith('free:');
+      const already = studio.selected === which && !free;
       const quick = already || (prev !== null && now - prev.at < DOUBLE_TAP_MS);
       const near = already || (prev !== null && Math.abs(prev.x - e.clientX) < DOUBLE_TAP_SLOP_PX && Math.abs(prev.y - e.clientY) < DOUBLE_TAP_SLOP_PX);
       lastTap.current = { at: now, x: e.clientX, y: e.clientY };
@@ -122,10 +125,11 @@ export function useStageEditing(studio: Studio, stage: StageApi, size: PlaySize,
       // a lockup line is one line, so the caret comes from the tap's own x.
       const line = which === 'headline' || which.startsWith('free:') ? null : readCopy()?.lines?.[which as 'appName' | 'tagline'] ?? null;
       const box = which === 'headline' ? layout.box : readBlockBox(which);
-      const glyph = which === 'headline' ? layout.size : line?.size ?? 0;
+      // a block the user added is drawn at the copy's size, so it has glyphs to edit
+      const glyph = which === 'headline' ? layout.size : free ? readCopy()?.size ?? 0 : line?.size ?? 0;
       if (!box || !glyph) return;
       const local = line ? (line.align === 'right' ? line.box.right - point.x : point.x - line.box.left) : 0;
-      caretAsk.current = line ? indexInLine(line.text, local, lineCtx(line)) : indexAt(layout, point.x, point.y);
+      caretAsk.current = free ? 0 : line ? indexInLine(line.text, local, lineCtx(line)) : indexAt(layout, point.x, point.y);
       lastLayout.current = layout;
       // The view does not move. Canva edits the text where it sits, at the size it
       // is drawn, and the zoom this used to do (a fit for a 22px glyph) broke the
