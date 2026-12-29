@@ -33,6 +33,12 @@ export interface HeadlineRun {
   ink: boolean;
   /** the design y the line was measured at; the box is built from these */
   y?: number;
+  /** the span's own style, when it has one */
+  weight?: number;
+  tone?: string;
+  scale?: number;
+  /** the words of a line that mixes styles, each with its own place */
+  pieces?: { text: string; weight: number; tone?: string; scale: number; x: number }[];
 }
 
 export interface HeadlineBox {
@@ -97,8 +103,34 @@ export function paintShowcaseHeadline(ctx: CanvasRenderingContext2D, o: Headline
   for (const run of o.runs) {
     const at = run.y ?? y;
     if (o.text !== false) {
-      ctx.fillStyle = o.color ? o.color : run.ink ? o.palette.ink : o.palette.primary;
-      ctx.fillText(run.text, anchor, at);
+      // a span can carry its own weight and size: the line is laid out with them,
+      // so it has to be painted with them, or the glyphs do not fill their box
+      const inkOf = (tone: string | undefined) =>
+        o.color
+          ? o.color
+          : tone && tone !== 'ink' && tone !== 'accent'
+            ? tone
+            : tone === 'accent'
+              ? o.palette.primary
+              : o.palette.ink;
+      if (run.pieces && run.pieces.length > 1) {
+        // a line that mixes styles is painted word by word, each in its own face
+        // and colour, at the offset the layout measured for it
+        for (const piece of run.pieces) {
+          const pieceSize = size * (piece.scale > 0 ? piece.scale : 1);
+          ctx.font = `${piece.weight} ${pieceSize}px "${o.font}", system-ui, sans-serif`;
+          ctx.fillStyle = inkOf(piece.tone);
+          const x = o.rtl ? right - piece.x : o.left + piece.x;
+          ctx.textAlign = o.rtl ? 'right' : 'left';
+          ctx.fillText(piece.text, x, at);
+        }
+      } else {
+        const runWeight = run.weight ?? weight;
+        const runSize = size * (run.scale && run.scale > 0 ? run.scale : 1);
+        ctx.font = `${runWeight} ${runSize}px "${o.font}", system-ui, sans-serif`;
+        ctx.fillStyle = inkOf(run.tone);
+        ctx.fillText(run.text, anchor, at);
+      }
     }
     y = at + step;
   }

@@ -12,6 +12,7 @@ import { useI18n } from '../../../i18n/use-i18n.ts';
 import { CanvasStage } from './canvas-stage.tsx';
 import { StageToolbar } from './stage-toolbar.tsx';
 import type { SizeKey } from '../../../domain/model/types.ts';
+import type { BlockId } from '../../../domain/rules/text-runs.ts';
 
 export function StagePanel({
   studio,
@@ -24,7 +25,7 @@ export function StagePanel({
   const theme = brandTheme(studio.theme, studio.settings);
   // The paint path reads this at paint time, so a mode change repaints without
   // the composer needing to be part of React's render.
-  const editingRef = useRef(false);
+  const editingRef = useRef<BlockId | null>(null);
   const palette = usePalette(studio.settings.icon, studio.theme);
   // The frame profile is chosen from the capture's own aspect, so it has to be
   // resolved at paint time too, not when this component last rendered.
@@ -63,6 +64,13 @@ export function StagePanel({
     active?.tilt,
     active?.phoneScale,
     active?.columnWidth,
+    active?.columnOffset,
+    active?.columnHold,
+    active?.textX,
+    active?.textY,
+    // the styled pieces of the headline: a per-word colour or weight is a run
+    // change, and without it here the state would change and the paint would not
+    active?.runs,
     theme,
     studio.sizeKey,
       palette,

@@ -1,3 +1,5 @@
+import type { BlockId, TextBlockId } from '../rules/text-runs.ts';
+
 export type SizeKey = 'phone' | 'tab7' | 'tab10' | 'feature';
 export type Provider = 'gemini' | 'openai' | 'compatible' | 'cloudflare' | 'none';
 export type PropsMode = 'local' | 'ai' | 'none';
@@ -29,6 +31,20 @@ export interface TextRun {
   scale?: number;
 }
 
+/**
+ * A text block the user added to a shot - what a duplicate becomes. It carries its
+ * own copy and its own place on the page, in design px, so it belongs to the shot
+ * rather than to the layout.
+ */
+export interface FreeText {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  /** the width it wraps to, taken from the block it was copied from */
+  w?: number;
+}
+
 export interface Shot {
   id: string;
   src: string;
@@ -45,8 +61,37 @@ export interface Shot {
   cropTopPx?: number;
   /** share of the copy column the headline may use, 0.35-1; unset means all of it */
   columnWidth?: number;
+  /**
+   * Where the column's own start edge sits, in design px from the column the
+   * layout gives it, so the side handle that moves the start edge can leave it
+   * where the finger dropped it instead of snapping back to the layout's edge.
+   */
+  columnOffset?: number;
+  /**
+   * The share of the set type size the copy is held at while the side handle owns
+   * the column: the copy re-wraps and the box grows in lines instead of the glyphs
+   * shrinking. Unset means the layout fits the type to the column.
+   */
+  columnHold?: number;
+  /** where the copy block sits, as an offset from the column the layout gives it */
+  textX?: number;
+  textY?: number;
+  /** how tall the copy's box is, in design px; unset means all the room there is */
+  textHeight?: number;
+  /** how far the copy block is turned, in degrees about its own centre */
+  textRotate?: number;
   /** the headline as styled spans; unset means it is still caption + accent */
   runs?: TextRun[];
+  /** the blocks the user has locked on this shot: they keep their place and their copy */
+  lockedBlocks?: BlockId[];
+  /**
+   * The blocks the user deleted from this shot. A deleted block is not drawn and
+   * cannot be selected; undo puts it back. The copy itself is kept, so restoring
+   * one is a single change and never a retype.
+   */
+  deletedBlocks?: TextBlockId[];
+  /** text blocks the user added to this shot, drawn over the copy the layout places */
+  texts?: FreeText[];
   offsetX: number;
   offsetY: number;
   phoneScale: number;

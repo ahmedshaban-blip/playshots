@@ -1,12 +1,32 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlaySize } from '../../../domain/model/types.ts';
-import { editView } from '../../../domain/rules/edit-view.ts';
 import type { HeadlineLayout } from '../../../render/canvas/headline-layout.ts';
 import { indexAt } from '../../../render/canvas/headline-layout.ts';
+import type { BlockId } from '../../../domain/rules/text-runs.ts';
+import type { BrandLine } from '../../../render/canvas/draw-brand.ts';
+import { readBlockBox, readCopy } from './text-selection.ts';
+import { isDoubleTap } from '../../../domain/rules/tap-rule.ts';
+import { inkCtx } from './ink-canvas.ts';
 import type { Studio } from '../../state/use-studio.ts';
 import type { StageApi, StageView } from './use-stage-view.ts';
 
 export type StageMode = 'idle' | 'transform' | 'edit';
+
+/** The caret's place inside a one-line block, as a character index. */
+export function indexInLine(text: string, x: number, ctx: CanvasRenderingContext2D | null): number {
+  if (!ctx || !text) return text.length;
+  let best = 0;
+  let bestD = Infinity;
+  for (let k = 0; k <= text.length; k += 1) {
+    const w = ctx.measureText(text.slice(0, k)).width;
+    const d = Math.abs(w - x);
+    if (d < bestD) {
+      bestD = d;
+      best = k;
+    }
+  }
+  return best;
+}
 
 /**
  * Puts the caret at a caption index inside the editable layer.
@@ -31,6 +51,14 @@ function placeCaret(field: HTMLElement, layout: HeadlineLayout, index: number): 
   selection?.addRange(range);
 }
 
+/** The face a lockup line was drawn in, for measuring where its caret goes. */
+function lineCtx(line: BrandLine): CanvasRenderingContext2D | null {
+  const c = inkCtx();
+  if (!c) return null;
+  c.font = `${line.weight} ${line.size}px "${line.font}", system-ui, sans-serif`;
+  return c;
+}
+
 const DOUBLE_TAP_MS = 320;
 const DOUBLE_TAP_SLOP_PX = 32;
 
@@ -45,6 +73,9 @@ const DOUBLE_TAP_SLOP_PX = 32;
  */
 export function useStageEditing(studio: Studio, stage: StageApi, size: PlaySize, fieldRef: React.RefObject<HTMLDivElement | null>) {
   const [mode, setMode] = useState<StageMode>('idle');
+  // which block's field is open: the headline is a wrapped block, the app name
+  // and the tagline are one line each, and they edit differently
+  const [block, setBlock] = useState<BlockId | null>(null);
   // the mode a handler can trust inside the gesture that changed it
   const modeRef = useRef<StageMode>('idle');
   const lastTap = useRef<{ at: number; x: number; y: number } | null>(null);
@@ -55,6 +86,7 @@ export function useStageEditing(studio: Studio, stage: StageApi, size: PlaySize,
   const clear = useCallback(() => {
     modeRef.current = 'idle';
     setMode('idle');
+    setBlock(null);
     studio.setSelected(null);
     lastTap.current = null;
     fieldRef.current?.blur();
@@ -68,28 +100,41 @@ export function useStageEditing(studio: Studio, stage: StageApi, size: PlaySize,
     }
   }, [studio, stage, fieldRef]);
 
-  /** A press inside the copy: the first selects, the second opens the editor. */
+  /** A press inside a block: the first selects it, the second opens it for editing. */
   const press = useCallback(
-    (e: React.PointerEvent, point: { x: number; y: number }, layout: HeadlineLayout) => {
+    (e: React.PointerEvent, point: { x: number; y: number }, layout: HeadlineLayout, which: BlockId) => {
       const now = e.timeStamp || Date.now();
       const prev = lastTap.current;
-      const quick = prev !== null && now - prev.at < DOUBLE_TAP_MS;
-      const near = prev !== null && Math.abs(prev.x - e.clientX) < DOUBLE_TAP_SLOP_PX && Math.abs(prev.y - e.clientY) < DOUBLE_TAP_SLOP_PX;
+      // Selection has no say in it: a tap on a block that is already selected is still
+      // a tap, and it stays in transform mode. Only a second tap in the same place
+      // within the window opens the text, which is also what leaves a selected block
+      // draggable.
+      const double = isDoubleTap(prev, { at: now, x: e.clientX, y: e.clientY }, DOUBLE_TAP_MS, DOUBLE_TAP_SLOP_PX);
       lastTap.current = { at: now, x: e.clientX, y: e.clientY };
-      studio.setSelected('headline');
-      if (!quick || !near) {
+      studio.setSelected(which);
+      if (!double) {
         modeRef.current = 'transform';
         setMode('transform');
         return;
       }
-      caretAsk.current = indexAt(layout, point.x, point.y);
+      const free = which.startsWith('free:');
+      // The headline wraps, so its caret comes from the line the tap landed on;
+      // a lockup line is one line, so the caret comes from the tap's own x.
+      const line = which === 'headline' || which.startsWith('free:') ? null : readCopy()?.lines?.[which as 'appName' | 'tagline'] ?? null;
+      const box = which === 'headline' ? layout.box : readBlockBox(which);
+      // a block the user added is drawn at the copy's size, so it has glyphs to edit
+      const glyph = which === 'headline' ? layout.size : free ? readCopy()?.size ?? 0 : line?.size ?? 0;
+      if (!box || !glyph) return;
+      const local = line ? (line.align === 'right' ? line.box.right - point.x : point.x - line.box.left) : 0;
+      caretAsk.current = free ? 0 : line ? indexInLine(line.text, local, lineCtx(line)) : indexAt(layout, point.x, point.y);
       lastLayout.current = layout;
+      // The view does not move. Canva edits the text where it sits, at the size it
+      // is drawn, and the zoom this used to do (a fit for a 22px glyph) broke the
+      // page under it: the design jumped, the browser scrolled to follow the
+      // field, and the keyboard then covered what the zoom had moved. `before`
+      // still holds the view so leaving can restore it if anything else moves it.
       before.current = stage.view;
-      const wrap = stage.wrapRef.current;
-      if (wrap) {
-        stage.setView(editView({ size, box: layout.box, glyph: layout.size, cw: wrap.clientWidth, ch: wrap.clientHeight }));
-        stage.invalidate(1);
-      }
+      setBlock(which);
       modeRef.current = 'edit';
       setMode('edit');
     },
@@ -105,11 +150,36 @@ export function useStageEditing(studio: Studio, stage: StageApi, size: PlaySize,
     if (at === null) return;
     caretAsk.current = null;
     const field = fieldRef.current;
-    const layout = lastLayout.current;
-    if (!field || !layout) return;
+    if (!field) return;
     field.focus({ preventScroll: true });
-    placeCaret(field, layout, at);
+    const node = field.firstChild;
+    // a one-line block holds a single text node: its caret is an offset in that
+    // node. A wrapped block is one element per line, and its index is resolved
+    // to a line and then to an offset inside it.
+    if (node && node.nodeType === Node.TEXT_NODE) {
+      const range = document.createRange();
+      range.setStart(node, Math.min(at, (node as Text).length));
+      range.collapse(true);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      return;
+    }
+    const layout = lastLayout.current;
+    if (layout) placeCaret(field, layout, at);
   }, [fieldRef]);
 
-  return { mode, modeRef, press, release, clear };
+  /**
+   * The field is a new element on the render that follows the tap, so the release
+   * that should focus it can run before it exists: the caret was placed in nothing
+   * and the keyboard never opened. Once the mode is edit and a caret is still
+   * waiting, the same focus is run again on the next frame, when the field is there.
+   */
+  useEffect(() => {
+    if (mode !== 'edit' || caretAsk.current === null) return;
+    const id = requestAnimationFrame(() => release());
+    return () => cancelAnimationFrame(id);
+  }, [mode, release]);
+
+  return { mode, modeRef, block, press, release, clear };
 }

@@ -1,6 +1,8 @@
 import { largestFitting } from '../../domain/rules/fit-size.ts';
 import { STORE_MIN_PT, STORE_TILE_PT } from '../../domain/rules/store-preview.ts';
 import { measureInkHeight } from '../text-metrics.ts';
+import type { TextRun } from '../../domain/model/types.ts';
+import { runsFromCopy } from '../../domain/rules/text-runs.ts';
 
 /**
  * One measurement of the headline, used by everything that has to agree with it:
@@ -9,6 +11,16 @@ import { measureInkHeight } from '../text-metrics.ts';
  * separately they drift - that is how a tap on the last line used to land on the
  * line above it.
  */
+
+/** One word of a line, with the style it is drawn in and its offset in the line. */
+export interface Piece {
+  text: string;
+  weight: number;
+  tone?: string;
+  scale: number;
+  /** offset from the line's start, in design px, in reading order */
+  x: number;
+}
 
 export interface LayoutRun {
   text: string;
@@ -24,6 +36,12 @@ export interface LayoutRun {
   y: number;
   /** cumulative widths: cells[k] is the width of the run's first k characters */
   cells: number[];
+  /** the run's own style, when it came from a styled span */
+  weight?: number;
+  tone?: string;
+  scale?: number;
+  /** the words it is made of, each with its own style and place */
+  pieces?: Piece[];
 }
 
 export interface HeadlineLayout {
@@ -40,6 +58,8 @@ export interface HeadlineLayout {
   widenTo: number;
   /** the narrowest column that still holds this copy at the floor, in design px */
   minWidth: number;
+  /** the share of the set size the column is holding the type at, 0 when it fits */
+  hold: number;
   /** even the widest column cannot hold this copy at the floor: it has to be shorter */
   cannotFit: boolean;
   runs: LayoutRun[];
@@ -55,6 +75,8 @@ export interface LayoutInput {
   ctx: CanvasRenderingContext2D;
   caption: string;
   accent: string;
+  /** the headline as styled spans; unset means caption + accent */
+  runs?: TextRun[];
   badge: string;
   /** the column the copy may use, in design px */
   left: number;
@@ -70,6 +92,11 @@ export interface LayoutInput {
   weight?: number;
   /** the size the request asks for */
   base: number;
+  /**
+   * The side handle owns the column: hold the type at this share of the set size
+   * and let the copy re-wrap, instead of shrinking the glyphs to keep the lines.
+   */
+  holdSize?: number;
 }
 
 function splitHeadline(caption: string, accent: string): [string, string] {
@@ -88,25 +115,73 @@ interface Word {
   text: string;
   from: number;
   to: number;
+  /** the span this word belongs to */
+  ink: boolean;
+  weight: number;
+  tone?: string;
+  scale: number;
 }
 
-function wordsOf(caption: string): Word[] {
-  return [...caption.matchAll(/\S+/g)].map((m) => ({ text: m[0], from: m.index ?? 0, to: (m.index ?? 0) + m[0].length }));
-}
-
-/** Wraps one group of words into lines, keeping every line's caption range. */
-function wrapGroup(ctx: CanvasRenderingContext2D, words: Word[], maxWidth: number, ink: boolean): BareRun[] {
+/**
+ * Wraps one group of words into lines, keeping every line's caption range.
+ *
+ * A word is measured in its own face, weight and size, because a styled span can
+ * be bigger than its neighbours: measuring the line in one font and then drawing
+ * the words in another is how a styled word ends up outside its own box.
+ */
+function wrapGroup(ctx: CanvasRenderingContext2D, words: Word[], maxWidth: number, size: number, font: string): BareRun[] {
   const out: BareRun[] = [];
   let line: Word[] = [];
+  const setFont = (w: Word) => {
+    ctx.font = `${w.weight} ${size * w.scale}px "${font}", system-ui, sans-serif`;
+  };
+  const widthOf = (ws: Word[]): number => {
+    let total = 0;
+    ws.forEach((w, i) => {
+      setFont(w);
+      total += ctx.measureText(w.text).width;
+      if (i) {
+        // the space between two words belongs to the face of the word before it
+        ctx.font = `${ws[i - 1].weight} ${size * ws[i - 1].scale}px "${font}", system-ui, sans-serif`;
+        total += ctx.measureText(' ').width;
+      }
+    });
+    return total;
+  };
   const flush = () => {
     if (!line.length) return;
     const text = line.map((w) => w.text).join(' ');
-    out.push({ text, ink, from: line[0].from, to: line[line.length - 1].to, width: ctx.measureText(text).width });
+    const first = line[0];
+    const mixed = line.some((w) => w.weight !== first.weight || w.scale !== first.scale || w.tone !== first.tone);
+    // Every word's own place inside the line, measured in its own face. This is
+    // what lets a line that mixes styles be painted word by word: a line with one
+    // style is one piece, so the common case costs nothing.
+    const pieces: Piece[] = [];
+    let at = 0;
+    line.forEach((w, i) => {
+      if (i) {
+        setFont(line[i - 1]);
+        at += ctx.measureText(' ').width;
+      }
+      setFont(w);
+      pieces.push({ text: w.text, weight: w.weight, tone: w.tone, scale: w.scale, x: at });
+      at += ctx.measureText(w.text).width;
+    });
+    out.push({
+      text,
+      ink: first.ink,
+      from: first.from,
+      to: line[line.length - 1].to,
+      width: widthOf(line),
+      weight: mixed ? undefined : first.weight,
+      tone: mixed ? undefined : first.tone,
+      scale: mixed ? undefined : first.scale,
+      pieces,
+    });
     line = [];
   };
   for (const word of words) {
-    const probe = line.length ? `${line.map((w) => w.text).join(' ')} ${word.text}` : word.text;
-    if (ctx.measureText(probe).width > maxWidth && line.length) {
+    if (line.length && widthOf([...line, word]) > maxWidth) {
       flush();
       line = [word];
     } else {
@@ -126,16 +201,50 @@ export function layoutHeadline(o: LayoutInput): HeadlineLayout {
   const badgeH = (size: number) => (o.badge.trim() ? size * 0.76 : 0);
   const budgetFor = (size: number) => Math.max(1, Math.floor((o.ceiling - o.top - badgeH(size)) / lineHeight(size)));
 
-  const [, line2] = splitHeadline(caption, o.accent);
-  const splitAt = line2 ? Math.max(0, caption.indexOf(line2)) : caption.length;
-  const words = wordsOf(caption);
+  // The headline's words, each carrying the style of the span it belongs to. A
+  // shot with no spans is the old caption + accent, which is the same list.
+  const spans: TextRun[] = o.runs?.length ? o.runs : runsFromCopy(caption, o.accent);
+  const words: Word[] = [];
+  {
+    let cursor = 0;
+    for (const span of spans) {
+      for (const m of span.text.matchAll(/\S+/g)) {
+        words.push({
+          text: m[0],
+          from: cursor + (m.index ?? 0),
+          to: cursor + (m.index ?? 0) + m[0].length,
+          ink: span.tone !== 'accent',
+          weight: span.weight ?? weight,
+          tone: span.tone,
+          scale: span.scale && span.scale > 0 ? span.scale : 1,
+        });
+      }
+      cursor += span.text.length;
+    }
+  }
+  const splitAt = (() => {
+    const first = words.findIndex((w) => !w.ink);
+    if (first > 0) return words[first].from;
+    if (first === 0) return 0;
+    const [, line2] = splitHeadline(caption, o.accent);
+    return line2 ? Math.max(0, caption.indexOf(line2)) : caption.length;
+  })();
   const group1 = words.filter((w) => w.from < splitAt);
   const group2 = words.filter((w) => w.from >= splitAt);
 
+  // A column the user has taken in hand wraps the copy as one flow. The default
+  // split - the ink line, then the accent line - is a look, and it is also a wall:
+  // the accent can never join the first line however wide the column gets, so
+  // widening could not pull a word up. In the user's column the words move freely
+  // between lines, the way they do in the editor this follows.
+  const hold = Math.max(0, Math.min(1, o.holdSize ?? 0));
+  const flow = hold ? [...group1, ...group2] : null;
   const runsAt = (size: number, width: number): BareRun[] => {
     ctx.save();
     ctx.font = `${weight} ${size}px "${font}", system-ui, sans-serif`;
-    const out = [...wrapGroup(ctx, group1, width, true), ...wrapGroup(ctx, group2, width, false)];
+    const out = flow
+      ? wrapGroup(ctx, flow, width, size, font)
+      : [...wrapGroup(ctx, group1, width, size, font), ...wrapGroup(ctx, group2, width, size, font)];
     ctx.restore();
     return out;
   };
@@ -148,6 +257,24 @@ export function layoutHeadline(o: LayoutInput): HeadlineLayout {
     ctx.font = `${weight} ${size}px "${font}", system-ui, sans-serif`;
     const out = runsAt(size, width).map((run) => {
       const cells = [0];
+      const pieces = run.pieces ?? [];
+      if (pieces.length > 1) {
+        // a mixed line is measured word by word, in the face each word is drawn
+        // in: measuring the whole line in one font puts the caret in the wrong
+        // place the moment one word is bigger than its neighbours
+        let cursor = 0;
+        pieces.forEach((p, i) => {
+          if (i) {
+            const prev = pieces[i - 1];
+            ctx.font = `${prev.weight} ${size * prev.scale}px "${font}", system-ui, sans-serif`;
+            cursor += ctx.measureText(' ').width;
+            cells.push(p.x);
+          }
+          ctx.font = `${p.weight} ${size * p.scale}px "${font}", system-ui, sans-serif`;
+          for (let k = 1; k <= p.text.length; k++) cells.push(p.x + ctx.measureText(p.text.slice(0, k)).width);
+        });
+        return { ...run, cells };
+      }
       for (let i = 1; i <= run.text.length; i++) cells.push(ctx.measureText(run.text.slice(0, i)).width);
       return { ...run, cells };
     });
@@ -174,18 +301,21 @@ export function layoutHeadline(o: LayoutInput): HeadlineLayout {
   // the floor is enforced as a minimum whenever the column can hold it, so a size
   // request left over from another caption cannot drag the copy below readable
   const floorApplies = fits(floor, o.width);
-  const size = Math.max(floorApplies ? floor : 1, Math.min(o.base, maxFit));
+  // the size the user set, held while their column owns the wrap
+  const heldSize = hold ? Math.max(1, Math.round(o.base * hold)) : 0;
+  const size = heldSize || Math.max(floorApplies ? floor : 1, Math.min(o.base, maxFit));
   const runs = withCellsAt(size, o.width);
-  const needsWider = maxFit < floor;
+  const needsWider = heldSize ? !fits(size, o.width) : maxFit < floor;
 
   let widenTo = o.width;
   if (needsWider) {
     let lo = o.width;
     let hi = Math.max(o.width, o.maxWidth);
-    if (fits(floor, hi)) {
+    const target = heldSize || floor;
+    if (fits(target, hi)) {
       while (hi - lo > 1) {
         const mid = Math.floor((lo + hi) / 2);
-        if (fits(floor, mid)) hi = mid;
+        if (fits(target, mid)) hi = mid;
         else lo = mid;
       }
       widenTo = hi;
@@ -197,10 +327,26 @@ export function layoutHeadline(o: LayoutInput): HeadlineLayout {
   // the narrowest column that still reads: the handle stops there instead of
   // sliding the copy under the floor without saying anything
   let minWidth = widenTo;
-  if (!needsWider) {
+  if (!needsWider && heldSize) {
+    // the narrowest column that still holds the copy at the size it is drawn at:
+    // the handle stops here and says why, instead of shrinking the glyphs
     let lo = 80;
     let hi = o.width;
-    if (!fits(floor, lo)) {
+    while (hi - lo > 1) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (fits(heldSize, mid)) hi = mid;
+      else lo = mid;
+    }
+    minWidth = hi;
+  } else if (!needsWider) {
+    let lo = 80;
+    let hi = o.width;
+    // The narrowest column the copy still reads in at the store floor. The search
+    // runs whenever the current column can hold the floor at all - testing only
+    // the extreme 80px column reported the current width as the minimum for any
+    // copy that needs more than one line, and the width handle then refused to
+    // narrow the block at all.
+    if (!fits(floor, o.width)) {
       minWidth = o.width;
     } else {
       while (hi - lo > 1) {
@@ -278,9 +424,9 @@ export function layoutHeadline(o: LayoutInput): HeadlineLayout {
   };
 
   // widening is only the answer if a wider column can actually reach the floor
-  const cannotFit = needsWider && widenTo >= o.maxWidth - 1 && !fits(floor, o.maxWidth);
+  const cannotFit = needsWider && widenTo >= o.maxWidth - 1 && !fits(size, o.maxWidth);
 
-  return { size, base: o.base, maxFit, floor, needsWider, widenTo, minWidth, cannotFit, runs: placed, lineHeight: lineHeight(size), box: column, tight, rtl };
+  return { size, base: o.base, maxFit, floor, needsWider, widenTo, minWidth, hold, cannotFit, runs: placed, lineHeight: lineHeight(size), box: column, tight, rtl };
 }
 
 /** Where the caret sits for a caption index, in design px. */

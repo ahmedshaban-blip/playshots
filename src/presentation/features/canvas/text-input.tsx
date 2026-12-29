@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlaySize } from '../../../domain/model/types.ts';
 import { boxToStage, stageTransform } from '../../../domain/rules/stage-transform.ts';
 import type { Studio } from '../../state/use-studio.ts';
@@ -8,6 +8,8 @@ import { usePalette } from '../../state/use-palette.ts';
 import type { StageApi } from './use-stage-view.ts';
 import { SEL_DOT_PX } from '../../../domain/rules/selection-size.ts';
 import { readHeadlineLayout } from './text-selection.ts';
+import { runsOf, runsText } from '../../../domain/rules/text-runs.ts';
+import { retextRuns } from '../../../domain/rules/run-edits.ts';
 
 /**
  * The editable text layer.
@@ -46,6 +48,10 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
   const palette = usePalette(studio.settings.icon, studio.theme);
   const wrap = stage.wrapRef.current;
   const [runs] = useState(() => layout?.runs.map((r) => ({ text: r.text, ink: r.ink })) ?? []);
+  // the layout a listener reads at event time, without re-subscribing per render
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+  const setRunRange = studio.setRunRange;
   const [bands, setBands] = useState<{ left: number; top: number; width: number; height: number }[]>([]);
   const [caret, setCaret] = useState<{ left: number; top: number; height: number } | null>(null);
 
@@ -94,6 +100,41 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
   };
 
   /**
+   * The selection grows to the words it touches.
+   *
+   * A finger on a phone, or a drag that starts in the middle of a word, leaves the
+   * browser with a range that cuts a word in half. Styling already works on whole
+   * words (wordRange), so a half-word band promises something the dock will not do:
+   * it highlights three letters and then paints four. The range is widened here to
+   * the word boundaries on both ends, inside the text node it starts and ends in, so
+   * what is highlighted is exactly what will be styled.
+   */
+  const snapWords = (range: Range): Range => {
+    const out = range.cloneRange();
+    const grow = (node: Node | null, offset: number, dir: -1 | 1): { node: Node; offset: number } | null => {
+      if (!node || node.nodeType !== Node.TEXT_NODE) return null;
+      const data = (node as Text).data;
+      const at = (i: number) => (i >= 0 && i < data.length ? data[i] : null);
+      const space = (c: string | null) => c === null || /\s/.test(c);
+      // a boundary that already sits between words has nothing to grow into
+      const inside = dir === -1 ? !space(at(offset - 1)) && !space(at(offset)) : !space(at(offset)) && !space(at(offset - 1));
+      if (!inside) return null;
+      let k = offset;
+      if (dir === -1) {
+        while (k > 0 && !space(at(k - 1))) k -= 1;
+      } else {
+        while (k < data.length && !space(at(k))) k += 1;
+      }
+      return { node, offset: k };
+    };
+    const start = grow(out.startContainer, out.startOffset, -1);
+    if (start) out.setStart(start.node, start.offset);
+    const end = grow(out.endContainer, out.endOffset, 1);
+    if (end) out.setEnd(end.node, end.offset);
+    return out;
+  };
+
+  /**
    * The browser paints a selection over the font's whole inline box, which for a
    * face like Cairo is taller than the line it sits on: the band bleeds into the
    * line above and below. The geometry still comes from the browser - the range's
@@ -121,9 +162,6 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
     let fontDesc = 0;
     if (ctx) {
       ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-      const word = ctx.measureText(sel.getRangeAt(0).toString().replace(/\s+/g, ' ').trim());
-      inkAsc = word.actualBoundingBoxAscent || 0;
-      inkDesc = word.actualBoundingBoxDescent || 0;
       const fm = ctx.measureText('\u0646');
       fontAsc = fm.fontBoundingBoxAscent || 0;
       fontDesc = fm.fontBoundingBoxDescent || 0;
@@ -146,7 +184,16 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
       return;
     }
     setCaret(null);
-    for (const r of [...tightRange(range).getClientRects()]) {
+    // the band is measured on the words it will show, not on the raw range: a
+    // selection that started mid-word grows to the whole word, so the ink has to
+    // be the whole word's ink too, or the band jumps height when it snaps
+    const shown = tightRange(snapWords(range));
+    if (ctx) {
+      const word = ctx.measureText(shown.toString().replace(/\s+/g, ' ').trim());
+      inkAsc = word.actualBoundingBoxAscent || 0;
+      inkDesc = word.actualBoundingBoxDescent || 0;
+    }
+    for (const r of [...shown.getClientRects()]) {
       if (r.width < 0.5) continue;
       // the browser's rect is taller than the line, so it overlaps both neighbours:
       // the line it belongs to is the one it covers the most of
@@ -171,19 +218,50 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
     setBands(out);
   }, [fieldRef]);
 
+  /**
+   * The selection as an index range in the block's own text.
+   *
+   * The field holds one element per drawn line, and the layout says which
+   * characters each line covers, so a DOM range becomes a range the dock can
+   * style without guessing. A collapsed caret is not a selection: the dock then
+   * works on the whole block, which is what it did before runs existed.
+   */
+  const readRange = useCallback(() => {
+    const el = fieldRef.current;
+    const sel = window.getSelection();
+    if (!el || !sel || !sel.rangeCount) return null;
+    if (!el.contains(sel.anchorNode) || !el.contains(sel.focusNode)) return null;
+    const indexOf = (node: Node | null, offset: number): number => {
+      let line = node ? (node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as HTMLElement)) : null;
+      while (line && line.parentElement !== el) line = line.parentElement;
+      if (!line) return 0;
+      const i = [...el.children].indexOf(line);
+      return (layoutRef.current?.runs[i]?.from ?? 0) + offset;
+    };
+    const a = indexOf(sel.anchorNode, sel.anchorOffset);
+    const b = indexOf(sel.focusNode, sel.focusOffset);
+    const out = a === b ? null : { from: Math.min(a, b), to: Math.max(a, b) };
+    return out;
+  }, [fieldRef]);
+
   useEffect(() => {
     const el = fieldRef.current;
     if (!el) return;
-    document.addEventListener('selectionchange', readBands);
-    el.addEventListener('pointerup', readBands);
-    el.addEventListener('keyup', readBands);
-    readBands();
-    return () => {
-      document.removeEventListener('selectionchange', readBands);
-      el.removeEventListener('pointerup', readBands);
-      el.removeEventListener('keyup', readBands);
+    const read = () => {
+      readBands();
+      setRunRange(readRange());
     };
-  }, [fieldRef, readBands]);
+    document.addEventListener('selectionchange', read);
+    el.addEventListener('pointerup', read);
+    el.addEventListener('keyup', read);
+    read();
+    return () => {
+      document.removeEventListener('selectionchange', read);
+      el.removeEventListener('pointerup', read);
+      el.removeEventListener('keyup', read);
+      setRunRange(null);
+    };
+  }, [fieldRef, readBands, readRange, setRunRange]);
   if (!active || !layout || !wrap) return null;
 
   const tr = stageTransform({
@@ -199,6 +277,13 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
   const weight = studio.theme.headlineWeight || (rtl ? 900 : 800);
   const fontPx = layout.size * tr.scale;
   const stepPx = layout.lineHeight * tr.scale;
+  // iOS zooms the whole page when a focused field's computed font-size is under
+  // 16px, and at a phone's display scale the headline is 15px. The field has to
+  // draw the design's own size, so it is drawn at 16px and the box is scaled down
+  // to the size on screen: the computed font-size stays 16 and nothing zooms.
+  const FIELD_FONT_PX = 16;
+  const fontBase = Math.max(FIELD_FONT_PX, fontPx);
+  const shrink = fontPx / fontBase;
   const inkColor = studio.theme.headlineColor || headlineInk(palette, !!studio.active?.bg);
 
   const accentColor = studio.theme.headlineColor || palette.primary;
@@ -236,17 +321,42 @@ export function TextInput({ studio, stage, size, fieldRef }: { studio: Studio; s
       aria-multiline="true"
       dir={rtl ? 'rtl' : 'ltr'}
       spellCheck={false}
-      onInput={(e) => studio.updateShot(active.id, { caption: e.currentTarget.innerText.replace(/\u00a0/g, ' ') })}
+      onInput={(e) => {
+        // the field hands back the whole text; the runs follow it, so a styled
+        // block keeps its styling when a letter is corrected
+        // The field draws one element per drawn line, so its text carries a newline
+        // wherever the copy wrapped - newlines the caption does not have. Handing
+        // that text back as the caption makes the keystroke's common prefix and
+        // suffix stop matching at the wrap, the "inserted" span swallows the word
+        // after it, and the new style bleeds into a word the user never touched.
+        // The edited line is found by comparing each drawn line with the caption's
+        // own slice for it, and only that slice is replaced.
+        const el = e.currentTarget;
+        const lines = [...el.children].map((c) => (c as HTMLElement).innerText.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim());
+        const before = runsText(runsOf(active));
+        const lay = layoutRef.current;
+        let text = lines.join(' ');
+        if (lay && lay.runs.length === lines.length) {
+          const changed = lay.runs.findIndex((r, i) => before.slice(r.from, r.to) !== lines[i]);
+          if (changed >= 0) {
+            const r = lay.runs[changed];
+            text = before.slice(0, r.from) + lines[changed] + before.slice(r.to);
+          }
+        }
+        const next = retextRuns(runsOf(active), text);
+        studio.updateShot(active.id, { caption: text, runs: next });
+      }}
       style={{
         left: b.left,
         // the canvas puts the glyphs' em box top on the layout's top; a line box
         // puts half the leading above them, so the box moves by that much
         top: b.top - INK_LEAD * fontPx,
-        width: Math.max(2, b.right - b.left),
+        width: Math.max(2, (b.right - b.left) / shrink),
         fontFamily: `"${studio.theme.arabicFont ?? studio.theme.font}", system-ui, sans-serif`,
-        fontSize: fontPx,
+        fontSize: fontBase,
         fontWeight: weight,
-        lineHeight: `${stepPx}px`,
+        lineHeight: `${stepPx / shrink}px`,
+        transform: shrink < 1 ? `scale(${shrink})` : undefined,
         textAlign: rtl ? 'right' : 'left',
         color: inkColor,
         // the native caret is as tall as the font's inline box; the one below is

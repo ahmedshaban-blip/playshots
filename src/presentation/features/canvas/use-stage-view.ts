@@ -45,6 +45,12 @@ export function useStageView(getArgs: () => ComposeArgs | null, deps: unknown[])
   // frame's number - which reads as "the button did nothing".
   const drawnRef = useRef('');
   const [drawnSeq, setDrawnSeq] = useState(0);
+  // The number in the toolbar is the design's own scale - how big the poster is on
+  // screen as a fraction of its design pixels - because that is the number the
+  // editor this follows shows. It used to print the zoom factor, so a design drawn
+  // at 36% of its pixels read "100%" and could not be compared with anything.
+  const [scalePct, setScalePct] = useState(100);
+  const pctRef = useRef(0);
 
   const paint = useCallback(() => {
     const canvas = canvasRef.current;
@@ -95,10 +101,15 @@ export function useStageView(getArgs: () => ComposeArgs | null, deps: unknown[])
     compose(dctx, { ...current, interactive: interactiveRef.current });
     }
 
-    const pad = 28 * dpr;
+    const pad = 12 * dpr;
     const fit = Math.min((canvas.width - pad * 2) / current.size.w, (canvas.height - pad * 2) / current.size.h);
     const scale = fit * viewRef.current.zoom;
     scaleRef.current = scale / dpr;
+    const pct = Math.max(1, Math.round((scale / dpr) * 100));
+    if (pct !== pctRef.current) {
+      pctRef.current = pct;
+      setScalePct(pct);
+    }
     const shown = clampPan(
       viewRef.current,
       (current.size.w * scale) / dpr,
@@ -168,5 +179,5 @@ export function useStageView(getArgs: () => ComposeArgs | null, deps: unknown[])
     return () => observer.disconnect();
   }, [invalidate]);
 
-  return { canvasRef, wrapRef, view, setView, zoomPct: Math.round(view.zoom * 100), scale: scaleRef.current, invalidate, reset, drawnSeq };
+  return { canvasRef, wrapRef, view, setView, zoomPct: scalePct, scale: scaleRef.current, invalidate, reset, drawnSeq };
 }

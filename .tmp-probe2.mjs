@@ -1,0 +1,28 @@
+import puppeteer from 'puppeteer-core';
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox','--disable-dev-shm-usage'] });
+const page = await browser.newPage();
+page.on('console', (m) => console.log('PAGE', m.text()));
+page.on('pageerror', (e) => console.log('ERR', e.message));
+await page.setViewport({ width: 412, height: 915, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await page.goto('http://127.0.0.1:5174/', { waitUntil: 'networkidle2' });
+await page.evaluate(() => document.fonts.ready);
+await page.evaluate(() => { const s=[...document.querySelectorAll('button')].find((b)=>b.textContent.includes('جرّب بمثال جاهز')); if (s) s.click(); });
+await new Promise(r=>setTimeout(r,4000));
+const pt = await page.evaluate(() => {
+  const last=(window.__copy||[]).slice(-1)[0];
+  const wrap=document.querySelector('.stage'), canvas=document.querySelector('.stage-canvas');
+  const cw=wrap.clientWidth, ch=wrap.clientHeight, fit=Math.min((cw-56)/1080,(ch-56)/1920);
+  const b=last.blocks.appName, r=canvas.getBoundingClientRect();
+  return { x: r.left+cw/2-1080*fit/2+((b.left+b.right)/2)*fit, y: r.top+ch/2-1920*fit/2+((b.top+b.bottom)/2)*fit, lines: !!last.lines };
+});
+console.log('PT', JSON.stringify(pt));
+const mode = () => page.evaluate(() => ({ mode: document.querySelector('.stage')?.getAttribute('data-mode'), field: !!document.querySelector('.line-edit'), edit: !!document.querySelector('.text-edit') }));
+console.log('M0', JSON.stringify(await mode()));
+await page.touchscreen.tap(pt.x, pt.y);
+await new Promise(r=>setTimeout(r,150));
+console.log('M1', JSON.stringify(await mode()));
+await page.touchscreen.tap(pt.x, pt.y);
+await new Promise(r=>setTimeout(r,900));
+console.log('M2', JSON.stringify(await mode()));
+console.log('LINES', JSON.stringify(await page.evaluate(() => { const l=(window.__copy||[]).slice(-1)[0]; return Object.keys(l.lines||{}); })));
+await browser.close();
