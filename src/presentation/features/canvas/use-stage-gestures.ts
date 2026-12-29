@@ -24,6 +24,8 @@ interface Args {
   offset?: { x: number; y: number };
   /** where the drag puts the block: the shot's copy, or a block the shot holds */
   onMove?: (x: number, y: number) => void;
+  /** the block is written in page pixels, not as an offset from the copy's column */
+  absolute?: boolean;
 }
 
 type Mode = 'none' | 'phone' | 'pan' | 'pinch' | 'copy';
@@ -150,7 +152,16 @@ export function useStageGestures(a: Args) {
         let ny = start.current.textY + dy / scale;
         let next: Guide[] = [];
         if (box) {
+          // A block the user added is written where it stands, so the page's bounds
+          // are the block's own: the copy's column is not in this number at all.
+          const w = box.right - box.left;
+          const h = box.bottom - box.top;
           const clamp = () => {
+            if (a.absolute) {
+              nx = Math.min(a.size.w - pad - w, Math.max(pad, nx));
+              ny = Math.min(a.size.h - pad - h, Math.max(pad, ny));
+              return;
+            }
             nx = Math.min(a.size.w - pad - box.right, Math.max(pad - box.left, nx));
             ny = Math.min(a.size.h - pad - box.bottom, Math.max(pad - box.top, ny));
           };
@@ -158,11 +169,13 @@ export function useStageGestures(a: Args) {
           // the block lines up with the page and with the other text blocks: the
           // pull is measured on the box where the finger put it, so the guide and
           // the block agree, and the threshold is six screen pixels at any zoom
+          const sx = a.absolute ? nx - box.left : nx - start.current.textX;
+          const sy = a.absolute ? ny - box.top : ny - start.current.textY;
           const moved = {
-            left: box.left + (nx - start.current.textX),
-            right: box.right + (nx - start.current.textX),
-            top: box.top + (ny - start.current.textY),
-            bottom: box.bottom + (ny - start.current.textY),
+            left: box.left + sx,
+            right: box.right + sx,
+            top: box.top + sy,
+            bottom: box.bottom + sy,
           };
           const peers = Object.entries(readCopy()?.blocks ?? {})
             .filter(([id]) => id !== a.block)

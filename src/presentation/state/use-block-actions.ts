@@ -55,7 +55,7 @@ export function useBlockActions(args: {
       const id = uid();
       const text = textOf(block);
       const at = duplicatePlace(ink, page, pad);
-      const copy = { id, text, x: at.x, y: at.y };
+      const copy = { id, text, x: at.x, y: at.y, w: Math.round(ink.right - ink.left) };
       updateShot(active.id, { texts: [...(active.texts ?? []), copy] });
       // The frame and the pill read the box the painter recorded, and the new block
       // has no box until the canvas has drawn it. Selecting it now and again after

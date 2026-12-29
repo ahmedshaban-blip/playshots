@@ -41,6 +41,8 @@ export interface FreeText {
   text: string;
   x: number;
   y: number;
+  /** the width it wraps to, taken from the block it was copied from */
+  w?: number;
 }
 
 export interface Shot {

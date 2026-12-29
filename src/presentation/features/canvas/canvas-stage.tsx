@@ -52,6 +52,7 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     onMove: (x, y) => {
       if (studio.selected) studio.moveBlock(studio.selected, x, y);
     },
+    absolute: studio.selected?.startsWith('free:') ?? false,
   });
 
   /**
@@ -139,9 +140,11 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     editing.press(event, at.point, at.layout, at.block);
     // In block mode the text is an object: a drag from here moves the block, and a
     // tap that opened the field must not also start a move.
-    // A block the user added is placed with Align to page for now: the copy drag
-    // writes the shot's own offsets, and a free block keeps its place on the shot.
-    if (editing.modeRef.current !== 'edit' && !at.block.startsWith('free:')) gestures.beginCopy(event, at.box);
+    // The drag keeps the block on the page by its own box: a block the user added
+    // has its own, and clamping it to the frame that was tapped threw it across the
+    // page the moment the finger moved.
+    const dragBox = at.block.startsWith('free:') ? readBlockBox(at.block) ?? at.box : at.box;
+    if (editing.modeRef.current !== 'edit') gestures.beginCopy(event, dragBox);
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
