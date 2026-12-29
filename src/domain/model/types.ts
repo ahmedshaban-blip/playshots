@@ -70,6 +70,12 @@ export interface Shot {
   runs?: TextRun[];
   /** the blocks the user has locked on this shot: they keep their place and their copy */
   lockedBlocks?: TextBlockId[];
+  /**
+   * The blocks the user deleted from this shot. A deleted block is not drawn and
+   * cannot be selected; undo puts it back. The copy itself is kept, so restoring
+   * one is a single change and never a retype.
+   */
+  deletedBlocks?: TextBlockId[];
   offsetX: number;
   offsetY: number;
   phoneScale: number;

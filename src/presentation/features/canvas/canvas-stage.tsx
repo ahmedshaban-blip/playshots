@@ -80,6 +80,8 @@ export function CanvasStage({ studio, stage, editingRef }: { studio: Studio; sta
     // box is what a finger can land on.
     const candidates: { block: TextBlockId; box: Box }[] = [];
     for (const drawn of shotBlocks(active, studio.theme)) {
+      // a deleted block is not on the page, so nothing there is tappable
+      if (!drawn.visible) continue;
       const box = drawn.id === 'headline' ? layout?.box ?? null : readBlockBox(drawn.id);
       if (box) candidates.push({ block: drawn.id, box });
     }

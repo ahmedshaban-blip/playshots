@@ -12,6 +12,7 @@ import { exportAll, exportOne } from '../services/export-service.ts';
 import { shotsFromFiles } from './shot-factory.ts';
 import { sampleShots } from './sample-shots.ts';
 import { useSuggest } from './use-suggest.ts';
+import { withBlockDeleted, withBlockRestored } from '../../domain/rules/block-edits.ts';
 import type { TextBlockId } from '../../domain/rules/text-runs.ts';
 
 export interface LogLine {
@@ -34,16 +35,18 @@ export function useStudio() {
   const [runRange, setRunRange] = useState<{ from: number; to: number } | null>(null);
   const [log, setLog] = useState<LogLine[]>([]);
   const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState<{ text: string; action?: { label: string; run: () => void } } | null>(null);
   const [block, setBlock] = useState('');
   const [projectId, setProjectId] = useState('');
   const [projectName, setProjectName] = useState('');
   const [hydrated, setHydrated] = useState(false);
   const createdRef = useRef(Date.now());
 
-  const notify = useCallback((text: string) => {
-    setToast(text);
-    setTimeout(() => setToast(''), 2400);
+  // A toast carries an optional action: the one thing the user may want to undo is
+  // the change that just took something away, so the offer lives next to the words.
+  const notify = useCallback((text: string, action?: { label: string; run: () => void }) => {
+    setToast({ text, action });
+    window.setTimeout(() => setToast(null), action ? 7000 : 2400);
   }, []);
 
   const snapshot = useCallback(
@@ -202,6 +205,30 @@ export function useStudio() {
     [patchSettings, patchTheme],
   );
 
+  /**
+   * Deleting a block, with the undo Canva offers in the same breath: the block
+   * stops being drawn, the selection lets go of it, and the toast carries the way
+   * back for as long as it is on screen.
+   */
+  const deleteBlock = useCallback(
+    (block: TextBlockId) => {
+      const shot = active;
+      if (!shot) return;
+      updateShot(shot.id, withBlockDeleted(shot, block));
+      setSelected(null);
+      setRunRange(null);
+      notify('blockDeleted', {
+        label: 'undo',
+        run: () => {
+          updateShot(shot.id, withBlockRestored(shot, block));
+          setSelected(block);
+          notify('blockRestored');
+        },
+      });
+    },
+    [active, updateShot, notify],
+  );
+
   const suggest = useSuggest({ shots, settings, updateShot, pushLog, notify });
 
   const generateOne = useCallback(
@@ -293,6 +320,7 @@ export function useStudio() {
     runExportAll,
     runExportOne,
     suggest,
+    deleteBlock,
   };
 }
 

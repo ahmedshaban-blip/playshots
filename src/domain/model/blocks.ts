@@ -30,13 +30,14 @@ export function shotBlocks(shot: Shot, theme: StudioTheme): ShotBlock[] {
   // the theme, which is where the lockup is painted from. `shot.badge` is a
   // different thing - the chip that sits on the headline - and it is drawn with the
   // headline, not as a block of its own.
+  const gone = shot.deletedBlocks ?? [];
   const headline = shot.caption ?? '';
   const name = theme.appName ?? '';
   const tagline = theme.tagline ?? '';
   return [
-    { id: 'headline', text: headline, runs: shot.runs, visible: headline.trim().length > 0 },
-    { id: 'appName', text: name, visible: name.trim().length > 0 },
-    { id: 'tagline', text: tagline, visible: tagline.trim().length > 0 },
+    { id: 'headline', text: headline, runs: shot.runs, visible: headline.trim().length > 0 && !gone.includes('headline') },
+    { id: 'appName', text: name, visible: name.trim().length > 0 && !gone.includes('appName') },
+    { id: 'tagline', text: tagline, visible: tagline.trim().length > 0 && !gone.includes('tagline') },
   ];
 }
 

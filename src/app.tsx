@@ -73,7 +73,16 @@ export function App() {
       {previewOpen ? <StorePreview studio={studio} onClose={() => setPreviewOpen(false)} /> : null}
       {studio.toast ? (
         <div className="toast">
-          <span>{studio.toast.startsWith('export') || studio.toast === 'exportReady' ? t(studio.toast) : studio.toast}</span>
+          <span>
+            {studio.toast.text.startsWith('export') || ['exportReady', 'blockDeleted', 'blockRestored'].includes(studio.toast.text)
+              ? t(studio.toast.text)
+              : studio.toast.text}
+          </span>
+          {studio.toast.action ? (
+            <button type="button" className="toast-act" onClick={() => studio.toast?.action?.run()}>
+              {t(studio.toast.action.label)}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

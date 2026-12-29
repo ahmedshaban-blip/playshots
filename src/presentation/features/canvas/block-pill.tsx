@@ -110,7 +110,12 @@ export function BlockPill({ studio, stage, size }: { studio: Studio; stage: Stag
       <button type="button" className="block-pill-btn off" {...soon(t('pillDuplicateWhy'))}>
         <CopyStackIcon />
       </button>
-      <button type="button" className="block-pill-btn off" {...soon(t('pillDeleteWhy'))}>
+      <button
+        type="button"
+        className="block-pill-btn"
+        title={t('pillDelete')}
+        onClick={() => studio.deleteBlock(block)}
+      >
         <TrashIcon />
       </button>
       <button
