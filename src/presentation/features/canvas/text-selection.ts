@@ -46,6 +46,14 @@ export function blockUnder(
   return under[0].block;
 }
 
+/** The margin the composer keeps at every edge, in design px, from its own record. */
+export function readPagePad(): number {
+  const col = readCopy()?.column;
+  if (!col) return 0;
+  const w = col.pageW ?? 1080;
+  return w - (col.safeRight ?? w);
+}
+
 export function readCopy(): CopyRecord | null {
   const log = (globalThis as unknown as { __copy?: CopyRecord[] }).__copy;
   if (!Array.isArray(log) || !log.length) return null;

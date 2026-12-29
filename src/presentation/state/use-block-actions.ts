@@ -3,10 +3,11 @@ import type { Shot, StudioTheme } from '../../domain/model/types.ts';
 import type { BlockId } from '../../domain/rules/text-runs.ts';
 import type { Box } from '../../domain/rules/stage-transform.ts';
 import { withBlockDeleted, withBlockRestored } from '../../domain/rules/block-edits.ts';
+import { duplicatePlace } from '../../domain/rules/duplicate-place.ts';
 
 /** What the user can do to one text block: add a copy of it, move it, take it away. */
 export interface BlockActions {
-  duplicateBlock: (block: BlockId, ink: Box) => void;
+  duplicateBlock: (block: BlockId, ink: Box, page: { w: number; h: number }, pad: number) => void;
   deleteBlock: (block: BlockId) => void;
   moveBlock: (block: BlockId, x: number, y: number) => void;
   /** a free block's copy, replaced whole: the layout's blocks own their text elsewhere */
@@ -49,11 +50,12 @@ export function useBlockActions(args: {
   );
 
   const duplicateBlock = useCallback(
-    (block: BlockId, ink: Box) => {
+    (block: BlockId, ink: Box, page: { w: number; h: number }, pad: number) => {
       if (!active) return;
       const id = uid();
       const text = textOf(block);
-      const copy = { id, text, x: Math.round(ink.left + 24), y: Math.round(ink.top + 24) };
+      const at = duplicatePlace(ink, page, pad);
+      const copy = { id, text, x: at.x, y: at.y };
       updateShot(active.id, { texts: [...(active.texts ?? []), copy] });
       // The frame and the pill read the box the painter recorded, and the new block
       // has no box until the canvas has drawn it. Selecting it now and again after

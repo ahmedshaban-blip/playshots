@@ -3,7 +3,7 @@ import { useI18n } from '../../../i18n/use-i18n.ts';
 import type { PlaySize } from '../../../domain/model/types.ts';
 import type { Studio } from '../../state/use-studio.ts';
 import type { StageApi } from './use-stage-view.ts';
-import { readBlockBox, readHeadlineLayout } from './text-selection.ts';
+import { readBlockBox, readHeadlineLayout, readPagePad } from './text-selection.ts';
 import { isBlockLocked, toggleBlockLock } from '../../../domain/rules/block-lock.ts';
 import { BlockMenu } from './block-menu.tsx';
 
@@ -107,7 +107,7 @@ export function BlockPill({ studio, stage, size }: { studio: Studio; stage: Stag
       >
         <LockIcon />
       </button>
-      <button type="button" className="block-pill-btn" title={t('pillDuplicate')} onClick={() => studio.duplicateBlock(block, ink)}>
+      <button type="button" className="block-pill-btn" title={t('pillDuplicate')} onClick={() => studio.duplicateBlock(block, layout?.box ?? ink, { w: size.w, h: size.h }, readPagePad())}>
         <CopyStackIcon />
       </button>
       <button
